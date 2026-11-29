@@ -230,7 +230,7 @@ See [`frontend/src/image-map/CLAUDE.md`](frontend/src/image-map/CLAUDE.md) for m
 
 ### Build plans
 
-See [`frontend/src/build-plan/CLAUDE.md`](frontend/src/build-plan/CLAUDE.md) for more information.
+See [`frontend/src/build-plan/CLAUDE.md`](frontend/src/build-designer/build-plan/CLAUDE.md) for more information.
 
 ### The clipboard
 
