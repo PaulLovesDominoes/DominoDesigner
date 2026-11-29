@@ -9,7 +9,7 @@ import {
 import { useStore } from "../../store";
 import ToolButton from "./ToolButton";
 import NewElementMenu from "./NewElementMenu";
-import DominoEditingTools from "../domino-painter/DominoEditingTools";
+import DominoColoringButtons from "../domino-painter/DominoColoringButtons";
 import { SELECT_TOOL } from "./toolConfig";
 import styles from "./Toolbar.module.css";
 
@@ -29,7 +29,7 @@ export default function Toolbar() {
   const canUndo = useStore(
     (s) =>
       s.undoStack.length > 0 &&
-      s.undoStack[s.undoStack.length - 1] !== s.dominoEditingUndoBarrier,
+      s.undoStack[s.undoStack.length - 1] !== s.dominoColoringUndoBarrier,
   );
   const canRedo = useStore((s) => s.redoStack.length > 0);
   const undo = useStore((s) => s.undo);
@@ -40,7 +40,7 @@ export default function Toolbar() {
   // (and useful) while picking dominoes.
   const editingDominoes = useStore((s) => s.activeTool === "editDominoes");
   // Which DDObject the fit button frames while the mode is on — see its button.
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
 
   // Build Designer only. Rendered from TitleBar (mounted on every screen), so
   // it has to gate itself rather than being conditionally mounted by a parent.
@@ -56,7 +56,7 @@ export default function Toolbar() {
           they'd only ever be shown disabled. */}
       <div className={styles.group}>
         {editingDominoes ? (
-          <DominoEditingTools />
+          <DominoColoringButtons />
         ) : (
           <>
             <ToolButton

@@ -82,8 +82,8 @@ export const isDDObjectSelectable = (ddObject: DDObject): boolean =>
  * select/arrange its dominoes). A type opts in with `dominoEditable: true`
  * (fieldElement does); defaults to false.
  */
-export const isDominoEditable = (ddObject: DDObject): boolean =>
-  DD_OBJECT_TYPES[ddObject.type].dominoEditable === true;
+export const isDominoColorable = (ddObject: DDObject): boolean =>
+  DD_OBJECT_TYPES[ddObject.type].dominoColorable === true;
 
 /**
  * How far this DDObject's dominoes grow while domino editing mode's Expand

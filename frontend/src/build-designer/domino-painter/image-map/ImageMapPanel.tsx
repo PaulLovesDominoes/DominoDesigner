@@ -44,10 +44,10 @@ const NO_DOMINOES_MESSAGE =
   "Use Resize and Move in the image menu to bring it over some dominoes.";
 
 export default function ImageMapPanel() {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   const imageMapActive = useStore((s) => s.imageMapActive);
-  const image = useStore((s) => (s.dominoEditingId ? s.imageMaps[s.dominoEditingId] : undefined));
-  const ddObject = useStore((s) => (s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined));
+  const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
+  const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
   const colorDistanceId = useStore((s) => s.colorDistanceId);
   const patchSampleId = useStore((s) => s.patchSampleId);
   const ditherId = useStore((s) => s.ditherId);
@@ -55,7 +55,7 @@ export default function ImageMapPanel() {
   const colorMappingProgress = useStore((s) => s.colorMappingProgress);
   const imageMapMessage = useStore((s) => s.imageMapMessage);
   const targets = useStore((s) =>
-    s.dominoEditingId ? s.imageMapTargets[s.dominoEditingId] : undefined,
+    s.dominoColoringId ? s.imageMapTargets[s.dominoColoringId] : undefined,
   );
   const targetCount = targets?.length ?? 0;
   const imageMapEntryWarning = useStore((s) => s.imageMapEntryWarning);

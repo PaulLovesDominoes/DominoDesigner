@@ -6,7 +6,7 @@ import {
 } from "@remixicon/react";
 
 import { useStore } from "@/store";
-import { getDDObjectIcon, isDDObjectSelectable, isDominoEditable } from "@/build-designer/object-types/registry";
+import { getDDObjectIcon, isDDObjectSelectable, isDominoColorable } from "@/build-designer/object-types/registry";
 import type { DDObjectId } from "@/build-designer/object-types/base";
 import DDObjectMenu from "./DDObjectMenu";
 import styles from "./DDObjectsPanel.module.css";
@@ -28,7 +28,7 @@ function ObjectRow({ ddObjectId, depth }: RowProps) {
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
   const selected = useStore((s) => s.selectedDDObjectId === ddObjectId);
   const selectDDObject = useStore((s) => s.selectDDObject);
-  const enterDominoEditing = useStore((s) => s.enterDominoEditing);
+  const enterDominoEditing = useStore((s) => s.enterDominoColoring);
   const [expanded, setExpanded] = useState(true);
   // Anchor rect of the "more" button while its menu is open; null = closed.
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
@@ -59,7 +59,7 @@ function ObjectRow({ ddObjectId, depth }: RowProps) {
   // — the sidebar is disabled for its whole duration (Sidebar.tsx).
   const onRowDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
-    if (isDominoEditable(ddObject)) enterDominoEditing(ddObjectId);
+    if (isDominoColorable(ddObject)) enterDominoEditing(ddObjectId);
   };
 
   return (

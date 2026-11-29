@@ -108,7 +108,7 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * true — false is simply the correct default until a type has actually
    * finished implementing domino editing.
    */
-  dominoEditable?: boolean;
+  dominoColorable?: boolean;
   /**
    * For domino-producing types only: how far to grow each domino's *drawn*
    * footprint while domino editing mode's Expand toggle is on, so tightly-spaced

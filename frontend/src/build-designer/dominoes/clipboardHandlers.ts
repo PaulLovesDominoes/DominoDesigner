@@ -5,7 +5,7 @@ import type { ClipboardItem, CutCopyHandler, PasteHandler } from "../../clipboar
 
 /** Is there a domino selection to act on right now? */
 function hasSelection(): boolean {
-  const parentId = useStore.getState().dominoEditingId;
+  const parentId = useStore.getState().dominoColoringId;
   if (!parentId) return false;
   const entry = useDominoSelectionStore.getState().get(parentId);
   return !!entry && entry.selected.size > 0;
@@ -40,7 +40,7 @@ export function makeDominoColorClipboardHandlers(): {
       if (item.type !== "dominoColors") return false;
       if (!hasSelection()) return false;
       const s = useStore.getState();
-      const ddObject = s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined;
+      const ddObject = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
       // Capability, not type: any element declaring a row/col mapping can
       // receive this, whatever kind of element produced it.
       return !!ddObject && canPasteDominoColors(ddObject);

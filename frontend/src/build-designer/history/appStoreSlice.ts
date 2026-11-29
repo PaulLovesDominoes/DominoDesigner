@@ -214,7 +214,7 @@ export interface HistorySlice {
   // If in-mode work is heavy enough to push the barrier off the front, the
   // clamp lapses — correctly, since by then every surviving entry is in-mode
   // work anyway.
-  dominoEditingUndoBarrier: UndoEdit | null;
+  dominoColoringUndoBarrier: UndoEdit | null;
 
   // Clamped by dominoEditingUndoBarrier while in domino editing mode — see its
   // own doc comment.
@@ -231,7 +231,7 @@ export interface HistorySlice {
 export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = (set, get) => ({
   undoStack: [],
   redoStack: [],
-  dominoEditingUndoBarrier: null,
+  dominoColoringUndoBarrier: null,
 
   undo: () => {
     const s = get();
@@ -242,8 +242,8 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
     // own declaration. Shares one definition with ModeHintBar's "is there
     // anything for Cancel to discard" so the two can't drift apart.
     if (
-      s.dominoEditingUndoBarrier !== null &&
-      !hasUndoEditsSinceBarrier(s.undoStack, s.dominoEditingUndoBarrier)
+      s.dominoColoringUndoBarrier !== null &&
+      !hasUndoEditsSinceBarrier(s.undoStack, s.dominoColoringUndoBarrier)
     ) {
       return;
     }
@@ -259,7 +259,7 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
           s.rootId,
           s.editingDDObjectId,
           s.selectedDDObjectId,
-          s.dominoEditingId,
+          s.dominoColoringId,
           op.ddObject.id,
         );
         if (!result) {
@@ -351,7 +351,7 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
           s.rootId,
           s.editingDDObjectId,
           s.selectedDDObjectId,
-          s.dominoEditingId,
+          s.dominoColoringId,
           op.subtree[0].id,
         );
         if (!result) {

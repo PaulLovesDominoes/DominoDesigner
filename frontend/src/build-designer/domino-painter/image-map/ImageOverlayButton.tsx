@@ -51,12 +51,12 @@ const CARET_PX = 14;
 const ITEM_GLYPH_PX = 16;
 
 export default function ImageOverlayButton({ disabled }: { disabled?: boolean }) {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   // The store's own stable reference, not a computed object, so no useShallow.
-  const image = useStore((s) => (s.dominoEditingId ? s.imageMaps[s.dominoEditingId] : undefined));
+  const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
   // Needed by Reset size, which measures the element to work out what "cover it"
   // comes to. Another stable store reference, so again no useShallow.
-  const ddObject = useStore((s) => (s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined));
+  const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
   const imageMapActive = useStore((s) => s.imageMapActive);
   const imageTransformActive = useStore((s) => s.imageTransformActive);
   const setImageMapActive = useStore((s) => s.setImageMapActive);

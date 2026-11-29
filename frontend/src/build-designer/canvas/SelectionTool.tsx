@@ -8,7 +8,7 @@ import {
   applyDDObjectBounds,
   getDDObjectBounds,
   isDDObjectSelectable,
-  isDominoEditable,
+  isDominoColorable,
 } from "@/build-designer/object-types/registry";
 import type { DDObject } from "@/build-designer/object-types/registry";
 import type { DDObjectId } from "@/build-designer/object-types/base";
@@ -124,7 +124,7 @@ export default function SelectionTool() {
   const activeTool = useStore((s) => s.activeTool);
   const editing = useStore((s) => s.editingDDObjectId !== null);
   const selectDDObject = useStore((s) => s.selectDDObject);
-  const enterDominoEditing = useStore((s) => s.enterDominoEditing);
+  const enterDominoColoring = useStore((s) => s.enterDominoColoring);
   const rootBounds = useStore(
     useShallow((s) => getDDObjectBounds(s.ddObjects[s.rootId])),
   );
@@ -321,7 +321,7 @@ export default function SelectionTool() {
           key={id}
           ddObjectId={id}
           onSelect={selectDDObject}
-          onEnterDominoEditing={enterDominoEditing}
+          onEnterDominoColoring={enterDominoColoring}
           dragging={dragging}
           setCursor={setCursor}
         />
@@ -408,13 +408,13 @@ export default function SelectionTool() {
 function PickPlane({
   ddObjectId,
   onSelect,
-  onEnterDominoEditing,
+  onEnterDominoColoring: onEnterDominoColoring,
   dragging,
   setCursor,
 }: {
   ddObjectId: DDObjectId;
   onSelect: (id: DDObjectId) => void;
-  onEnterDominoEditing: (id: DDObjectId) => void;
+  onEnterDominoColoring: (id: DDObjectId) => void;
   dragging: boolean;
   setCursor: (owner: CursorOwner | null, c: string) => void;
 }) {
@@ -434,7 +434,7 @@ function PickPlane({
       onDoubleClick={(e) => {
         if (e.button !== 0) return;
         e.stopPropagation();
-        if (isDominoEditable(ddObject)) onEnterDominoEditing(ddObjectId);
+        if (isDominoColorable(ddObject)) onEnterDominoColoring(ddObjectId);
       }}
       onPointerOver={() => {
         if (!dragging) setCursor({ kind: "pick", id: ddObjectId }, "pointer");

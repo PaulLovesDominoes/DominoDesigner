@@ -340,7 +340,7 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
 
   editor: FieldElementEditor,
   modeller: FieldElementModeller,
-  dominoEditable: true,
+  dominoColorable: true,
 
   // Half the clear space on each side, so an expanded domino spans exactly one
   // pitch in each axis and the field tiles edge to edge with no gaps — which is

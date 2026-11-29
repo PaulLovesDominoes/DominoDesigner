@@ -234,7 +234,7 @@ export function DominoModeller({
   // resolver in a selector, which would return a fresh object every render — the
   // useShallow trap, see that function's doc.
   const dominoExpanded = useStore((s) => s.dominoExpanded);
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
   // The one resolveUnpaintedTopZ read beyond dominoEditingId. Same reasoning as
   // above: subscribe to the inputs, call the resolver in the effect. The image

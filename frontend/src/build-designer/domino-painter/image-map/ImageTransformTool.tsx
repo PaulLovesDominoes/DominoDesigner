@@ -144,11 +144,11 @@ function resizeImageRect(
 }
 
 export default function ImageTransformTool() {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   const imageTransformActive = useStore((s) => s.imageTransformActive);
   // The store's own stable references, not computed objects, so no useShallow.
-  const image = useStore((s) => (s.dominoEditingId ? s.imageMaps[s.dominoEditingId] : undefined));
-  const ddObject = useStore((s) => (s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined));
+  const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
+  const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
 
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);

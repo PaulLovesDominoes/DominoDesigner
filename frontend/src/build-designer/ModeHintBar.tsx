@@ -32,16 +32,16 @@ export default function ModeHintBar() {
 
   const selectedDDObjectId = useStore((s) => s.selectedDDObjectId);
 
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
-  const dominoEditingObject = useStore((s) =>
-    s.dominoEditingId ? s.ddObjects[s.dominoEditingId] ?? null : null,
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
+  const dominoColoringObject = useStore((s) =>
+    s.dominoColoringId ? s.ddObjects[s.dominoColoringId] ?? null : null,
   );
-  const exitDominoEditing = useStore((s) => s.exitDominoEditing);
-  const cancelDominoEditing = useStore((s) => s.cancelDominoEditing);
+  const exitDominoColoring = useStore((s) => s.exitDominoColoring);
+  const cancelDominoColoring = useStore((s) => s.cancelDominoColoring);
   // Whether Cancel has anything to discard — the same barrier comparison undo()
   // clamps on. A primitive, so no useShallow needed.
   const hasEdits = useStore((s) =>
-    hasUndoEditsSinceBarrier(s.undoStack, s.dominoEditingUndoBarrier),
+    hasUndoEditsSinceBarrier(s.undoStack, s.dominoColoringUndoBarrier),
   );
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const openHelpTopic = useStore((s) => s.openHelpTopic);
@@ -76,7 +76,7 @@ export default function ModeHintBar() {
 
   let content: ReactNode;
 
-  if (!editing && dominoEditingId && dominoEditingObject) {
+  if (!editing && dominoColoringId && dominoColoringObject) {
     // The sentence at the end is chosen most-specific-first: image mapping mode,
     // then an armed shape, then an armed brush, then the standing advice. What
     // the user is *doing* outranks where they are, the same rule
@@ -108,12 +108,12 @@ export default function ModeHintBar() {
             asking about edits that don't exist would just be noise. */}
         {!imageMapActive && (
           <>
-            <button className={styles.textBtn} onClick={exitDominoEditing}>
+            <button className={styles.textBtn} onClick={exitDominoColoring}>
               Done
             </button>
             <button
               className={styles.textBtn}
-              onClick={() => (hasEdits ? setConfirmingCancel(true) : cancelDominoEditing())}
+              onClick={() => (hasEdits ? setConfirmingCancel(true) : cancelDominoColoring())}
             >
               Cancel
             </button>
@@ -162,7 +162,7 @@ export default function ModeHintBar() {
             cancelLabel="No, continue editing"
             onConfirm={() => {
               setConfirmingCancel(false);
-              cancelDominoEditing();
+              cancelDominoColoring();
             }}
             onCancel={() => setConfirmingCancel(false)}
           />

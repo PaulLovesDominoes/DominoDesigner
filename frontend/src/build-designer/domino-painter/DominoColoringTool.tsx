@@ -365,8 +365,8 @@ const DIRECTION_KEYS: Record<string, Direction> = {
  * revert; the store write pattern deliberately mirrors that (every gesture
  * calls replace()/clear() directly, no staging).
  */
-export default function DominoEditor() {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+export default function DominoColoringTool() {
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   // useShallow: getDDObjectBounds allocates a fresh object per call (see
   // CLAUDE.md's React #185 note — SelectionTool.tsx and CameraRig.tsx hit the
   // same hazard for the same reason). undefined here also covers a dangling
@@ -374,7 +374,7 @@ export default function DominoEditor() {
   // equivalent guard.
   const fieldBounds = useStore(
     useShallow((s) => {
-      const field = s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined;
+      const field = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
       return field ? getDDObjectBounds(field) : undefined;
     }),
   );
@@ -388,7 +388,7 @@ export default function DominoEditor() {
   );
   const dominoExpanded = useStore((s) => s.dominoExpanded);
   const editedDDObject = useStore((s) =>
-    s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined,
+    s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined,
   );
 
   // Which shape-select gesture is armed, if any — null means the default

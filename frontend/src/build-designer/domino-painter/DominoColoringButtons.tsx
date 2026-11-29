@@ -23,9 +23,9 @@ import styles from "@/build-designer/toolbar/Toolbar.module.css";
  * NewElementMenu, so Toolbar stays a layout file rather than growing a branch
  * per mode-specific button.
  */
-export default function DominoEditingTools() {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
-  const ddObject = useStore((s) => (s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined));
+export default function DominoColoringButtons() {
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
   const dominoExpanded = useStore((s) => s.dominoExpanded);
   const toggleDominoExpanded = useStore((s) => s.toggleDominoExpanded);
   const selectAllDominoes = useStore((s) => s.selectAllDominoes);

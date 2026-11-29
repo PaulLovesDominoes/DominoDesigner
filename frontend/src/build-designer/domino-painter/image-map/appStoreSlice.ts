@@ -435,7 +435,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
     // AppState. The domino selection goes too: nothing in this mode acts on it,
     // and leaving white boxes lit under the picture would only be confusing.
     setImageMapActive: (imageMapActive) => {
-      const parentId = get().dominoEditingId;
+      const parentId = get().dominoColoringId;
       if (parentId) {
         useDominoSelectionStore.getState().clear(parentId);
         useDominoSelectionStore.getState().clearBrushHover(parentId);
@@ -500,7 +500,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
 
     setImageTransformActive: (imageTransformActive) => {
       const s = get();
-      const parentId = s.dominoEditingId;
+      const parentId = s.dominoColoringId;
       // Entering the mode shows the picture: there is no positioning something
       // that isn't on screen, and a user who picked Resize and Move off the menu
       // has said plainly that they want to see it.
@@ -623,7 +623,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
 
     startColorMapping: () => {
       const s = get();
-      const parentId = s.dominoEditingId;
+      const parentId = s.dominoColoringId;
       if (!parentId || activeMapping) return;
 
       const ddObject = s.ddObjects[parentId];
@@ -722,7 +722,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
 
     clearMappedColors: () => {
       const s = get();
-      const parentId = s.dominoEditingId;
+      const parentId = s.dominoColoringId;
       if (!parentId) return;
       get().cancelColorMapping();
 

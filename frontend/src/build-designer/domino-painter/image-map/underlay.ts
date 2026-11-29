@@ -31,7 +31,7 @@ import { UNPAINTED_TOP_Z } from "./object-model";
  */
 export function resolveUnpaintedTopZ(ddObjectId: DDObjectId): number | null {
   const s = useStore.getState();
-  if (s.dominoEditingId !== ddObjectId) return null;
+  if (s.dominoColoringId !== ddObjectId) return null;
   const image = s.imageMaps[ddObjectId];
   if (!image || !image.visible || image.layer !== "below") return null;
   return UNPAINTED_TOP_Z;

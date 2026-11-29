@@ -135,7 +135,7 @@ type SliceGet = () => AppState;
  */
 function applySwatchToSelection(set: SliceSet, get: SliceGet, swatchId: DominoSwatchId) {
   const s = get();
-  const parentId = s.dominoEditingId;
+  const parentId = s.dominoColoringId;
   if (!parentId) return;
   const selected = useDominoSelectionStore.getState().get(parentId)?.selected;
   if (!selected || selected.size === 0) return;
@@ -275,7 +275,7 @@ export interface DominoColorSlice {
   // change today — a future in-mode feature that moves, adds or deletes dominoes
   // must widen this to whatever else it touches, or Cancel silently stops being
   // exact again.
-  dominoEditingColorSnapshot: Uint32Array | null;
+  dominoColoringSnapshot: Uint32Array | null;
   captureDominoColorSnapshot: (parentId: DDObjectId) => void;
   restoreDominoColorSnapshot: () => void;
 
@@ -338,7 +338,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   unhideSelectedDominoes: () => {
     const s = get();
-    const parentId = s.dominoEditingId;
+    const parentId = s.dominoColoringId;
     if (!parentId) return;
     const selected = useDominoSelectionStore.getState().get(parentId)?.selected;
     if (!selected || selected.size === 0) return;
@@ -358,7 +358,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   selectDominoesBySwatch: (swatchId, mode) => {
     const s = get();
-    const parentId = s.dominoEditingId;
+    const parentId = s.dominoColoringId;
     if (!parentId) return;
     const data = useDominoDataStore.getState().get(parentId);
     if (!data) return;
@@ -403,7 +403,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
   },
 
   selectAllDominoes: () => {
-    const parentId = get().dominoEditingId;
+    const parentId = get().dominoColoringId;
     if (!parentId) return;
     const data = useDominoDataStore.getState().get(parentId);
     if (!data) return;
@@ -414,7 +414,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
   },
 
   invertDominoSelection: () => {
-    const parentId = get().dominoEditingId;
+    const parentId = get().dominoColoringId;
     if (!parentId) return;
     const data = useDominoDataStore.getState().get(parentId);
     if (!data) return;
@@ -429,8 +429,8 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   beginDominoStroke: () => {
     const s = get();
-    if (!s.dominoEditingId || !s.dominoSelectedSwatchId) return;
-    set({ dominoStroke: { parentId: s.dominoEditingId, before: new Map() } });
+    if (!s.dominoColoringId || !s.dominoSelectedSwatchId) return;
+    set({ dominoStroke: { parentId: s.dominoColoringId, before: new Map() } });
   },
 
   paintDominoStroke: (indices) => {
@@ -517,17 +517,17 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
     commitDominoColors(stroke.parentId, s.ddObjects[stroke.parentId], data, stroke.before);
   },
 
-  dominoEditingColorSnapshot: null,
+  dominoColoringSnapshot: null,
   captureDominoColorSnapshot: (parentId) => {
     const data = useDominoDataStore.getState().get(parentId);
     // A plain copy of the live column: the SoA buffers are mutated in place, so
     // holding the reference would snapshot nothing.
-    set({ dominoEditingColorSnapshot: data ? data.colorIds.slice() : null });
+    set({ dominoColoringSnapshot: data ? data.colorIds.slice() : null });
   },
   restoreDominoColorSnapshot: () => {
     const s = get();
-    const parentId = s.dominoEditingId;
-    const snapshot = s.dominoEditingColorSnapshot;
+    const parentId = s.dominoColoringId;
+    const snapshot = s.dominoColoringSnapshot;
     if (!parentId || !snapshot) return;
     const data = useDominoDataStore.getState().get(parentId);
     if (!data) return;
@@ -549,7 +549,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   copySelectedDominoColors: () => {
     const s = get();
-    const parentId = s.dominoEditingId;
+    const parentId = s.dominoColoringId;
     if (!parentId) return undefined;
     const ddObject = s.ddObjects[parentId];
     if (!ddObject) return undefined;
@@ -577,7 +577,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
     const s = get();
     const item = s.copySelectedDominoColors();
     if (!item) return undefined;
-    const parentId = s.dominoEditingId;
+    const parentId = s.dominoColoringId;
     // dominoEditingId and the DominoData were both non-null for the copy above
     // to have succeeded; re-read rather than assert.
     const data = parentId ? useDominoDataStore.getState().get(parentId) : undefined;
@@ -600,7 +600,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   pasteDominoColorClipboard: (item) => {
     const s = get();
-    const parentId = s.dominoEditingId;
+    const parentId = s.dominoColoringId;
     if (!parentId) return;
     const ddObject = s.ddObjects[parentId];
     if (!ddObject) return;

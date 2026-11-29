@@ -27,10 +27,10 @@ import { imageLayerZ, imageOriginFor } from "./object-model";
  * have a picture it is currently showing".
  */
 export default function ImageMapModeller() {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   // The store's own stable references, not computed objects, so no useShallow.
-  const image = useStore((s) => (s.dominoEditingId ? s.imageMaps[s.dominoEditingId] : undefined));
-  const ddObject = useStore((s) => (s.dominoEditingId ? s.ddObjects[s.dominoEditingId] : undefined));
+  const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
+  const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
   // Keyed by the picture rather than by the element — see assetStore.ts for why
   // that distinction is what makes undoing a replacement possible.
   const asset = useImageAssetStore((s) => (image ? s.assets[image.assetId] : undefined));

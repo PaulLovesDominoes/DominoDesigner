@@ -47,7 +47,7 @@ export interface RemovalResult {
     editingSnapshot?: null;
     creatingDDObjectId?: null;
     selectedDDObjectId?: null;
-    dominoEditingId?: null;
+    dominoColoringId?: null;
     activeTool?: ToolId;
   };
   subtree: DDObject[];
@@ -74,7 +74,7 @@ export function applyRemoveDDObject(
   rootId: DDObjectId,
   editingDDObjectId: DDObjectId | null,
   selectedDDObjectId: DDObjectId | null,
-  dominoEditingId: DDObjectId | null,
+  dominoColoringId: DDObjectId | null,
   id: DDObjectId,
 ): RemovalResult | undefined {
   if (id === rootId || !ddObjects[id]) return undefined;
@@ -108,9 +108,9 @@ export function applyRemoveDDObject(
   // Defensive only: deleting the DDObject whose dominoes are being edited isn't
   // reachable through normal UI (the sidebar's delete menu is disabled for the
   // whole duration of domino editing mode, see Sidebar.tsx), but this keeps
-  // dominoEditingId from ever pointing at a gone DDObject if some future path
+  // dominoColoringId from ever pointing at a gone DDObject if some future path
   // removes one without going through that disabled UI.
-  const dominoEditingDeleted = dominoEditingId !== null && doomedSet.has(dominoEditingId);
+  const dominoColoringDeleted = dominoColoringId !== null && doomedSet.has(dominoColoringId);
 
   return {
     patch: {
@@ -121,8 +121,8 @@ export function applyRemoveDDObject(
         creatingDDObjectId: null,
       }),
       ...(selectionDeleted && { selectedDDObjectId: null }),
-      ...(dominoEditingDeleted && {
-        dominoEditingId: null,
+      ...(dominoColoringDeleted && {
+        dominoColoringId: null,
         activeTool: "select" as ToolId,
       }),
     },

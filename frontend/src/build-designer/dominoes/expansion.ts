@@ -36,7 +36,7 @@ export const NO_DOMINO_EXPANSION: DominoExpansion = {
  */
 export function resolveDominoExpansion(ddObjectId: DDObjectId): DominoExpansion {
   const s = useStore.getState();
-  if (!s.dominoExpanded || s.dominoEditingId !== ddObjectId) return NO_DOMINO_EXPANSION;
+  if (!s.dominoExpanded || s.dominoColoringId !== ddObjectId) return NO_DOMINO_EXPANSION;
   const ddObject = s.ddObjects[ddObjectId];
   if (!ddObject) return NO_DOMINO_EXPANSION;
   return getDominoExpansion(ddObject) ?? NO_DOMINO_EXPANSION;

@@ -64,7 +64,7 @@ export default function BuildDesignerScreen() {
         // leaving the browser's own select-all alone. That gate is also why the
         // missing typing guard in this handler doesn't bite here: the mode's
         // sidebar is the swatch panel, with no text inputs in it.
-        if (!s.dominoEditingId) return;
+        if (!s.dominoColoringId) return;
         e.preventDefault();
         // Inside image mapping it means the swatch palette instead. Nothing
         // there acts on the domino selection — setImageMapActive clears it on
@@ -87,7 +87,7 @@ export default function BuildDesignerScreen() {
         // lowercased above, so without !e.shiftKey this would swallow
         // Ctrl+Shift+I, and without !e.altKey it would swallow the Cmd+Option+I
         // a Mac uses instead.
-        if (!s.dominoEditingId) return;
+        if (!s.dominoColoringId) return;
         // Unlike the branches above, this one can fire while the pointer is in
         // the image mapping sidebar, which does hold form controls — hence the
         // typing guard the rest of this handler does without.
@@ -96,8 +96,8 @@ export default function BuildDesignerScreen() {
           return;
         }
         e.preventDefault();
-        if (s.imageMaps[s.dominoEditingId]) s.toggleImageVisible(s.dominoEditingId);
-        else void loadImageForElement(s.dominoEditingId);
+        if (s.imageMaps[s.dominoColoringId]) s.toggleImageVisible(s.dominoColoringId);
+        else void loadImageForElement(s.dominoColoringId);
       }
     };
     window.addEventListener("keydown", onKeyDown);

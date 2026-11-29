@@ -8,7 +8,7 @@ import Scene from "./Scene";
 import CameraRig from "./CameraRig";
 import CreateByRegionTool from "./CreateByRegionTool";
 import SelectionTool from "./SelectionTool";
-import DominoEditor from "@/build-designer/domino-painter/DominoEditor";
+import DominoColoringTool from "@/build-designer/domino-painter/DominoColoringTool";
 import ImageMapModeller from "../domino-painter/image-map/modeller";
 import ImageTransformTool from "../domino-painter/image-map/ImageTransformTool";
 import { useStore } from "../../store";
@@ -57,7 +57,7 @@ export default function BuildDesignerCanvas() {
           canvas whenever it is armed. Like every tool here, all three arm
           themselves and return null otherwise. */}
       <ImageMapModeller />
-      <DominoEditor />
+      <DominoColoringTool />
       <ImageTransformTool />
 
       <OrbitControls

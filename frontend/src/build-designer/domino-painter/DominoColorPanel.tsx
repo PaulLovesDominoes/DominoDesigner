@@ -45,7 +45,7 @@ import styles from "./DominoColorPanel.module.css";
  * selection.
  */
 export default function DominoColorPanel() {
-  const dominoEditingId = useStore((s) => s.dominoEditingId);
+  const dominoEditingId = useStore((s) => s.dominoColoringId);
   const inventoryEntries = useStore((s) => s.inventoryEntries);
   const dominoSelectedSwatchId = useStore((s) => s.dominoSelectedSwatchId);
   const dominoColorShortcut = useStore((s) => s.dominoColorShortcut);

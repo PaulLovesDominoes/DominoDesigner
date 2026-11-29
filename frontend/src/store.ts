@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { CameraApi, ScreenId, ToolId } from "./types";
 import {
   createDDObject,
-  isDominoEditable,
+  isDominoColorable,
   type DDObject,
   type DDObjectType,
 } from "./build-designer/object-types/registry";
@@ -152,16 +152,16 @@ export interface AppState
   // "select" or "newElement" anymore); Toolbar/Sidebar disable
   // the rest of the UI by reading activeTool directly. The two actions below are
   // the only ways out, wired to ModeHintBar's Done and Cancel respectively.
-  dominoEditingId: DDObjectId | null;
-  enterDominoEditing: (id: DDObjectId) => void;
+  dominoColoringId: DDObjectId | null;
+  enterDominoColoring: (id: DDObjectId) => void;
   /** Keep the edits made in the mode; just leave. */
-  exitDominoEditing: () => void;
+  exitDominoColoring: () => void;
   /**
    * Discard everything done inside the mode — rolling the undo stack back to
    * the state at entry — and leave. The confirmation prompt is ModeHintBar's
    * (it also decides whether there is anything to discard at all).
    */
-  cancelDominoEditing: () => void;
+  cancelDominoColoring: () => void;
 
   // enterDominoEditing/exitDominoEditing also maintain the undo clamp
   // (`dominoEditingUndoBarrier`, declared in history/appStoreSlice.ts alongside
@@ -234,17 +234,17 @@ export const useStore = create<AppState>()((set, get, api) => ({
   selectedDDObjectId: null,
   selectDDObject: (selectedDDObjectId) => set({ selectedDDObjectId }),
 
-  dominoEditingId: null,
+  dominoColoringId: null,
   // dominoEditingUndoBarrier's initial value comes from HistorySlice; the two
   // actions below are its only writers.
-  enterDominoEditing: (id) => {
+  enterDominoColoring: (id) => {
     const s = get();
     const ddObject = s.ddObjects[id];
-    if (!ddObject || !isDominoEditable(ddObject)) return;
+    if (!ddObject || !isDominoColorable(ddObject)) return;
     // Everything Cancel has to put back, captured before anything can change it.
     s.captureDominoColorSnapshot(id);
     set({
-      dominoEditingId: id,
+      dominoColoringId: id,
       selectedDDObjectId: id,
       activeTool: "editDominoes" as ToolId,
       // Reachable while placement is armed — the sidebar row's double-click
@@ -252,7 +252,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
       // unless the tool is newElement" invariant.
       newElementType: null,
       // Undefined on an empty stack, normalised to null = no clamp needed.
-      dominoEditingUndoBarrier: s.undoStack[s.undoStack.length - 1] ?? null,
+      dominoColoringUndoBarrier: s.undoStack[s.undoStack.length - 1] ?? null,
       // Closes the mode's history: undo is clamped at the barrier, but redo
       // deliberately isn't, so a leftover pre-mode redoStack would let Ctrl+Y
       // replay pre-mode work *into* the mode — which cancelDominoEditing would
@@ -268,21 +268,21 @@ export const useStore = create<AppState>()((set, get, api) => ({
     // a harmless no-op.
     s.cameraApi?.frameDDObject(id);
   },
-  exitDominoEditing: () => {
+  exitDominoColoring: () => {
     // Before the set, because it has to see dominoEditingId still set: a mapping
     // run left going would keep recolouring a field nobody is editing, and would
     // then push its undo entry after the mode's barrier had already been
     // cleared. Cancelling puts back whatever it had painted so far.
     get().cancelColorMapping();
     set((s) => {
-      if (s.dominoEditingId) {
-        useDominoSelectionStore.getState().clear(s.dominoEditingId);
+      if (s.dominoColoringId) {
+        useDominoSelectionStore.getState().clear(s.dominoColoringId);
         // The brush hover has to be cleared here explicitly, and cannot be left
         // to DominoEditor's resetBrushView effect: this update nulls
         // dominoBrushId and dominoEditingId together, so by the time that effect
         // runs it has no id to clear under and the hover would be stranded —
         // white boxes left over a field nobody is editing any more.
-        useDominoSelectionStore.getState().clearBrushHover(s.dominoEditingId);
+        useDominoSelectionStore.getState().clearBrushHover(s.dominoColoringId);
       }
       // Note the color clipboard is deliberately NOT cleared alongside the
       // selected swatch and shortcut buffer below: it holds a snapshot of its
@@ -312,10 +312,10 @@ export const useStore = create<AppState>()((set, get, api) => ({
         // on the stack at that moment. It is cleared below in any case.
         undoStack: s.undoStack.filter((op) => op.kind !== "imageMap"),
         redoStack: s.redoStack.filter((op) => op.kind !== "imageMap"),
-        dominoEditingId: null,
-        selectedDDObjectId: s.dominoEditingId,
+        dominoColoringId: null,
+        selectedDDObjectId: s.dominoColoringId,
         activeTool: "select" as ToolId,
-        dominoEditingUndoBarrier: null,
+        dominoColoringUndoBarrier: null,
         // The one place the selected swatch is cleared. Nothing inside the mode
         // does — not Escape, not picking up a brush — so a colour chosen once
         // lasts the whole session.
@@ -326,7 +326,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         // tears down — which is exactly now. Leaving the mode inside the flash
         // window would otherwise strand a swatch looking held down for good.
         dominoPressedSwatchId: null,
-        dominoEditingColorSnapshot: null,
+        dominoColoringSnapshot: null,
         // The Expand toggle is a view aid scoped to the mode, so leaving it
         // restores the dominoes' real size — no separate teardown needed.
         dominoExpanded: false,
@@ -353,7 +353,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
     });
   },
 
-  cancelDominoEditing: () => {
+  cancelDominoColoring: () => {
     // Put the colours back from the entry snapshot rather than replaying the
     // undo stack backwards. Replaying cannot be exact: HISTORY_LIMIT drops
     // entries off the front, so past that many in-mode edits the earliest ones
@@ -367,7 +367,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
     // and a picture the user placed during the session is part of what they are
     // taking back — unlike Done, which keeps it so re-entering finds it where it
     // was left.
-    if (s.dominoEditingId) s.discardImageMapSession(s.dominoEditingId);
+    if (s.dominoColoringId) s.discardImageMapSession(s.dominoColoringId);
 
     // Drop the in-mode entries from the history: they describe changes that no
     // longer happened. Everything after the barrier is in-mode work — and
@@ -382,8 +382,8 @@ export const useStore = create<AppState>()((set, get, api) => ({
     // which is what enterDominoEditing's redoStack reset secures — without it a
     // Ctrl+Y could have replayed pre-mode work into the mode, and that *would*
     // be dropped here without being undone.
-    const keep = s.dominoEditingUndoBarrier
-      ? s.undoStack.lastIndexOf(s.dominoEditingUndoBarrier) + 1
+    const keep = s.dominoColoringUndoBarrier
+      ? s.undoStack.lastIndexOf(s.dominoColoringUndoBarrier) + 1
       : 0;
     set({
       undoStack: s.undoStack.slice(0, keep),
@@ -391,7 +391,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
       // UndoEdits, again per enterDominoEditing's reset.
       redoStack: [],
     });
-    get().exitDominoEditing();
+    get().exitDominoColoring();
   },
 
   ...createInitialDDObjects(),
@@ -433,7 +433,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         s.rootId,
         s.editingDDObjectId,
         s.selectedDDObjectId,
-        s.dominoEditingId,
+        s.dominoColoringId,
         id,
       );
       // The build plane is the hierarchy's root; there is nowhere to put its
@@ -515,7 +515,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
           s.rootId,
           s.editingDDObjectId,
           s.selectedDDObjectId,
-          s.dominoEditingId,
+          s.dominoColoringId,
           creatingId,
         );
         return {
