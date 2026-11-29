@@ -4,7 +4,7 @@ import BuildPlanDialog from "./build-designer/build-plan/BuildPlanDialog";
 import ConfirmDialog from "./components/ConfirmDialog";
 import PropertiesDialog from "./components/PropertiesDialog";
 import TitleBar from "./components/TitleBar";
-import DesignerScreen from "@/build-designer/DesignerScreen";
+import BuildDesignerScreen from "@/build-designer/BuildDesignerScreen";
 import DominoInventoryScreen from "./domino-inventory/DominoInventoryScreen";
 import { IS_WEBKIT } from "./utils/platform";
 import { STRUCTURE_DESIGNER_ENABLED } from "./structure-designer/enabled";
@@ -21,7 +21,7 @@ import type { ScreenId } from "./types";
  * which is what makes the flag more than a hidden menu item.
  */
 const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
-  designer: DesignerScreen,
+  designer: BuildDesignerScreen,
   dominoInventory: DominoInventoryScreen,
   ...(STRUCTURE_DESIGNER_ENABLED
     ? { structureDesigner: StructureDesignerScreen }

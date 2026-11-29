@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 
-import DesignerCanvas from "./DesignerCanvas";
+import BuildDesignerCanvas from "./BuildDesignerCanvas";
 import ModeHintBar from "./ModeHintBar";
 import Sidebar from "./Sidebar";
 import { useStore } from "@/store";
 import { useClipboardStore } from "../clipboard/store";
 import { loadImageForElement } from "./domino-painter/image-map/loadImage";
-import styles from "./DesignerScreen.module.css";
+import styles from "./BuildDesignerScreen.module.css";
 
-export default function DesignerScreen() {
+export default function BuildDesignerScreen() {
   // While properties are being edited, the canvas lifts above the dialog's
   // scrim: the chrome dims but the live preview stays bright and interactive.
   const editing = useStore((s) => s.editingDDObjectId !== null);
@@ -119,7 +119,7 @@ export default function DesignerScreen() {
             .join(" ")}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <DesignerCanvas />
+          <BuildDesignerCanvas />
         </div>
       </div>
     </div>

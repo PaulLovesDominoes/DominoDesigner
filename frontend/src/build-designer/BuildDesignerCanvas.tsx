@@ -18,7 +18,7 @@ import { useStore } from "../store";
  * Controls: mouse wheel zooms, right-drag pans (left button is reserved for
  * tools; rotation is disabled for a flat 2D feel).
  */
-export default function DesignerCanvas() {
+export default function BuildDesignerCanvas() {
   return (
     <Canvas
       orthographic
