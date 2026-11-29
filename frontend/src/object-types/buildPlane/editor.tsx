@@ -1,6 +1,6 @@
 import { ColorField } from "../../components/PropertyFields";
 import { UnitNumberField } from "../../components/UnitNumberField";
-import { fromMm } from "../../units";
+import { fromMm } from "../../utils/units";
 import type { DDObjectEditorProps } from "../base";
 import { withDisplayHeight, withDisplayUnit, withDisplayWidth, type BuildPlaneDDObject } from "./object-model";
 

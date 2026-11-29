@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { useStore } from "../store";
-import { hexToRgbBytes } from "../color";
+import { hexToRgbBytes } from "../utils/color";
 import type { InventoryEntry } from "./object-model";
 
 /**

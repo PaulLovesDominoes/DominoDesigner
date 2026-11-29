@@ -1,7 +1,7 @@
 import { RiSquareFill } from "@remixicon/react";
 
 import type { DDObjectBase, DDObjectId, DDObjectTypeDefinition } from "../base";
-import { fromMm, roundDisplay, toMm, type LengthUnit } from "../../units";
+import { fromMm, roundDisplay, toMm, type LengthUnit } from "../../utils/units";
 import BuildPlaneEditor from "./editor";
 import BuildPlaneModeller from "./modeller";
 

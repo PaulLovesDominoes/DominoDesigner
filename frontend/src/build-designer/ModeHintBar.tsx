@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { useStore } from "../store";
-import { keyLabel } from "../platform";
+import { keyLabel } from "../utils/platform";
 import { hasUndoEditsSinceBarrier } from "../history/appStoreSlice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { getDominoBrush } from "../paint-brush/registry";

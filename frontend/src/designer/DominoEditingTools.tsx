@@ -7,14 +7,14 @@ import {
 } from "@remixicon/react";
 
 import { useStore } from "../store";
-import { keyLabel } from "../platform";
+import { keyLabel } from "../utils/platform";
 import { getDDObjectBounds, getDominoExpansion } from "../object-types/registry";
 import { SHAPE_SELECT_LIST, type ShapeSelectId } from "../shape-select/registry";
 import { DOMINO_BRUSH_LIST } from "../paint-brush/registry";
 import ImageOverlayButton from "../image-map/ImageOverlayButton";
 import DominoBrushButton from "./DominoBrushButton";
-import ToolButton from "./ToolButton";
-import styles from "./Toolbar.module.css";
+import ToolButton from "@/build-designer/ToolButton";
+import styles from "@/build-designer/Toolbar.module.css";
 
 /**
  * The toolbar's domino-editing-mode group, replacing Select and New for the

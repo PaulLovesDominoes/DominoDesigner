@@ -1,6 +1,6 @@
 import { RiGridFill } from "@remixicon/react";
 
-import { DOMINO_SIZE, type Position } from "../../dimensions";
+import { DOMINO_SIZE, type Position } from "../../utils/dimensions";
 import type { DDObjectBase, DDObjectTypeDefinition } from "../base";
 import type { Bounds } from "../../types";
 import FieldElementEditor from "./editor";

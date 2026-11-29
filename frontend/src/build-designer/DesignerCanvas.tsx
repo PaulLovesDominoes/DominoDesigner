@@ -2,13 +2,13 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 
-import RightDragGesture from "../RightDragGesture";
-import { WHEEL_ZOOM_SPEED } from "../platform";
+import RightDragGesture from "../utils/RightDragGesture";
+import { WHEEL_ZOOM_SPEED } from "../utils/platform";
 import Scene from "./Scene";
 import CameraRig from "./CameraRig";
 import CreateByRegionTool from "./CreateByRegionTool";
 import SelectionTool from "./SelectionTool";
-import DominoEditor from "./DominoEditor";
+import DominoEditor from "@/designer/DominoEditor";
 import ImageMapModeller from "../image-map/modeller";
 import ImageTransformTool from "../image-map/ImageTransformTool";
 import { useStore } from "../store";

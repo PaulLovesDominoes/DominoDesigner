@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
-import { DOMINO_SIZE, type Position } from "../dimensions";
+import { DOMINO_SIZE, type Position } from "../utils/dimensions";
 import type { DDObjectId } from "../object-types/base";
 import { useDominoDataStore } from "./store";
 import { useDominoSelectionStore } from "./selectionStore";

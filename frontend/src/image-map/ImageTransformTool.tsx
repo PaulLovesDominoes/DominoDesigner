@@ -9,7 +9,7 @@ import {
   handlePos,
   isCornerHandle,
   type ResizeHandleId,
-} from "../designer/resizeHandles";
+} from "@/build-designer/resizeHandles";
 import type { Bounds } from "../types";
 import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-model";
 

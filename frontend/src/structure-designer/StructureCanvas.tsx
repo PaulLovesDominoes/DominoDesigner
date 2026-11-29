@@ -2,8 +2,8 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 
-import RightDragGesture from "../RightDragGesture";
-import { WHEEL_ZOOM_SPEED } from "../platform";
+import RightDragGesture from "../utils/RightDragGesture";
+import { WHEEL_ZOOM_SPEED } from "../utils/platform";
 import AllLayersView from "./AllLayersView";
 import { MAX_POLAR_ANGLE } from "./constants";
 import DominoPlacementTool from "./DominoPlacementTool";

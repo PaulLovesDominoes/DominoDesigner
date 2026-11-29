@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { downloadTextFile } from "../download";
+import { downloadTextFile } from "../utils/download";
 import { useStore } from "../store";
 import { encodeInventoryCsv, parseInventoryCsv, type InventoryImportProblem } from "./inventoryCsv";
 import { sortInventoryEntries } from "./object-model";

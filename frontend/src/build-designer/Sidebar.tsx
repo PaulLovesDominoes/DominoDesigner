@@ -1,6 +1,6 @@
 import { useStore } from "../store";
 import DDObjectsPanel from "./DDObjectsPanel";
-import DominoColorPanel from "./DominoColorPanel";
+import DominoColorPanel from "../designer/DominoColorPanel";
 import ImageMapPanel from "../image-map/ImageMapPanel";
 import ImageColorScopeBar from "../image-map/ImageColorScopeBar";
 import styles from "./Sidebar.module.css";

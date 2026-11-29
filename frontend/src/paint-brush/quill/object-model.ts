@@ -3,7 +3,7 @@ import {
   PaintQuillMediumIcon,
   PaintQuillSmallIcon,
 } from "../../icons";
-import { keyLabel } from "../../platform";
+import { keyLabel } from "../../utils/platform";
 import type { DominoBrushDefinition } from "../base";
 import QuillBrushPreview from "./preview";
 

@@ -1,4 +1,4 @@
-import { csvRow, LINE_END, parseCsv, UTF8_BOM } from "../csv";
+import { csvRow, LINE_END, parseCsv, UTF8_BOM } from "../utils/csv";
 import { generateInventoryShortcut } from "./shortcuts";
 import {
   BRAND_OPTIONS,

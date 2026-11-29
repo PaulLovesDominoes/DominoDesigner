@@ -1,5 +1,5 @@
-import { readableTextColor, rgbBytesToHex } from "../color";
-import { keyLabel } from "../platform";
+import { readableTextColor, rgbBytesToHex } from "../utils/color";
+import { keyLabel } from "../utils/platform";
 import { DEFAULT_DOMINO_COLOR } from "../dominoes/object-model";
 import {
   HIDE_SWATCH_ID,

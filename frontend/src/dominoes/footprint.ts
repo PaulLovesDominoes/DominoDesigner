@@ -1,4 +1,4 @@
-import { DOMINO_SIZE } from "../dimensions";
+import { DOMINO_SIZE } from "../utils/dimensions";
 import { getDominoExpansion } from "../object-types/registry";
 import type { DDObject } from "../object-types/registry";
 

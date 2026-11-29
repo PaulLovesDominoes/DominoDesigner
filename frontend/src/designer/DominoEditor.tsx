@@ -4,11 +4,11 @@ import { useShallow } from "zustand/shallow";
 import { EdgesGeometry, PlaneGeometry, type Object3D, type Scene, type Raycaster } from "three";
 
 import { useStore } from "../store";
-import { isAddModifier } from "../platform";
+import { isAddModifier } from "../utils/platform";
 import { getDDObjectBounds, getSnapShapePoint } from "../object-types/registry";
 import type { DDObjectId, DominoExpansion } from "../object-types/base";
 import type { Bounds } from "../types";
-import { DOMINO_SIZE } from "../dimensions";
+import { DOMINO_SIZE } from "../utils/dimensions";
 import { useDominoDataStore } from "../dominoes/store";
 import { resolveDominoExpansion } from "../dominoes/expansion";
 import {

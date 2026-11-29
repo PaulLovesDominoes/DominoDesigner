@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 
-import { roundDisplay, stepValue, UNIT_OPTIONS, type LengthUnit } from "../units";
+import { roundDisplay, stepValue, UNIT_OPTIONS, type LengthUnit } from "../utils/units";
 import { FieldLabel, parseNumber, sanitizeNumber } from "./PropertyFields";
 import { Steppers } from "./Steppers";
 import shared from "./PropertyFields.module.css";

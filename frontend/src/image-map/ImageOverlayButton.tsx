@@ -14,9 +14,9 @@ import {
 } from "@remixicon/react";
 
 import { useStore } from "../store";
-import { keyLabel } from "../platform";
+import { keyLabel } from "../utils/platform";
 import ConfirmDialog from "../components/ConfirmDialog";
-import toolbarStyles from "../designer/Toolbar.module.css";
+import toolbarStyles from "@/build-designer/Toolbar.module.css";
 import { getDDObjectBounds } from "../object-types/registry";
 import { loadImageForElement } from "./loadImage";
 import { coverPlacement, imageOriginFor } from "./object-model";

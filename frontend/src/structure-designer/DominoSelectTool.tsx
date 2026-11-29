@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 
-import { isAddModifier } from "../platform";
+import { isAddModifier } from "../utils/platform";
 import {
   JUNCTION_DOT_LIFT_MM,
   SELECT_BAND_COLOR,

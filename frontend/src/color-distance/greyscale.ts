@@ -1,4 +1,4 @@
-import { hexToRgbBytes } from "../color";
+import { hexToRgbBytes } from "../utils/color";
 import type { ColorDistanceDefinition, PreparedColor } from "./base";
 import { srgbToLab } from "./lab";
 

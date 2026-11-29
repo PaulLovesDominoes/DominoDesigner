@@ -1,4 +1,4 @@
-import { resolvePlatformText } from "../platform";
+import { resolvePlatformText } from "../utils/platform";
 
 const rawModules = import.meta.glob("./content/*.md", {
   query: "?raw",

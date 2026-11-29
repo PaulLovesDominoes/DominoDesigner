@@ -1,4 +1,4 @@
-import { readableTextColor, rgbBytesToHex } from "../color";
+import { readableTextColor, rgbBytesToHex } from "../utils/color";
 import { DEFAULT_DOMINO_COLOR, isHiddenColorId } from "../dominoes/object-model";
 import { dominoFootprintHalfExtents } from "../dominoes/footprint";
 import { useDominoDataStore } from "../dominoes/store";

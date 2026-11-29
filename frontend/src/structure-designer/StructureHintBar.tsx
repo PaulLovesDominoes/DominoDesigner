@@ -1,4 +1,4 @@
-import { keyLabel, type KeyName } from "../platform";
+import { keyLabel, type KeyName } from "../utils/platform";
 import {
   dominoOrientationCommand,
   DOMINO_ORIENTATION_COMMANDS,

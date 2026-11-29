@@ -1,5 +1,5 @@
 import { CircleSelectIcon } from "../../icons";
-import { keyLabel } from "../../platform";
+import { keyLabel } from "../../utils/platform";
 import type { ShapeSelectDefinition } from "../base";
 import CircleSelectPreview from "./preview";
 

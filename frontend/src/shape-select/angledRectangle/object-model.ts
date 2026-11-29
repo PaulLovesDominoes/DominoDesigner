@@ -1,5 +1,5 @@
 import { AngledRectangleSelectIcon } from "../../icons";
-import { keyLabel } from "../../platform";
+import { keyLabel } from "../../utils/platform";
 import { SELECTION_MARGIN_MM, type ShapePoint, type ShapeSelectDefinition } from "../base";
 import AngledRectangleSelectPreview from "./preview";
 

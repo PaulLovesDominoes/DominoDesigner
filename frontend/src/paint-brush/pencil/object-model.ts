@@ -3,7 +3,7 @@ import {
   PaintCircleMediumIcon,
   PaintCircleSmallIcon,
 } from "../../icons";
-import { keyLabel } from "../../platform";
+import { keyLabel } from "../../utils/platform";
 import type { DominoBrushDefinition } from "../base";
 import PencilBrushPreview from "./preview";
 
