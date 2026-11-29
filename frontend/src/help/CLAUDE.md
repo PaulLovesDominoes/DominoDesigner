@@ -10,11 +10,13 @@ uses); otherwise — notably the title bar's Help button, which names nothing �
 `help/registry.ts`'s `topicForContext(screen, activeTool)` picks the contextual default. It
 consults `TOOL_TOPIC` before `SCREEN_TOPIC` because what the user is *doing* is more specific
 than where they are: keyed on screen alone, opening help inside domino editing mode landed on
-`home`, since `SCREEN_TOPIC` is empty. `activeTool` is only consulted on the designer screen —
-a `ToolId` means nothing elsewhere, and the store keeps the last one selected across a screen
-switch, so without that guard leaving the designer mid-tool would carry its help page along.
-On the designer screen with no tool-specific topic, it returns `designer` **directly rather than
-through `SCREEN_TOPIC`** — so a `designer` entry added to that map would never be read. If a
+`home`, since `SCREEN_TOPIC` is empty. `activeTool` is only consulted on the Build Designer
+screen — a `ToolId` means nothing elsewhere, and the store keeps the last one selected across a
+screen switch, so without that guard leaving the Build Designer mid-tool would carry its help page
+along. On that screen with no tool-specific topic, it returns the `designer` topic
+(`help/content/designer.md`) **directly rather than through `SCREEN_TOPIC`** — so a
+`buildDesigner` entry added to that map would never be read. The topic and the screen id are
+different names for different things, and only the screen id was renamed. If a
 second screen ever wants a default page, move this one into `SCREEN_TOPIC` rather than adding a
 second hard-coded return.
 

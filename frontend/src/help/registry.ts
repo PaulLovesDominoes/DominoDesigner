@@ -25,13 +25,16 @@ export const HOME_TOPIC = "home";
 
 /**
  * The topic to open when the user asks for help without naming one. `activeTool`
- * is only consulted on the designer screen, because a ToolId means nothing
- * anywhere else and the store keeps the last one selected across a screen
- * switch — so without that guard, leaving the designer mid-tool would carry its
- * help page along.
+ * is only consulted on the Build Designer screen, because a ToolId means
+ * nothing anywhere else and the store keeps the last one selected across a
+ * screen switch — so without that guard, leaving the Build Designer mid-tool
+ * would carry its help page along.
+ *
+ * The "designer" returned below is a help topic (help/content/designer.md),
+ * not the screen id — the two were once spelled the same.
  */
 export function topicForContext(screen: ScreenId, activeTool: ToolId): string {
-  if (screen === "designer") {
+  if (screen === "buildDesigner") {
     const byTool = TOOL_TOPIC[activeTool];
     if (byTool) return byTool;
     else return "designer";

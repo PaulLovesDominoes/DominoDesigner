@@ -181,7 +181,7 @@ Decisions a fresh session would plausibly reverse:
   **always `CATCH_SIZE`**, far past the build plane, so a gesture can be *started* off-plane as
   well as dragged off it — which is what makes a large circle whose arc merely clips the field
   usable, its centre being nowhere near the plane. Two intended consequences: a click far off the
-  plane clears the selection exactly as an empty click on it does, and `DesignerCanvas`'s
+  plane clears the selection exactly as an empty click on it does, and `BuildDesignerCanvas`'s
   `onPointerMissed` becomes unreachable in the mode (it only ever acted for `"select"`, so it was
   already a no-op here).
 - **`nextStep` must return a fresh state object.** The dispatcher stores it in React state to

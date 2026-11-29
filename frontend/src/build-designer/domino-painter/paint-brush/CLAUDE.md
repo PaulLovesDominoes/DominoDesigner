@@ -73,7 +73,7 @@ each had *before*):
 - **`beginDominoStroke`** opens the map. It and `paintDominoStroke` both bail with no
   `dominoSelectedSwatchId`.
 
-`designer/DominoEditor.tsx` drives all of it, and a brush is the **first gesture in the file that
+`domino-painter/DominoEditor.tsx` drives all of it, and a brush is the **first gesture in the file that
 acts with no button down**. Its branch therefore sits *above* the `if (!g) return` in
 `onPointerMove` — that one line is what makes every other gesture a no-op until a press. One
 function, `trackBrush`, handles a frame whether hovering or painting: it draws the nib, marks what
@@ -144,7 +144,7 @@ for a brush already in hand, so a clear would drop the colour on every size chan
 every swap between brushes. Nothing extra is needed to clear the *dominoes* selected on arming —
 `brushId` changes, so `resetBrushView` above fires and starts the brush on a clean plane.
 
-`designer/DominoBrushButton.tsx` is one control per brush, and **the button only opens the size
+`domino-painter/DominoBrushButton.tsx` is one control per brush, and **the button only opens the size
 menu; the menu arms the brush.** Clicking an armed brush is therefore not a disarm — it just reopens
 the menu, matching every other tool in this toolbar, none of which turns itself off. It carries a
 14px caret beside its size glyph saying so — the same caret the New button and the colour swatches

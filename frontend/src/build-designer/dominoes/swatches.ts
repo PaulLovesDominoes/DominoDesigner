@@ -8,7 +8,7 @@ import type { InventoryEntryId } from "../../domino-inventory/object-model";
  *
  * InventoryEntryId is `INV-${number}`, so the union discriminates on the string
  * itself and needs no tag field. This module is deliberately store-facing only;
- * how a swatch *looks* lives in designer/dominoSwatches.ts.
+ * how a swatch *looks* lives in domino-painter/dominoSwatches.ts.
  */
 
 /** Hides the selection. Never toggles — unhiding is the swatch menu's own command. */

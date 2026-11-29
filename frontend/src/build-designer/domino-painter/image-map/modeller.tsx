@@ -5,7 +5,7 @@ import { imageLayerZ, imageOriginFor } from "./object-model";
 /**
  * Draws the picture laid over the element being domino-edited.
  *
- * Mounted unconditionally in DesignerCanvas and arms itself, the same discipline
+ * Mounted unconditionally in BuildDesignerCanvas and arms itself, the same discipline
  * SelectionTool, CreateByRegionTool and DominoEditor follow. Deliberately not
  * rendered from Scene.tsx or from an element type's own modeller: an image
  * belongs to no element type in particular, and its rectangle is free to hang

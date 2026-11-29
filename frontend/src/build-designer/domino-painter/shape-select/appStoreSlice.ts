@@ -20,8 +20,8 @@ export interface ShapeSelectSlice {
    *
    * Deliberately NOT a ToolId: `activeTool` is a single slot already held by
    * "editDominoes" for the whole mode, and seven files gate on that exact value
-   * (Toolbar, Sidebar, SelectionTool, CreateByRegionTool, DesignerCanvas's
-   * onPointerMissed, ModeHintBar, DesignerScreen). This is a sub-mode *within*
+   * (Toolbar, Sidebar, SelectionTool, CreateByRegionTool, BuildDesignerCanvas's
+   * onPointerMissed, ModeHintBar, BuildDesignerScreen). This is a sub-mode *within*
    * it. Like dominoExpanded it is view state that exitDominoEditing clears,
    * never document state — nothing here is undoable.
    */

@@ -1,6 +1,6 @@
 /*
  * Dims the app chrome while properties are being edited. It covers the whole
- * viewport; the canvas area lifts itself above it (see DesignerScreen's
+ * viewport; the canvas area lifts itself above it (see BuildDesignerScreen's
  * canvasAreaRaised) so the live preview stays bright and interactive.
  */
 .scrim {

@@ -16,7 +16,7 @@ import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-mode
 /**
  * Moving and resizing the picture laid over a field.
  *
- * Closely modelled on designer/SelectionTool.tsx — eight grips plus a body drag,
+ * Closely modelled on build-designer/canvas/SelectionTool.tsx — eight grips plus a body drag,
  * a huge catch plane mounted only while dragging, chrome drawn with depthTest
  * off so it floats over the standing dominoes, and the same cursor-ownership
  * discipline. Four things differ, each on purpose:

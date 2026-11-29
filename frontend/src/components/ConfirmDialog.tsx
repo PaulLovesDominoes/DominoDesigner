@@ -48,8 +48,8 @@ export default function ConfirmDialog({
   wide = false,
 }: Props) {
   // Swallows *every* keydown in the capture phase, not just Escape: the window
-  // listeners behind this (DominoEditors's Delete, its colour shortcuts, and
-  // DesignerScreen's Ctrl chords) would otherwise keep editing the very thing
+  // listeners behind this (DominoEditor's Delete, its colour shortcuts, and
+  // BuildDesignerScreen's Ctrl chords) would otherwise keep editing the very thing
   // the user is being asked about. stopPropagation alone doesn't disturb the
   // dialog's own keyboard use — Tab moves focus and Enter/Space activate the
   // focused button through default actions, which only preventDefault would

@@ -1,7 +1,7 @@
 /*
  * Unlike PropertiesDialog's scrim, this one dims the canvas too: a confirmation
  * is genuinely modal, and there is no live preview underneath worth keeping
- * bright. DesignerScreen's canvasAreaRaised keys off editingDDObjectId, which
+ * bright. BuildDesignerScreen's canvasAreaRaised keys off editingDDObjectId, which
  * is null whenever this is up, so nothing lifts above it.
  *
  * z-index 80/81 sits above every other layer in the app (the properties dialog

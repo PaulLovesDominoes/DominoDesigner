@@ -74,7 +74,7 @@ const MODE_OUTLINE_COLOR = "#FFFFFF";
 //
 // Two consequences, both intended. A click far off the build plane now clears
 // the selection, exactly as an empty click on it does — previously such a click
-// fell through to DesignerCanvas's onPointerMissed, which only acts for the
+// fell through to BuildDesignerCanvas's onPointerMissed, which only acts for the
 // Select tool and so did nothing at all inside this mode. And onPointerMissed is
 // now unreachable while the mode is on, which for the same reason changes
 // nothing.
@@ -503,7 +503,7 @@ export default function DominoEditor() {
 
   // ── Clipboard: this component is the active cut/copy/paste context while the
   // mode is on. The Ctrl+C/X/V keys themselves are handled once, app-wide, in
-  // DesignerScreen — registering here is the whole of this tool's involvement.
+  // BuildDesignerScreen — registering here is the whole of this tool's involvement.
   const selectionVersion = useDominoSelectionStore((s) =>
     dominoEditingId ? s.versions[dominoEditingId] : undefined,
   );
@@ -720,7 +720,7 @@ export default function DominoEditor() {
       if (typing) return;
       // Ctrl/Cmd+key is a keyboard-shortcut namespace (undo/redo, etc.), not
       // typing — let it fall through untouched, or Ctrl+Z would get read as
-      // shortcut-typing "Z" instead of reaching DesignerScreen's undo handler.
+      // shortcut-typing "Z" instead of reaching BuildDesignerScreen's undo handler.
       if (e.ctrlKey || e.metaKey) return;
 
       if (e.key === "Escape") {

@@ -14,8 +14,8 @@ import styles from "./ImageMapPanel.module.css";
 /**
  * The sidebar panel for image mapping mode, sitting above the colour swatches.
  *
- * It lives in image-map/ with the rest of the feature rather than in designer/,
- * which is where the older panels happen to sit — the feature owns its own UI,
+ * It lives in image-map/ with the rest of the feature rather than in
+ * build-designer/sidebar/, which only arranges the panels — the feature owns its own UI,
  * the way dominoes/ owns its modeller.
  *
  * **It is about choosing colours, and nothing else.** Loading a picture, moving

@@ -21,7 +21,7 @@ import type { ScreenId } from "./types";
  * which is what makes the flag more than a hidden menu item.
  */
 const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
-  designer: BuildDesignerScreen,
+  buildDesigner: BuildDesignerScreen,
   dominoInventory: DominoInventoryScreen,
   ...(STRUCTURE_DESIGNER_ENABLED
     ? { structureDesigner: StructureDesignerScreen }
@@ -29,7 +29,7 @@ const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
 };
 
 /** Where to land if the stored screen has no entry above. */
-const FALLBACK_SCREEN: ScreenId = "designer";
+const FALLBACK_SCREEN: ScreenId = "buildDesigner";
 
 /**
  * Shown once to anyone on Apple's browser engine.

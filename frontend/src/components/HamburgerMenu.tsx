@@ -18,7 +18,7 @@ interface MenuItem {
 // component in SCREENS (App.tsx).
 const MENU_ITEMS: MenuItem[] = [
   { id: "dominoInventory", label: "Domino Inventory" },
-  { id: "designer", label: "Designer" },
+  { id: "buildDesigner", label: "Build Designer" },
   {
     id: "structureDesigner",
     label: "Structure Designer",

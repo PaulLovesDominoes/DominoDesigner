@@ -57,7 +57,7 @@ Two enforcement points, and both are needed:
   on render. A general mechanism, not a named special case, so the next unfinished screen reuses
   it.
 - **`App.tsx`** — the `SCREENS` entry is only spread in when the flag is on, and `App` falls back
-  to the designer for a screen with no entry. Without this the flag would only hide a menu item;
+  to the Build Designer for a screen with no entry. Without this the flag would only hide a menu item;
   with it there is no way to show the screen at all.
 
 Vite replaces `import.meta.env.VITE_*` with a literal at build time, so all of the above folds
@@ -224,7 +224,7 @@ the layer control cannot disagree. Units are millimetres, one three.js unit to t
 matching the rest of the app.
 
 The build plane is (for now) fixed at 1.5m square in a light grey-blue, chosen to be unmistakably not the
-Designer's warm tan. Note, not a DDObject, nothing inside the structure-designer has anything to do with DDObjects, which are the domain of the main designer screen.
+Designer's warm tan. Note, not a DDObject, nothing inside the structure-designer has anything to do with DDObjects, which are the domain of the Build Designer screen.
 
 Layer heights are the user's, set by the layer definitions in the sidebar, so `DEFAULT_LAYER_HEIGHT_MM`
 is what a layer no definition reaches falls back to. Both the layer plane and a definition's preview
@@ -271,7 +271,7 @@ handles with its own epsilon clamp; the resulting offset is far below a millimet
 
 ## Shift+Right-drag rotates; plain Right-drag pans
 
-`src/RightDragGesture.tsx` does that with a **capture-phase** `pointerdown` listener on the canvas
+`src/utils/RightDragGesture.tsx` does that with a **capture-phase** `pointerdown` listener on the canvas
 element. Capture is what makes the ordering certain — a browser delivers an event outermost-first
 on the way in (capture) before working back out (bubble), and OrbitControls listens the ordinary
 way, so this always runs first.

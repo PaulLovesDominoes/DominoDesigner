@@ -74,19 +74,28 @@ release list lines up with git history and a rollback is one click.
 ## Where things are documented
 
 This file covers what is shared across the app. Each feature folder carries its own CLAUDE.md,
-loaded when you work in it:
+loaded when you work in it. All paths are under `frontend/src/`.
+
+The app has three screens: the **Domino Inventory**, the **Build Designer** (where elements are
+created, placed and then painted) and the **Structure Designer** (where new kinds of element are
+designed). Everything belonging to one screen lives under that screen's folder; what sits directly
+under `src/` is shared.
 
 | Folder | Covers |
 |---|---|
-| `designer/` | domino editing mode and the swatch panel — the mode entered by double-clicking an element |
-| `dominoes/` | the per-domino data store, its columns, colour ids and colour memory |
-| `image-map/` | laying a picture over an element and mapping its colours |
-| `color-distance/`, `dither/` | the two registries a mapping run composes |
-| `build-plan/` | the printed layout, sort plan and CSV export |
-| `shape-select/`, `paint-brush/` | the two families of domino editing gestures |
+| `build-designer/` | the Build Designer screen — its canvas, toolbar, sidebar, selection and placement tools, and undo/redo |
+| `build-designer/domino-painter/` | domino editing mode and the swatch panel — the mode entered by double-clicking an element |
+| `build-designer/domino-painter/image-map/` | laying a picture over an element and mapping its colours |
+| `build-designer/domino-painter/color-distance/`, `…/dither/` | the two registries a mapping run composes |
+| `build-designer/domino-painter/shape-select/`, `…/paint-brush/` | the two families of domino editing gestures |
+| `build-designer/dominoes/` | the per-domino data store, its columns, colour ids and colour memory |
+| `build-designer/build-plan/` | the printed layout, sort plan and CSV export |
 | `components/` | the properties dialog and the shared property fields |
 | `help/`, `icons/` | the help topic system and the hand-drawn icon set |
 | `structure-designer/` | the second design surface, deliberately independent of the rest |
+
+`utils/` holds the small helpers both designers use — `dimensions.ts`, `platform.ts`,
+`RightDragGesture.tsx` and the colour, CSV, download and unit helpers.
 
 ## Domain conventions
 
@@ -103,7 +112,7 @@ These are load-bearing for correctness and are easy to get backwards:
   the two can legitimately differ by up to one pitch — see *The field's anchor model*.
 - Dominoes are set up **standing**, so a domino's length runs vertically (+Z) and it presents
   only its narrow footprint when viewed from above.
-- Real-world measurements live in `src/dimensions.ts` (`DOMINO_SIZE`). Source rendering
+- Real-world measurements live in `src/utils/dimensions.ts` (`DOMINO_SIZE`). Source rendering
   geometry from there rather than hard-coding sizes. (See the global code-style rule on
   not restating constants in comments/docs.)
 
@@ -126,7 +135,8 @@ subsystems (tools, property editors, exporters):
   `switch` on a type discriminant outside a registry is a design smell here.
 
 Prefer extending a registry over adding a central config map or conditional. When adding a new kind
-of extensible thing, follow the `object-types/` layout rather than inventing a parallel convention.
+of extensible thing, follow the `build-designer/object-types/` layout rather than inventing a
+parallel convention.
 
 ### State: one zustand store (plus deliberate exceptions)
 
@@ -139,7 +149,7 @@ Nothing is persisted; the store is a plain `create()` with no middleware. Every 
 default project. `updateDDObject` is the single write path for DDObject properties — property
 editors go through it rather than reaching into `ddObjects` themselves.
 
-**`dominoes/store.ts` is the exception that defines the rule.** This store is immutable
+**`build-designer/dominoes/store.ts` is the exception that defines the rule.** This store is immutable
 copy-on-write; that one is bulk typed arrays mutated *in place*. Mixing the two disciplines would
 mean cloning a 100k-element buffer on every domino edit, and snapshotting it for the properties
 dialog's rollback. The boundary: **this** store holds identity, layout parameters and UI state;
@@ -147,7 +157,7 @@ dialog's rollback. The boundary: **this** store holds identity, layout parameter
 never the reverse.
 
 That bar — *a different mutation discipline* — is the test for earning a store of your own within
-the domino designer. Ordinary copy-on-write state that merely belongs to one feature does **not**
+the Build Designer. Ordinary copy-on-write state that merely belongs to one feature does **not**
 qualify; it becomes a **slice** instead. (`structure-designer/store.ts` is earned a different way:
 it is a separate design surface editing a separate document. See its own CLAUDE.md — and don't
 generalise that into "a big feature may have a store".)
@@ -156,38 +166,47 @@ generalise that into "a big feature may have a store".)
 
 `store.ts` grew past a thousand lines holding every feature's state inline, so a feature's members
 live in an `appStoreSlice.ts` under that feature's own folder while remaining part of the one
-`AppState`. Seven exist today:
+`AppState`. Seven exist today (paths under `frontend/src/`; `…/` is
+`build-designer/domino-painter/`):
 
 | Slice | Holds |
 |---|---|
 | `domino-inventory/appStoreSlice.ts` | the inventory catalog, its selection and its sort |
-| `history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-editing undo barrier |
-| `dominoes/appStoreSlice.ts` | the selected swatch and the shortcut buffer, every domino-colour write (including a paint stroke's), select-by-swatch, the Expand toggle, and domino editing mode's cancel snapshot |
-| `shape-select/appStoreSlice.ts` | which shape-select gesture is armed, and its hint text |
-| `paint-brush/appStoreSlice.ts` | which paint brush is armed, and each brush's chosen size |
-| `image-map/appStoreSlice.ts` | the picture laid over each element, the two image sub-modes' view state, the chosen sampler, metric and dither, which colours a run may pick from and which dominoes it may colour, and the run itself |
-| `build-plan/appStoreSlice.ts` | which plan's options dialog is open and for which element, and each plan's remembered settings |
+| `build-designer/history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-editing undo barrier |
+| `build-designer/dominoes/appStoreSlice.ts` | the selected swatch and the shortcut buffer, every domino-colour write (including a paint stroke's), select-by-swatch, the Expand toggle, and domino editing mode's cancel snapshot |
+| `…/shape-select/appStoreSlice.ts` | which shape-select gesture is armed, and its hint text |
+| `…/paint-brush/appStoreSlice.ts` | which paint brush is armed, and each brush's chosen size |
+| `…/image-map/appStoreSlice.ts` | the picture laid over each element, the two image sub-modes' view state, the chosen sampler, metric and dither, which colours a run may pick from and which dominoes it may colour, and the run itself |
+| `build-designer/build-plan/appStoreSlice.ts` | which plan's options dialog is open and for which element, and each plan's remembered settings |
 
 What's left in `store.ts` is the state that isn't any one feature's: screen/menu/help, the DDObject
 hierarchy and its actions, domino editing mode, the properties dialog, and the camera bridge.
 
-- **`ddObjectOps.ts`** holds the pure hierarchy operations (`applyRemoveDDObject`,
-  `applyInsertDDObjects`, `collectSubtree`, `ddObjectsEqual`) that both `store.ts`'s recording
-  actions and history's `undo`/`redo` need. A neutral module is what lets history avoid a value
-  import from `store.ts`, and it makes the raw/public split structural: a module that cannot reach
-  an action cannot accidentally record one (see *Undo/redo*'s re-entrancy note).
+- **`build-designer/object-types/ddObjectOps.ts`** holds the pure hierarchy operations
+  (`applyRemoveDDObject`, `applyInsertDDObjects`, `collectSubtree`, `ddObjectsEqual`) that both
+  `store.ts`'s recording actions and history's `undo`/`redo` need. A neutral module is what lets
+  history avoid a value import from `store.ts`, and it makes the raw/public split structural: a
+  module that cannot reach an action cannot accidentally record one (see the re-entrancy note under
+  *Undo/redo* in `build-designer/CLAUDE.md`).
 
 Screens are a registry, not a router: `ScreenId` -> component in `App.tsx`, plus a `MENU_ITEMS`
 entry in `components/HamburgerMenu.tsx`. **A screen component lives in its own feature's folder** —
-`designer/DesignerScreen.tsx`, `domino-inventory/DominoInventoryScreen.tsx`. There was a `screens/`
-folder holding them all; it was retired because a screen is the root of its feature rather than a
-thing of its own. Two details of the registry:
+`build-designer/BuildDesignerScreen.tsx`, `domino-inventory/DominoInventoryScreen.tsx`. There was a
+`screens/` folder holding them all; it was retired because a screen is the root of its feature
+rather than a thing of its own. Two details of the registry:
+
+- **`SCREENS` is a `Partial` record**, and `App` falls back to the Build Designer for a screen with
+  no entry. That is what lets a screen be removed from a build outright rather than merely having
+  its menu item hidden — a menu is not a security boundary.
+- **`MENU_ITEMS` entries carry an optional `enabled`**, filtered on render. Omit it for a screen
+  that is always available; set it false to keep one out of the menu. A general mechanism rather
+  than a named special case, so the next screen under construction reuses it.
 
 ### The DDObject hierarchy and its extensibility contract
 
 The build's contents are a **flat registry of DDObjects indexed by id** with levels and a root ID.
 
-Types live one per folder under `object-types/<name>/`, each **self-describing**. Three files for a
+Types live one per folder under `build-designer/object-types/<name>/`, each **self-describing**. Three files for a
 drawn type, plus one registry line:
 
 - **`object-model.ts`** — the data `interface` *and* the `DDObjectTypeDefinition` (`base.ts`):
@@ -202,35 +221,14 @@ drawn type, plus one registry line:
   owns the meshes. Declare `bounds(ddObject)` too if the camera should be able to fit or frame it.
   Same import discipline as the editor. `fieldElement/modeller.tsx` is the worked example.
 
-See `object-types/registry.ts` for information about how these types are registered and consumed through accessors.
+See `build-designer/object-types/registry.ts` for information about how these types are registered and consumed through accessors.
 
-### three.js / R3F boundary
+### The Build Designer
 
-`designer/DesignerCanvas.tsx` is the R3F `<Canvas>`: orthographic, top-down, `frameloop="demand"`
-(so changes made outside the render loop need `invalidate()` to repaint), and `flat`
-(`NoToneMapping`) — the scene is unlit and colours must match their hex values exactly, so R3F's
-default film-style tone mapping would only shift them. Note drei's `<OrbitControls>` calls
-`invalidate()` on its own `change` event, so ordinary pan/zoom repaints by itself; only imperative
-changes you make need an explicit `invalidate()`.
-
-`designer/Scene.tsx` is the **registry-driven scene walker**: it recurses from `rootId` through
-`children` and draws each DDObject with the `modeller` its type declares, skipping types that
-declare none. 
-
-`designer/CameraRig.tsx` is the **single bridge** between DOM UI and the three.js camera. 
-
-
-### Domino editing mode and its swatch panel
-
-[`frontend/src/designer/CLAUDE.md`](frontend/src/designer/CLAUDE.md) for more information
- 
-### Image mapping
-
-See [`frontend/src/image-map/CLAUDE.md`](frontend/src/image-map/CLAUDE.md) for more information.
-
-### Build plans
-
-See [`frontend/src/build-plan/CLAUDE.md`](frontend/src/build-designer/build-plan/CLAUDE.md) for more information.
+The canvas and its three.js boundary, selection and placement, and undo/redo are described in
+[`frontend/src/build-designer/CLAUDE.md`](frontend/src/build-designer/CLAUDE.md). Domino editing
+mode, image mapping and build plans each have their own file beneath it — see the table under
+*Where things are documented*.
 
 ### The clipboard
 
@@ -238,87 +236,12 @@ See [`frontend/src/build-plan/CLAUDE.md`](frontend/src/build-designer/build-plan
 
 - **Which context handles a command is a registration, not a registry.** See `clipboard/store.ts` for more information.
 
-- **One keyboard dispatcher, in `DesignerScreen.tsx`,**
+- **One keyboard dispatcher, in `build-designer/BuildDesignerScreen.tsx`,**
 
 ### Keys, clicks and the platform
 
-`src/platform.ts` is the single answer to *which machine is this* (including what browser engine) and *what are the keys called on
+`src/utils/platform.ts` is the single answer to *which machine is this* (including what browser engine) and *what are the keys called on
 it*.
-
-### Selection and direct manipulation
-
-The store holds a single `selectedDDObjectId` (distinct from `activeTool`, the drawing tool).
-`designer/SelectionTool.tsx` is the canvas half and, like `CreateByRegionTool.tsx`, is **fully
-generic** — it manipulates any DDObject the registry reports as selectable-with-a-footprint and
-names no concrete type. It arms only for the Select tool with no dialog open, so it and
-`CreateByRegionTool` are mutually exclusive.
-
-
-### Undo/redo
-
-`history/appStoreSlice.ts` holds a single unified `undoStack`/`redoStack` over a discriminated
-`Operation` union (`create` / `delete` / `transform` / `properties` / `dominoColors` / `imageMap`)
-— one stack for every change, not a stack per subsystem. Two independent histories can't preserve
-true chronological ordering without rebuilding one timeline anyway. (`structure-designer/` is the
-one exception, and for a different reason: it edits a different document. See its own CLAUDE.md.)
-
-`isDDObjectInUndoHistory(id)` scans both stacks for an operation still referencing a DDObject id.
-`dominoes/store.ts` and `dominoes/colorMemory.ts` use it to defer freeing a deleted DDObject's
-domino data until its `delete` operation is no longer reachable, so undoing a delete restores
-colors instead of resurrecting an object whose data was already collected.
-
-Every variant stores **whole-DDObject snapshots**, never per-field patches: a `fieldElement`'s
-counts, size, `position`, anchor and origins are all derived from one another by different write
-paths, which makes it far too interdependent to diff and reapply piecemeal.
-
-**The commit points are deliberately not where the data first changes.** `updateDDObject` fires
-continuously — once per keystroke in the dialog, once per pointermove frame during a drag — and is
-never itself a commit. The real commits are `saveProperties()` (covering both an edit session and
-a creation, branching on `creatingDDObjectId`, so a creation records the finished object as one
-`create` rather than a chain of edits) and `SelectionTool`'s `endDrag(false)` via `recordTransform`.
-`removeDDObject` is the exception, already atomic at both call sites, so it records directly. Both
-commit points diff before/after (`ddObjectsEqual`, a `JSON.stringify` comparison — cheap because it
-only runs at a commit) and push nothing when nothing changed. Cancel and Escape-mid-drag need no
-entries: nothing was pushed for a cancelled session, so there is nothing to invert.
-
-**A paint stroke is the one commit point that separates writing from recording.** It writes on
-every frame (the user has to see paint appear under the nib) and records once, at `endDominoStroke`
-on pointerup — see `paint-brush/CLAUDE.md` for how the per-frame operations fold into the one that
-lands.
-
-**Re-entrancy is the load-bearing constraint**: applying history must never itself record, or
-inverting a `create` would push a `delete` and corrupt the stacks. The fix is a raw/public split,
-not a suppression flag — `removeDDObject` is a thin recording wrapper around the non-exported
-`applyRemoveDDObject` (and its inverse `applyInsertDDObjects`), and `undo`/`redo` call the raw
-helpers directly. There is no flag for a future instrumented action to forget to check. This is
-also why `cancelProperties`'s discard-a-creation path calls `applyRemoveDDObject` directly: that
-creation never had a `create` pushed, so recording a `delete` would leave a dangling operation
-whose undo would resurrect an object the user explicitly discarded.
-
-A `delete` stores the whole removed subtree plus the *external* parent and index the subtree's root
-sat at — a descendant's parent link is already correct in its own snapshot. Undo splices the root
-back in at the original index rather than appending, which is what stops deleting a middle sibling
-and undoing it from moving it to the end.
-
-#### The domino-editing barrier
-
-**Undo is clamped while in domino editing mode.** `enterDominoEditing` stores whatever is then on
-top of `undoStack` as `dominoEditingUndoBarrier`, and `undo()` refuses once that same operation is
-back on top — so undo inside the mode reaches back only to the state the field was in on entry,
-never past it. `exitDominoEditing` clears the barrier. Only undo needs clamping; redo replays
-operations already popped in this session. The Undo button disables at the clamp exactly as it
-does on an empty stack.
-
-Without this floor, undo from inside the mode would silently walk back through unrelated
-DDObject-level history — nothing else stops a `"dominoColors"` op from being undone outside the
-mode, and nothing should.
-
-**`cancelDominoEditing` is the barrier's second reader.** Where Done commits, Cancel discards,
-restoring the field to its state at entry. `ModeHintBar` confirms first, and only when
-`hasOperationsSinceBarrier` says there is something to lose. Its wording says the cancel itself
-cannot be undone, which is literal: the in-mode history is truncated rather than inverted. Three
-load-bearing parts:
-
 
 ## Current state and direction
 

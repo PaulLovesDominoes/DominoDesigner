@@ -42,11 +42,11 @@ export default function Toolbar() {
   // Which DDObject the fit button frames while the mode is on — see its button.
   const dominoEditingId = useStore((s) => s.dominoEditingId);
 
-  // Designer-only. Rendered from TitleBar (mounted on every screen), so it
-  // has to gate itself rather than being conditionally mounted by a parent.
+  // Build Designer only. Rendered from TitleBar (mounted on every screen), so
+  // it has to gate itself rather than being conditionally mounted by a parent.
   // The Help button next to it (TitleBar.tsx) is not gated — it stays visible
   // on every screen.
-  if (screen !== "designer") return null;
+  if (screen !== "buildDesigner") return null;
 
   return (
     <div className={styles.bar}>

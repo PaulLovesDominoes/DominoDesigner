@@ -1,6 +1,7 @@
 # CLAUDE.md — image mapping
 
-Guidance for `frontend/src/image-map/` (and its `patch-sample/` registry). The repo-root
+Guidance for `frontend/src/build-designer/domino-painter/image-map/` (and its `patch-sample/`
+registry). The repo-root
 `CLAUDE.md` covers the app's shared conventions; everything specific to laying a picture over an
 element and turning its colours into domino colours lives here.
 
@@ -113,7 +114,7 @@ off from Done/Cancel by a rule — without the separation the three read as equa
 easy to press Cancel meaning "close this panel" and discard the whole session.
 
 `Ctrl+I` shows or hides the picture, or asks for one when the element has none. It lives in
-`DesignerScreen`'s single Ctrl-chord dispatcher like every other chord, gated on `dominoEditingId`
+`BuildDesignerScreen`'s single Ctrl-chord dispatcher like every other chord, gated on `dominoEditingId`
 *before* `preventDefault` so the browser keeps its own behaviour outside the mode. It tests
 `!e.shiftKey`, since `key` is lowercased there and Ctrl+Shift+I opens the developer tools, and it
 carries the typing guard the rest of that handler does without — unlike the other chords it can fire
@@ -184,7 +185,7 @@ Select All/None, a third sidebar sibling between `ImageMapPanel` and `DominoColo
   inside the swatch alongside the accent ring, because the ring alone says "ticked" only by contrast
   with its neighbours, and fails when all or none are ticked.
 
-`Ctrl+A` means the palette inside the mode (`DesignerScreen`'s one Ctrl-chord dispatcher). Selecting
+`Ctrl+A` means the palette inside the mode (`BuildDesignerScreen`'s one Ctrl-chord dispatcher). Selecting
 every domino there would light the field up with boxes no tool can act on — `setImageMapActive`
 clears the selection on the way in precisely because nothing in the mode uses it.
 
@@ -196,7 +197,7 @@ shape as `color-distance/` and `dither/`, with what variants share in its own mo
 `patchBounds.ts` (the clamp-and-round every caller runs first, so no variant range-checks anything)
 and `buckets.ts` (the bucketing, tally and chosen-bucket re-average the two dominant variants share).
 
-**It lives under `image-map/` rather than at the top level beside the other two**, and that is the
+**It lives under `image-map/` rather than in `domino-painter/` beside the other two**, and that is the
 distinction to preserve: a colour metric and a dither are ideas about colour that would mean
 something without a picture, where reducing a rectangle of pixels means nothing without one.
 

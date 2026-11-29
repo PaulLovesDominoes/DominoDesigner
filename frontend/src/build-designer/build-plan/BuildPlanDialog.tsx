@@ -20,7 +20,7 @@ import styles from "./BuildPlanDialog.module.css";
  * needs no branch here.
  *
  * It is a **true modal**, unlike PropertiesDialog: it swallows keydown in the
- * capture phase, so DesignerScreen's Ctrl chords and DominoEditor's Delete key
+ * capture phase, so BuildDesignerScreen's Ctrl chords and DominoEditor's Delete key
  * cannot keep editing the very element being printed, and it is not draggable
  * because there is nothing underneath worth uncovering.
  */

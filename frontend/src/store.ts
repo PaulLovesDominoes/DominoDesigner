@@ -132,7 +132,7 @@ export interface AppState
    *
    * This is what used to be said by a per-type ToolId ("field"). Holding it
    * here instead means registering a placeable type adds no ToolId member and
-   * no per-type comparison anywhere; see designer/toolConfig.ts's
+   * no per-type comparison anywhere; see build-designer/toolbar/toolConfig.ts's
    * PLACEMENT_TOOLS.
    */
   newElementType: DDObjectType | null;
@@ -148,7 +148,7 @@ export interface AppState
   // Which DDObject's dominoes are being edited on the canvas (null = not in
   // domino editing mode). The mode is fully modal — activeTool becomes
   // "editDominoes", which is enough on its own to disarm SelectionTool,
-  // CreateByRegionTool and DesignerCanvas's onPointerMissed (none of them match
+  // CreateByRegionTool and BuildDesignerCanvas's onPointerMissed (none of them match
   // "select" or "newElement" anymore); Toolbar/Sidebar disable
   // the rest of the UI by reading activeTool directly. The two actions below are
   // the only ways out, wired to ModeHintBar's Done and Cancel respectively.
@@ -208,7 +208,7 @@ export interface AppState
 }
 
 export const useStore = create<AppState>()((set, get, api) => ({
-  screen: "designer",
+  screen: "buildDesigner",
   setScreen: (screen) => set({ screen }),
 
   menuOpen: false,

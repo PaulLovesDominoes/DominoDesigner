@@ -1,6 +1,6 @@
 # CLAUDE.md — build plans
 
-Guidance for `frontend/src/build-plan/`. The repo-root `CLAUDE.md` covers the app's shared
+Guidance for `frontend/src/build-designer/build-plan/`. The repo-root `CLAUDE.md` covers the app's shared
 conventions; everything specific to the documents a design has to become before it can be built
 lives here.
 
@@ -286,7 +286,7 @@ spends itself saying what the file will hold instead. Five decisions:
 element, never undoable, exactly like image transparency and the Expand toggle. `BuildPlanDialog` is
 a **true modal**, like `ConfirmDialog` and unlike `PropertiesDialog`: its scrim dims the canvas
 (there is no live preview worth keeping bright), it swallows keydown in the capture phase so
-`DesignerScreen`'s Ctrl chords and `DominoEditor`'s Delete cannot keep editing the element being
+`BuildDesignerScreen`'s Ctrl chords and `DominoEditor`'s Delete cannot keep editing the element being
 printed, and it is not draggable. It sits one z-index band below `ConfirmDialog` so the
 pop-ups-are-blocked message it raises still lands on top of it.
 

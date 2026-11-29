@@ -1,7 +1,7 @@
 
 ### Domino data
 
-`frontend/src/dominoes/` holds the dominoes themselves, separately from the DDObject
+`frontend/src/build-designer/dominoes/` holds the dominoes themselves, separately from the DDObject
 hierarchy. It is **generic on purpose** — fields today, walls/towers/lines later — so it knows
 nothing about grids, rows or spacing. The parent element decides where its dominoes go; the
 subsystem stores them (`object-model.ts`/`store.ts`) and draws them (`modeller.tsx`).
@@ -38,7 +38,7 @@ swatch pixel-for-pixel — this took two coordinated fixes, both required togeth
 `"#rrggbb"` string by `color.ts`'s `hexToRgbBytes`, so they're sRGB) — omitting the colorSpace
 argument makes three treat them as already being in its linear working space, so the renderer's
 output conversion gamma-brightens them a second time, washing out dark colors hardest; and
-`DesignerCanvas.tsx`'s `<Canvas>` is `flat` (`NoToneMapping`), because R3F's default
+`canvas/BuildDesignerCanvas.tsx`'s `<Canvas>` is `flat` (`NoToneMapping`), because R3F's default
 `ACESFilmicToneMapping` — built for physically-lit HDR scenes — still visibly shifts saturated
 hues (most noticeably reds/oranges) even once the colorSpace fix is in place. This scene is
 flat-shaded and unlit by design (no lights anywhere, `meshBasicMaterial` on every domino), so
