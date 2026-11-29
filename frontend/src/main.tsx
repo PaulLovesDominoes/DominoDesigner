@@ -2,11 +2,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import App from "./App";
-import { initDominoData } from "./dominoes/store";
-import { initDominoSelectionPruning } from "./dominoes/selectionStore";
-import { initDominoColorMemoryPruning } from "./dominoes/colorMemory";
+import { initDominoData } from "./build-designer/dominoes/store";
+import { initDominoSelectionPruning } from "./build-designer/dominoes/selectionStore";
+import { initDominoColorMemoryPruning } from "./build-designer/dominoes/colorMemory";
 import { initColorLookup } from "./domino-inventory/colorLookupStore";
-import { initImageMapPruning } from "./image-map/assetStore";
+import { initImageMapPruning } from "./build-designer/domino-painter/image-map/assetStore";
 import "./global.css";
 
 // Must run before the first render: it is what frees an element's dominoes (and

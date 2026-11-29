@@ -8,9 +8,9 @@ import Scene from "./Scene";
 import CameraRig from "./CameraRig";
 import CreateByRegionTool from "./CreateByRegionTool";
 import SelectionTool from "./SelectionTool";
-import DominoEditor from "@/designer/DominoEditor";
-import ImageMapModeller from "../image-map/modeller";
-import ImageTransformTool from "../image-map/ImageTransformTool";
+import DominoEditor from "@/build-designer/domino-painter/DominoEditor";
+import ImageMapModeller from "./domino-painter/image-map/modeller";
+import ImageTransformTool from "./domino-painter/image-map/ImageTransformTool";
 import { useStore } from "../store";
 
 /**

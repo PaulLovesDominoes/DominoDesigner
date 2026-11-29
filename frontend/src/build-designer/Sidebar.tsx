@@ -1,8 +1,8 @@
 import { useStore } from "../store";
 import DDObjectsPanel from "./DDObjectsPanel";
-import DominoColorPanel from "../designer/DominoColorPanel";
-import ImageMapPanel from "../image-map/ImageMapPanel";
-import ImageColorScopeBar from "../image-map/ImageColorScopeBar";
+import DominoColorPanel from "./domino-painter/DominoColorPanel";
+import ImageMapPanel from "./domino-painter/image-map/ImageMapPanel";
+import ImageColorScopeBar from "./domino-painter/image-map/ImageColorScopeBar";
 import styles from "./Sidebar.module.css";
 
 export default function Sidebar() {

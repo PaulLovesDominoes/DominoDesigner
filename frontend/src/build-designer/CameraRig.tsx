@@ -4,7 +4,7 @@ import { useShallow } from "zustand/shallow";
 import type { OrthographicCamera, Vector3 } from "three";
 
 import { useStore } from "../store";
-import { getDDObjectBounds } from "../object-types/registry";
+import { getDDObjectBounds } from "./object-types/registry";
 import type { Bounds } from "../types";
 import type { CameraApi } from "../types";
 

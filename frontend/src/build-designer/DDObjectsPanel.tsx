@@ -6,8 +6,8 @@ import {
 } from "@remixicon/react";
 
 import { useStore } from "../store";
-import { getDDObjectIcon, isDDObjectSelectable, isDominoEditable } from "../object-types/registry";
-import type { DDObjectId } from "../object-types/base";
+import { getDDObjectIcon, isDDObjectSelectable, isDominoEditable } from "./object-types/registry";
+import type { DDObjectId } from "./object-types/base";
 import DDObjectMenu from "./DDObjectMenu";
 import styles from "./DDObjectsPanel.module.css";
 

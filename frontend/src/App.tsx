@@ -1,6 +1,6 @@
 import { useState, type ComponentType } from "react";
 
-import BuildPlanDialog from "./build-plan/BuildPlanDialog";
+import BuildPlanDialog from "./build-designer/build-plan/BuildPlanDialog";
 import ConfirmDialog from "./components/ConfirmDialog";
 import PropertiesDialog from "./components/PropertiesDialog";
 import TitleBar from "./components/TitleBar";

@@ -9,9 +9,9 @@ import {
   getDDObjectBounds,
   isDDObjectSelectable,
   isDominoEditable,
-} from "../object-types/registry";
-import type { DDObject } from "../object-types/registry";
-import type { DDObjectId } from "../object-types/base";
+} from "./object-types/registry";
+import type { DDObject } from "./object-types/registry";
+import type { DDObjectId } from "./object-types/base";
 import type { Bounds } from "../types";
 import {
   RESIZE_HANDLES,

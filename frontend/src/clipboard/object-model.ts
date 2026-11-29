@@ -1,4 +1,4 @@
-import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
+import type { DominoColorClipboardItem } from "../build-designer/dominoes/clipboardItem";
 
 /**
  * The app's clipboard contract. Deliberately *not* a static registry like

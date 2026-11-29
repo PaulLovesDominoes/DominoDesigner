@@ -1,5 +1,5 @@
-import type { DDObject } from "./object-types/registry";
-import type { DDObjectId } from "./object-types/base";
+import type { DDObject } from "./build-designer/object-types/registry";
+import type { DDObjectId } from "./build-designer/object-types/base";
 import type { ToolId } from "./types";
 
 /**

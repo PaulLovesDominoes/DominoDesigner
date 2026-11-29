@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { RiDeleteBinLine, RiPaletteLine, RiPencilLine } from "@remixicon/react";
 
 import { useStore } from "../store";
-import type { DDObjectId } from "../object-types/base";
-import { getDominoRowCol, isDominoEditable } from "../object-types/registry";
-import { useDominoDataStore } from "../dominoes/store";
-import { BUILD_PLANS, BUILD_PLAN_LIST } from "../build-plan/registry";
+import type { DDObjectId } from "./object-types/base";
+import { getDominoRowCol, isDominoEditable } from "./object-types/registry";
+import { useDominoDataStore } from "./dominoes/store";
+import { BUILD_PLANS, BUILD_PLAN_LIST } from "./build-plan/registry";
 import styles from "./DDObjectMenu.module.css";
 
 interface Props {

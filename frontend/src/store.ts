@@ -6,14 +6,14 @@ import {
   isDominoEditable,
   type DDObject,
   type DDObjectType,
-} from "./object-types/registry";
-import type { DDObjectId } from "./object-types/base";
-import type { BuildPlaneDDObject } from "./object-types/buildPlane/object-model";
-import { useDominoSelectionStore } from "./dominoes/selectionStore";
+} from "./build-designer/object-types/registry";
+import type { DDObjectId } from "./build-designer/object-types/base";
+import type { BuildPlaneDDObject } from "./build-designer/object-types/buildPlane/object-model";
+import { useDominoSelectionStore } from "./build-designer/dominoes/selectionStore";
 import {
   createDominoColorSlice,
   type DominoColorSlice,
-} from "./dominoes/appStoreSlice";
+} from "./build-designer/dominoes/appStoreSlice";
 import {
   createInventorySlice,
   type InventorySlice,
@@ -27,19 +27,19 @@ import {
 import {
   createShapeSelectSlice,
   type ShapeSelectSlice,
-} from "./shape-select/appStoreSlice";
+} from "./build-designer/domino-painter/shape-select/appStoreSlice";
 import {
   createPaintBrushSlice,
   type PaintBrushSlice,
-} from "./paint-brush/appStoreSlice";
+} from "./build-designer/domino-painter/paint-brush/appStoreSlice";
 import {
   createImageMapSlice,
   type ImageMapSlice,
-} from "./image-map/appStoreSlice";
+} from "./build-designer/domino-painter/image-map/appStoreSlice";
 import {
   createBuildPlanSlice,
   type BuildPlanSlice,
-} from "./build-plan/appStoreSlice";
+} from "./build-designer/build-plan/appStoreSlice";
 import { applyRemoveDDObject, ddObjectsEqual } from "./ddObjectOps";
 
 /**

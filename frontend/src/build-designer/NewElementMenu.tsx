@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { RiArrowDownSLine } from "@remixicon/react";
 
 import { useStore } from "../store";
-import { getDDObjectIcon } from "../object-types/registry";
+import { getDDObjectIcon } from "./object-types/registry";
 import { PLACEMENT_TOOLS } from "./toolConfig";
 import styles from "./NewElementMenu.module.css";
 

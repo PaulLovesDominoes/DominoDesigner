@@ -1,6 +1,6 @@
 import { RiCursorLine, type RemixiconComponentType } from "@remixicon/react";
 
-import type { DDObjectType } from "../object-types/registry";
+import type { DDObjectType } from "./object-types/registry";
 import type { ToolId } from "../types";
 
 export interface ToolDef {

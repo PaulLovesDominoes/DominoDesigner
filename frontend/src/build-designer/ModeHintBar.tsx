@@ -4,7 +4,7 @@ import { useStore } from "../store";
 import { keyLabel } from "../utils/platform";
 import { hasUndoEditsSinceBarrier } from "../history/appStoreSlice";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { getDominoBrush } from "../paint-brush/registry";
+import { getDominoBrush } from "./domino-painter/paint-brush/registry";
 import { placementToolFor } from "./toolConfig";
 import styles from "./ModeHintBar.module.css";
 

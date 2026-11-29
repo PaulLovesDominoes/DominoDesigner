@@ -6,9 +6,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useStore } from "../store";
-import { getDDObjectEditor, getDDObjectIcon } from "../object-types/registry";
-import type { DDObject } from "../object-types/registry";
-import type { DDObjectId } from "../object-types/base";
+import { getDDObjectEditor, getDDObjectIcon } from "../build-designer/object-types/registry";
+import type { DDObject } from "../build-designer/object-types/registry";
+import type { DDObjectId } from "../build-designer/object-types/base";
 import { TextField } from "./PropertyFields";
 import styles from "./PropertiesDialog.module.css";
 
