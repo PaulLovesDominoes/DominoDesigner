@@ -5,7 +5,7 @@ import { useStore } from "@/store";
 import { DOMINO_BRUSH_SIZES, type DominoBrushDefinition } from "./paint-brush/base";
 import type { DominoBrushId } from "./paint-brush/registry";
 import styles from "./DominoBrushButton.module.css";
-import toolbarStyles from "@/build-designer/Toolbar.module.css";
+import toolbarStyles from "@/build-designer/toolbar/Toolbar.module.css";
 
 /**
  * Every glyph here — on the button and in each menu row — is drawn at this one

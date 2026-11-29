@@ -23,7 +23,7 @@ import {
   undoEditReferencesId,
   pushUndoEdit,
   type HistorySlice,
-} from "./history/appStoreSlice";
+} from "./build-designer/history/appStoreSlice";
 import {
   createShapeSelectSlice,
   type ShapeSelectSlice,
@@ -40,7 +40,7 @@ import {
   createBuildPlanSlice,
   type BuildPlanSlice,
 } from "./build-designer/build-plan/appStoreSlice";
-import { applyRemoveDDObject, ddObjectsEqual } from "./ddObjectOps";
+import { applyRemoveDDObject, ddObjectsEqual } from "./build-designer/object-types/ddObjectOps";
 
 /**
  * Seed a fresh project's DDObject hierarchy: a single root BuildPlane (DDO-1)

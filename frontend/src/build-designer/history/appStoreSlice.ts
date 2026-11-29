@@ -1,23 +1,23 @@
 import type { StateCreator } from "zustand";
 
-import type { AppState } from "../store";
-import type { DDObject } from "../build-designer/object-types/registry";
-import type { DDObjectId } from "../build-designer/object-types/base";
+import type { AppState } from "../../store";
+import type { DDObject } from "../object-types/registry";
+import type { DDObjectId } from "../object-types/base";
 import {
   applyInsertDDObjects,
   applyRemoveDDObject,
   ddObjectsEqual,
-} from "../ddObjectOps";
-import { useDominoDataStore } from "../build-designer/dominoes/store";
-import { syncDominoColorMemory } from "../build-designer/dominoes/colorMemory";
+} from "../object-types/ddObjectOps";
+import { useDominoDataStore } from "../dominoes/store";
+import { syncDominoColorMemory } from "../dominoes/colorMemory";
 // Type-only, so TypeScript erases it and no import appears in the built
 // JavaScript at all — which is what keeps this module free of a value import
 // that could drag store.ts in through image-map/assetStore.ts.
-import type { DominoImageMap } from "../build-designer/domino-painter/image-map/object-model";
+import type { DominoImageMap } from "../domino-painter/image-map/object-model";
 // A value import, unlike the one above — but a safe one. visibility.ts imports
 // nothing but a type, so it pulls no module into this one's runtime
 // dependencies and cannot open a path back to store.ts.
-import { imageMadeOnScreen, isImageOnScreen } from "../build-designer/domino-painter/image-map/visibility";
+import { imageMadeOnScreen, isImageOnScreen } from "../domino-painter/image-map/visibility";
 
 /**
  * Undo/redo: one unified stack over every DDObject-level and domino-color-level

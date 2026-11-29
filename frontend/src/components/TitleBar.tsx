@@ -3,7 +3,7 @@ import { RiMenuLine, RiQuestionLine } from "@remixicon/react";
 import { useStore } from "../store";
 import HamburgerMenu from "./HamburgerMenu";
 import HelpPanel from "./HelpPanel";
-import Toolbar from "../build-designer/Toolbar";
+import Toolbar from "../build-designer/toolbar/Toolbar";
 import StructureToolbar from "../structure-designer/StructureToolbar";
 import styles from "./TitleBar.module.css";
 import logo from "../assets/logo-small.png";

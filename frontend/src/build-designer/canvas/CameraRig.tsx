@@ -3,10 +3,10 @@ import { useThree } from "@react-three/fiber";
 import { useShallow } from "zustand/shallow";
 import type { OrthographicCamera, Vector3 } from "three";
 
-import { useStore } from "../store";
-import { getDDObjectBounds } from "./object-types/registry";
-import type { Bounds } from "../types";
-import type { CameraApi } from "../types";
+import { useStore } from "@/store";
+import { getDDObjectBounds } from "@/build-designer/object-types/registry";
+import type { Bounds } from "@/types";
+import type { CameraApi } from "@/types";
 
 // Minimal shape of the OrbitControls instance we rely on (avoids a hard
 // dependency on three-stdlib's exported types).

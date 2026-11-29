@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-import BuildDesignerCanvas from "./BuildDesignerCanvas";
+import BuildDesignerCanvas from "./canvas/BuildDesignerCanvas";
 import ModeHintBar from "./ModeHintBar";
-import Sidebar from "./Sidebar";
+import Sidebar from "./sidebar/Sidebar";
 import { useStore } from "@/store";
 import { useClipboardStore } from "../clipboard/store";
 import { loadImageForElement } from "./domino-painter/image-map/loadImage";

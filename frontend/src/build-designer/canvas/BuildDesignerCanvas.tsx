@@ -2,16 +2,16 @@ import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 
-import RightDragGesture from "../utils/RightDragGesture";
-import { WHEEL_ZOOM_SPEED } from "../utils/platform";
+import RightDragGesture from "../../utils/RightDragGesture";
+import { WHEEL_ZOOM_SPEED } from "../../utils/platform";
 import Scene from "./Scene";
 import CameraRig from "./CameraRig";
 import CreateByRegionTool from "./CreateByRegionTool";
 import SelectionTool from "./SelectionTool";
 import DominoEditor from "@/build-designer/domino-painter/DominoEditor";
-import ImageMapModeller from "./domino-painter/image-map/modeller";
-import ImageTransformTool from "./domino-painter/image-map/ImageTransformTool";
-import { useStore } from "../store";
+import ImageMapModeller from "../domino-painter/image-map/modeller";
+import ImageTransformTool from "../domino-painter/image-map/ImageTransformTool";
+import { useStore } from "../../store";
 
 /**
  * The 2D designer canvas. Orthographic top-down view, 1 three.js unit = 1 mm.

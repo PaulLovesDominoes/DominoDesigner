@@ -13,8 +13,8 @@ import { SHAPE_SELECT_LIST, type ShapeSelectId } from "./shape-select/registry";
 import { DOMINO_BRUSH_LIST } from "./paint-brush/registry";
 import ImageOverlayButton from "./image-map/ImageOverlayButton";
 import DominoBrushButton from "./DominoBrushButton";
-import ToolButton from "@/build-designer/ToolButton";
-import styles from "@/build-designer/Toolbar.module.css";
+import ToolButton from "@/build-designer/toolbar/ToolButton";
+import styles from "@/build-designer/toolbar/Toolbar.module.css";
 
 /**
  * The toolbar's domino-editing-mode group, replacing Select and New for the

@@ -3,16 +3,16 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { useShallow } from "zustand/shallow";
 import { EdgesGeometry, PlaneGeometry } from "three";
 
-import { useStore } from "../store";
+import { useStore } from "@/store";
 import {
   applyDDObjectBounds,
   getDDObjectBounds,
   isDDObjectSelectable,
   isDominoEditable,
-} from "./object-types/registry";
-import type { DDObject } from "./object-types/registry";
-import type { DDObjectId } from "./object-types/base";
-import type { Bounds } from "../types";
+} from "@/build-designer/object-types/registry";
+import type { DDObject } from "@/build-designer/object-types/registry";
+import type { DDObjectId } from "@/build-designer/object-types/base";
+import type { Bounds } from "@/types";
 import {
   RESIZE_HANDLES,
   cursorFor,

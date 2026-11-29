@@ -1,6 +1,6 @@
 import type { DDObject } from "../object-types/registry";
 import type { DDObjectId } from "../object-types/base";
-import type { UndoEdit } from "../../history/appStoreSlice";
+import type { UndoEdit } from "../history/appStoreSlice";
 import { useDominoDataStore } from "./store";
 import { syncDominoColorMemory } from "./colorMemory";
 import type { DominoData } from "./object-model";

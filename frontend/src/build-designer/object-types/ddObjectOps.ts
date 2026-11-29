@@ -1,6 +1,6 @@
-import type { DDObject } from "./build-designer/object-types/registry";
-import type { DDObjectId } from "./build-designer/object-types/base";
-import type { ToolId } from "./types";
+import type { DDObject } from "./registry";
+import type { DDObjectId } from "./base";
+import type { ToolId } from "../../types";
 
 /**
  * Pure operations over the DDObject hierarchy, factored out of store.ts so both

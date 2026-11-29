@@ -1,6 +1,6 @@
-import { useStore } from "../store";
-import { getDDObjectModeller } from "./object-types/registry";
-import type { DDObjectId } from "./object-types/base";
+import { useStore } from "@/store";
+import { getDDObjectModeller } from "@/build-designer/object-types/registry";
+import type { DDObjectId } from "@/build-designer/object-types/base";
 
 /**
  * Draws one DDObject, then recurses into its children. The modeller comes from

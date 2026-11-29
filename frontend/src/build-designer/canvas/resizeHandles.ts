@@ -1,4 +1,4 @@
-import type { Bounds } from "../types";
+import type { Bounds } from "@/types";
 
 /**
  * The eight resize grips around a rectangle on the build plane: where each one

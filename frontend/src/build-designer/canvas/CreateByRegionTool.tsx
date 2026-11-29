@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { useShallow } from "zustand/shallow";
 
-import { useStore } from "../store";
-import { getDDObjectBounds, getDDObjectCreateFromRegion } from "./object-types/registry";
+import { useStore } from "@/store";
+import { getDDObjectBounds, getDDObjectCreateFromRegion } from "@/build-designer/object-types/registry";
 
 // Just above the build plane, and the preview just above that, so neither
 // z-fights the surface it sits on.

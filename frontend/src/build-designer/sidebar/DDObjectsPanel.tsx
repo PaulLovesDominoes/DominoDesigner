@@ -5,9 +5,9 @@ import {
   RiMore2Fill,
 } from "@remixicon/react";
 
-import { useStore } from "../store";
-import { getDDObjectIcon, isDDObjectSelectable, isDominoEditable } from "./object-types/registry";
-import type { DDObjectId } from "./object-types/base";
+import { useStore } from "@/store";
+import { getDDObjectIcon, isDDObjectSelectable, isDominoEditable } from "@/build-designer/object-types/registry";
+import type { DDObjectId } from "@/build-designer/object-types/base";
 import DDObjectMenu from "./DDObjectMenu";
 import styles from "./DDObjectsPanel.module.css";
 

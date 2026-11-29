@@ -3,7 +3,7 @@ import type { StateCreator } from "zustand";
 import type { AppState } from "../../store";
 import type { DDObjectId } from "../object-types/base";
 import type { InventoryEntry, InventoryEntryId } from "../../domino-inventory/object-model";
-import { pushUndoEdit } from "../../history/appStoreSlice";
+import { pushUndoEdit } from "../history/appStoreSlice";
 import { useDominoSelectionStore } from "./selectionStore";
 import { useDominoDataStore } from "./store";
 import { commitDominoColors } from "./colorWrites";
