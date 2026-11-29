@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import DesignerCanvas from "./DesignerCanvas";
 import ModeHintBar from "./ModeHintBar";
 import Sidebar from "./Sidebar";
-import { useStore } from "../store";
+import { useStore } from "@/store";
 import { useClipboardStore } from "../clipboard/store";
 import { loadImageForElement } from "../image-map/loadImage";
 import styles from "./DesignerScreen.module.css";

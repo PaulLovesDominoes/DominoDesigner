@@ -58,6 +58,15 @@ export default defineConfig({
       },
     }),
   ],
+  // `@/x` means `src/x`. TypeScript learns the same mapping from `paths` in
+  // tsconfig.json; the two have to agree, or a file type-checks and then
+  // fails to bundle (or the reverse). Vite reads a path starting with "/" as
+  // relative to the project root (this folder), not the disk's root, which
+  // spares importing Node's path helpers — the project has no Node type
+  // definitions for the editor to check them against.
+  resolve: {
+    alias: { "@": "/src" },
+  },
   build: {
     outDir: "dist",
     // Without this a production build reports errors against minified bundle

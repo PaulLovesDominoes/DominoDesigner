@@ -18,6 +18,10 @@ frontend/dist/
 # turning a build flag on locally without changing what everyone else builds.
 *.local
 
+# Personal planning notes, kept beside the code but not part of it. The
+# leading slash matches only the folder at the repo root.
+/notes/
+
 # Claude Code local settings
 .claude/settings.local.json
 

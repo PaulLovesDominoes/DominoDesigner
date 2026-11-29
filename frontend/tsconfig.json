@@ -13,6 +13,11 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    // `@/x` means `src/x`, so an import names its target from the top of the
+    // tree however deeply the importing file is nested. Vite needs the same
+    // mapping to bundle it — see `resolve.alias` in vite.config.ts.
+    "paths": { "@/*": ["./src/*"] },
+
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
