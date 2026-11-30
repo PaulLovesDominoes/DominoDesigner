@@ -102,16 +102,16 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   selectable?: boolean;
   /**
-   * Whether instances of this type expose a domino-editing mode (double-click on
+   * Whether instances of this type expose a domino coloring mode (double-click on
    * the canvas or in the object hierarchy to select/arrange their dominoes).
    * Defaults to false. Most domino-producing types will eventually set this
    * true — false is simply the correct default until a type has actually
-   * finished implementing domino editing.
+   * finished implementing domino coloring.
    */
   dominoColorable?: boolean;
   /**
    * For domino-producing types only: how far to grow each domino's *drawn*
-   * footprint while domino editing mode's Expand toggle is on, so tightly-spaced
+   * footprint while domino coloring mode's Expand toggle is on, so tightly-spaced
    * dominoes are easier to click and rubber-band. Purely a view aid — it never
    * touches the stored layout, is not undoable, and resets on leaving the mode.
    *
@@ -192,7 +192,7 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * Snap an arbitrary point in this instance's parent-relative mm — the space
    * DominoData.positions lives in — onto its own grid.
    *
-   * Domino editing mode's shape-select gestures use it so a shape can be placed
+   * Domino coloring mode's shape-select gestures use it so a shape can be placed
    * on the lattice rather than wherever the cursor happened to land. That is
    * what makes a circle symmetric: it is impossible to click exactly on a
    * domino's midpoint or exactly between two, and a centre a hair off takes a

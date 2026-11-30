@@ -187,7 +187,7 @@ export const angledRectangleSelectDefinition: ShapeSelectDefinition<AngledRectan
           return { status: "active", state };
         }
         // Opens the rectangle with no length and no width. This press only
-        // arrives once the pointer has travelled — DominoEditor holds it back
+        // arrives once the pointer has travelled — DominoColoringTool holds it back
         // until then, so a press that never moves stays an ordinary click.
         const snappedOrigin = snapPoint(selectionGestureEvent.origin);
         return {

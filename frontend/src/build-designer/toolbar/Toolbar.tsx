@@ -22,7 +22,7 @@ export default function Toolbar() {
   const activeTool = useStore((s) => s.activeTool);
   const setTool = useStore((s) => s.setTool);
   const cameraApi = useStore((s) => s.cameraApi);
-  // Clamped to dominoEditingUndoBarrier while in domino editing mode — undo
+  // Clamped to dominoColoringUndoBarrier while in domino coloring mode — undo
   // can't reach back into whatever was on the stack before the mode was
   // entered (store.ts's undo() enforces the same clamp; this just keeps the
   // button's enabled state honest about it).
@@ -34,13 +34,13 @@ export default function Toolbar() {
   const canRedo = useStore((s) => s.redoStack.length > 0);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
-  // Domino editing mode is fully modal: the DDObject tools are swapped out for
+  // Domino coloring mode is fully modal: the DDObject tools are swapped out for
   // the mode's own below, and only the canvas and the ModeHintBar's
   // Done/Cancel/Help stay live besides. Zoom is left enabled — it's harmless
   // (and useful) while picking dominoes.
-  const editingDominoes = useStore((s) => s.activeTool === "editDominoes");
+  const coloringDominoes = useStore((s) => s.activeTool === "colorDominoes");
   // Which DDObject the fit button frames while the mode is on — see its button.
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
 
   // Build Designer only. Rendered from TitleBar (mounted on every screen), so
   // it has to gate itself rather than being conditionally mounted by a parent.
@@ -51,11 +51,11 @@ export default function Toolbar() {
   return (
     <div className={styles.bar}>
       {/* Left-justified: Select and the New element-creation menu, swapped out
-          wholesale for the mode's own tools while domino editing is on. Those
+          wholesale for the mode's own tools while domino coloring is on. Those
           two act on the DDObject hierarchy, which the mode is modal against, so
           they'd only ever be shown disabled. */}
       <div className={styles.group}>
-        {editingDominoes ? (
+        {coloringDominoes ? (
           <DominoColoringButtons />
         ) : (
           <>
@@ -75,7 +75,7 @@ export default function Toolbar() {
           right (everything else) rather than centering this cluster. */}
       <div className={styles.clusterGroup}>
         {/* Undo/redo: real disabled state (unlike the zoom buttons, which
-            no-op via optional chaining instead). Not gated on domino editing
+            no-op via optional chaining instead). Not gated on domino coloring
             mode — domino color changes are undoable now and expected to be
             undone while still painting. */}
         <div className={styles.group}>
@@ -117,17 +117,17 @@ export default function Toolbar() {
             <RiZoomOutLine size={20} />
           </button>
           {/* Fits the whole build plane normally, but the field being edited
-              while domino editing mode is on: fitting the plane there would
+              while domino coloring mode is on: fitting the plane there would
               zoom out of the very thing the mode exists to work on. So in the
               mode this returns the view to exactly what entering it produced,
               undoing any panning and zooming done since. */}
           <button
             className={styles.iconBtn}
-            title={dominoEditingId ? "Fit field" : "Reset zoom"}
-            aria-label={dominoEditingId ? "Fit field" : "Reset zoom"}
+            title={dominoColoringId ? "Fit field" : "Reset zoom"}
+            aria-label={dominoColoringId ? "Fit field" : "Reset zoom"}
             onClick={() =>
-              dominoEditingId
-                ? cameraApi?.frameDDObject(dominoEditingId)
+              dominoColoringId
+                ? cameraApi?.frameDDObject(dominoColoringId)
                 : cameraApi?.resetZoom()
             }
           >

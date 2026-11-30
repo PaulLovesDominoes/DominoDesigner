@@ -51,7 +51,7 @@ export default function BuildDesignerCanvas() {
 
       <CreateByRegionTool />
       <SelectionTool />
-      {/* The picture goes under DominoEditor so the mode outline, which draws
+      {/* The picture goes under DominoColoringTool so the mode outline, which draws
           with depthTest off, still shows through an opaque one; the transform
           tool goes last of all, since its handles are the topmost thing on the
           canvas whenever it is armed. Like every tool here, all three arm

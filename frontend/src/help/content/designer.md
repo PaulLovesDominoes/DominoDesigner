@@ -6,7 +6,7 @@
 2. A platform for designing all types of builds
 3. A platform for designing large, public builds
 
-The current structure is a "Build Designer" - where you can create elements (only a field element exists currently), and then "Domino Editor" where you can specify the colors (including image mapping) for your elements.
+The current structure is a "Build Designer" - where you can create elements (only a field element exists currently), and then "Domino Coloring" where you can specify the colors (including image mapping) for your elements.
 
 # The Build Designer
 
@@ -17,7 +17,7 @@ This is the page where you can edit your overall domino build:
 - You can modify elements:  Move, resize, delete
 - Double-click an element to edit its domino colors
     -  Do this by double clicking the element either on the sidebar or in the build
-    -  For more information go to [Editing Dominoes](domino-editing)
+    -  For more information go to [Coloring Dominoes](domino-coloring)
 
 Display controls available in the Build Designer:
 

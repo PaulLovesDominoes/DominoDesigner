@@ -1,4 +1,4 @@
-[Home](home) > [Build Designer](designer) > [Editing Dominoes](domino-editing) > Mapping an Image
+[Home](home) > [Build Designer](designer) > [Coloring Dominoes](domino-coloring) > Mapping an Image
 
 # Mapping an image
 

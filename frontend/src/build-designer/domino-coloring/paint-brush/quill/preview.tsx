@@ -20,7 +20,7 @@ const UNIT_NIB = new PlaneGeometry(1, 1);
 const UNIT_NIB_EDGES = new EdgesGeometry(UNIT_NIB);
 
 /**
- * The quill's nib, drawn at the origin — DominoEditor puts it under the cursor.
+ * The quill's nib, drawn at the origin — DominoColoringTool puts it under the cursor.
  *
  * Deliberately not shape-select's PolygonPreview: that always draws its
  * lineLoop, and a hovering brush has to show the fill with no outline at all.

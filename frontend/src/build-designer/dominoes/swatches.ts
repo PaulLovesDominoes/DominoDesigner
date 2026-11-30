@@ -1,14 +1,14 @@
 import type { InventoryEntryId } from "../../domino-inventory/object-model";
 
 /**
- * A *swatch* is anything domino editing mode's sidebar offers as a click target:
+ * A *swatch* is anything domino coloring mode's sidebar offers as a click target:
  * the inventory colors, plus two that aren't colors at all. Everything
  * downstream — the selected swatch, the apply, the per-swatch menus, the highlight —
  * is keyed by DominoSwatchId so none of them has to care which kind it holds.
  *
  * InventoryEntryId is `INV-${number}`, so the union discriminates on the string
  * itself and needs no tag field. This module is deliberately store-facing only;
- * how a swatch *looks* lives in domino-painter/dominoSwatches.ts.
+ * how a swatch *looks* lives in domino-coloring/dominoSwatches.ts.
  */
 
 /** Hides the selection. Never toggles — unhiding is the swatch menu's own command. */

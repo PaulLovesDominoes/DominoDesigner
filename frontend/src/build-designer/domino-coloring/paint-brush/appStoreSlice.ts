@@ -18,11 +18,11 @@ import { DOMINO_BRUSHES, type DominoBrushId } from "./registry";
  */
 export interface PaintBrushSlice {
   /**
-   * Which paint brush is armed inside domino editing mode, or null for none.
+   * Which paint brush is armed inside domino coloring mode, or null for none.
    *
    * Deliberately NOT a ToolId, for the same reason dominoShapeSelectId isn't:
-   * `activeTool` is a single slot already held by "editDominoes" for the whole
-   * mode. This is a sub-mode within it — view state that exitDominoEditing
+   * `activeTool` is a single slot already held by "colorDominoes" for the whole
+   * mode. This is a sub-mode within it — view state that exitDominoColoring
    * clears, never document state, never undoable.
    */
   dominoBrushId: DominoBrushId | null;

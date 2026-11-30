@@ -4,10 +4,10 @@ import { useStore } from "../../store";
 import type { DDObjectId } from "../object-types/base";
 
 /**
- * Per-parent domino selection state for domino editing mode. Kept in its own
+ * Per-parent domino selection state for domino coloring mode. Kept in its own
  * small store, separate from both the main copy-on-write store and the bulk
  * per-domino columns in dominoes/store.ts, since this is UI/gesture state that
- * a whole selection-defining gesture replaces wholesale (see DominoEditor.tsx)
+ * a whole selection-defining gesture replaces wholesale (see DominoColoringTool.tsx)
  * rather than something mutated column-by-column.
  *
  * The two corner indices and baseSelection are domino *indices* and physical
@@ -16,7 +16,7 @@ import type { DDObjectId } from "../object-types/base";
  * means it needs no rework when a future domino-producing type isn't a grid at
  * all.
  *
- * The two corners exist for exactly one consumer: DominoEditor's runShiftArrow,
+ * The two corners exist for exactly one consumer: DominoColoringTool's runShiftArrow,
  * which walks the moving corner one domino per press and refills the selection
  * from the rectangle spanning the two. Every other write site merely seeds them
  * so that a *following* Shift+Arrow has somewhere to extend from — nothing else
@@ -42,7 +42,7 @@ interface DominoSelectionStore {
   get: (parentId: DDObjectId) => DominoSelectionEntry | undefined;
   /** Replace a parent's selection wholesale and signal. */
   replace: (parentId: DDObjectId, entry: DominoSelectionEntry) => void;
-  /** Discard a parent's selection (e.g. on exiting domino editing mode) and signal. */
+  /** Discard a parent's selection (e.g. on exiting domino coloring mode) and signal. */
   clear: (parentId: DDObjectId) => void;
 
   /**
@@ -60,7 +60,7 @@ interface DominoSelectionStore {
   /**
    * Bumped on any change to `brushHover`, and deliberately **separate** from
    * `versions`. A brush rewrites its hover on almost every pointermove, and
-   * DominoEditor subscribes to `versions` to rebuild the clipboard handlers
+   * DominoColoringTool subscribes to `versions` to rebuild the clipboard handlers
    * whose enablement depends on the selection — sharing one counter would
    * rebuild and re-register those handlers at pointer-event rate.
    */

@@ -1,6 +1,6 @@
 # CLAUDE.md — colour distance
 
-Guidance for `frontend/src/build-designer/domino-painter/color-distance/`. This registry answers *which inventory colour is
+Guidance for `frontend/src/build-designer/domino-coloring/color-distance/`. This registry answers *which inventory colour is
 nearest to this one* for an image-mapping run; `image-map/CLAUDE.md` covers the run itself, and
 `dither/CLAUDE.md` the separate registry deciding which colour gets asked about.
 

@@ -1,6 +1,6 @@
 ### Paint brushes
 
-`paint-brush/` holds domino editing mode's freehand painting tools — two today, `pencil` (a round
+`paint-brush/` holds domino coloring mode's freehand painting tools — two today, `pencil` (a round
 nib) and `quill` (a thin bar fixed at 45°, lower-left to upper-right). Drag one across the field and
 every domino it passes over takes the selected swatch as it goes. Note the two are **labelled**
 "Paint with Circle" and "Paint with Bar", and the help topic calls them the Circle and Bar brushes:
@@ -12,7 +12,7 @@ layout, per the *Guiding principle*: `base.ts` (the `DominoBrushDefinition` cont
 sizes), `registry.ts` (`DOMINO_BRUSHES` and its accessors), `coverage.ts` (the shared per-frame
 scan), one folder per variant holding `object-model.ts` and `preview.tsx`, plus
 `appStoreSlice.ts`. **Adding a brush is a folder plus one line in `DOMINO_BRUSHES`** — the toolbar,
-the hint bar and `DominoEditor` are all driven off the map and none of them names a brush. It is
+the hint bar and `DominoColoringTool` are all driven off the map and none of them names a brush. It is
 built for the ones after these two (an airbrush is the expected next), which is why pencil and quill
 differ in only two members of substance — `contains`, the shape that is *tested*, and `Preview`, the
 shape that is *drawn*. **Those two must agree**, for the reason `dominoes/expansion.ts` documents
@@ -33,7 +33,7 @@ domino is *drawn*, not where its centre sits, so a brush takes the same dominoes
 `coverage.ts`'s `indicesUnderBrush` is a second copy of `shape-select/dispatcher.ts`'s
 `indicesInShape` loop rather than a shared generic: the two registries erase different definition
 types and their `contains` signatures differ, so sharing would cost more machinery than the eight
-lines it saves. Both must stay **ascending**, since `DominoEditor` compares frames elementwise.
+lines it saves. Both must stay **ascending**, since `DominoColoringTool` compares frames elementwise.
 A future airbrush will want a per-domino *strength* (`0..1`) here rather than an in/out answer,
 since it lays down density; widen `contains` when that lands and can exercise it, not before.
 
@@ -73,7 +73,7 @@ each had *before*):
 - **`beginDominoStroke`** opens the map. It and `paintDominoStroke` both bail with no
   `dominoSelectedSwatchId`.
 
-`domino-painter/DominoEditor.tsx` drives all of it, and a brush is the **first gesture in the file that
+`domino-coloring/DominoColoringTool.tsx` drives all of it, and a brush is the **first gesture in the file that
 acts with no button down**. Its branch therefore sits *above* the `if (!g) return` in
 `onPointerMove` — that one line is what makes every other gesture a no-op until a press. One
 function, `trackBrush`, handles a frame whether hovering or painting: it draws the nib, marks what
@@ -122,13 +122,13 @@ conflation would bring all of them back at once, so it is worth naming what the 
 *after* the no-swatch early return: an inert brush must not throw away work when pressed.
 
 **`hoverVersions` is a separate counter from `versions`, and must stay separate.** A brush
-rewrites its hover on nearly every pointermove, and `DominoEditor` subscribes to `versions` to
+rewrites its hover on nearly every pointermove, and `DominoColoringTool` subscribes to `versions` to
 rebuild the clipboard handlers whose enablement tracks the selection — one shared counter would
 re-register both handlers, and re-render every `useClipboardCapabilities` consumer, at
 pointer-event rate. The modeller subscribes to both because it draws both.
 
-**`exitDominoEditing` clears the hover explicitly**, and cannot leave it to `resetBrushView`: that
-update nulls `dominoBrushId` and `dominoEditingId` together, so by the time the effect runs it has
+**`exitDominoColoring` clears the hover explicitly**, and cannot leave it to `resetBrushView`: that
+update nulls `dominoBrushId` and `dominoColoringId` together, so by the time the effect runs it has
 no id to clear under and the hover would be stranded — white boxes over a field nobody is editing.
 
 **A brush arms with or without a selected swatch, and is simply inert without one** — no nib, no
@@ -144,7 +144,7 @@ for a brush already in hand, so a clear would drop the colour on every size chan
 every swap between brushes. Nothing extra is needed to clear the *dominoes* selected on arming —
 `brushId` changes, so `resetBrushView` above fires and starts the brush on a clean plane.
 
-`domino-painter/DominoBrushButton.tsx` is one control per brush, and **the button only opens the size
+`domino-coloring/DominoBrushButton.tsx` is one control per brush, and **the button only opens the size
 menu; the menu arms the brush.** Clicking an armed brush is therefore not a disarm — it just reopens
 the menu, matching every other tool in this toolbar, none of which turns itself off. It carries a
 14px caret beside its size glyph saying so — the same caret the New button and the colour swatches
@@ -159,7 +159,7 @@ and not in this component's own module.** `.iconBtn` is a fixed 34px square, so 
 wins would come down to the order the stylesheets happen to land in the bundle, which nothing pins
 down; in one file, after the rule it overrides, it is certain. The popup follows `NewElementMenu`'s pattern, and adds one thing:
 an effect that claims **Escape in the capture phase while open**, so closing a menu never also runs
-`DominoEditor`'s ladder and disarms the tool underneath. Same answer `ConfirmDialog` uses against
+`DominoColoringTool`'s ladder and disarms the tool underneath. Same answer `ConfirmDialog` uses against
 the same window listeners, but for that one key only — a menu is a popup, not a modal, and has no
 business swallowing the rest.
 

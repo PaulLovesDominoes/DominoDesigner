@@ -20,12 +20,12 @@ export interface Bounds {
 // placed: *which* type that is lives beside it in the store (newElementType),
 // not in this union. So registering a placeable type adds nothing here — the
 // same split shape-select uses, where dominoShapeSelectId picks a gesture
-// within "editDominoes" rather than being a ToolId of its own.
+// within "colorDominoes" rather than being a ToolId of its own.
 //
-// "editDominoes" has no toolbar entry — it's entered only via double-click on a
-// domino-editable DDObject (see registry.ts's isDominoEditable), never chosen
+// "colorDominoes" has no toolbar entry — it's entered only via double-click on a
+// domino-colorable DDObject (see registry.ts's isDominoColorable), never chosen
 // from the toolbar.
-export type ToolId = "select" | "newElement" | "editDominoes";
+export type ToolId = "select" | "newElement" | "colorDominoes";
 
 /**
  * Imperative bridge to the three.js camera, registered from inside the R3F
@@ -41,8 +41,8 @@ export interface CameraApi {
   resetZoom: () => void;
   /**
    * Pan/zoom so a given DDObject fills the canvas, less a small margin. A no-op
-   * for types declaring no bounds(). Called on entering domino editing mode
-   * (store.ts's enterDominoEditing) — not on ordinary selection.
+   * for types declaring no bounds(). Called on entering domino coloring mode
+   * (store.ts's enterDominoColoring) — not on ordinary selection.
    */
   frameDDObject: (id: string) => void;
 }

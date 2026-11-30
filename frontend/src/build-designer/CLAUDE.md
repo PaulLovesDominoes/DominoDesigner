@@ -9,25 +9,25 @@ and its slices, the DDObject contract, the clipboard, the platform seam, code st
 | Path | Holds |
 |---|---|
 | `BuildDesignerScreen.tsx` | the screen's root: its layout, and the one Ctrl-chord keyboard dispatcher |
-| `ModeHintBar.tsx` | the strip saying what the armed tool does next; domino editing mode's Done/Cancel/Help |
+| `ModeHintBar.tsx` | the strip saying what the armed tool does next; domino coloring mode's Done/Cancel/Help |
 | `canvas/` | everything drawn inside the three.js canvas — see *three.js / R3F boundary* |
 | `toolbar/` | the toolbar, `ToolButton`, the New Element menu, and `toolConfig.ts`'s list of build tools |
 | `sidebar/` | the sidebar, the element list (`DDObjectsPanel`) and each element's menu |
 | `object-types/` | the DDObject types, their registry, and `ddObjectOps.ts`'s hierarchy operations |
 | `history/` | the undo/redo slice — see *Undo/redo* |
 | `dominoes/` | the per-domino data — its own `CLAUDE.md` |
-| `domino-painter/` | domino editing mode and everything only it uses — its own `CLAUDE.md` |
+| `domino-coloring/` | domino coloring mode and everything only it uses — its own `CLAUDE.md` |
 | `build-plan/` | the printed plans and CSV export — its own `CLAUDE.md` |
 
 **`canvas/` is a real boundary, not a tidy-up.** Everything in it is a react-three-fiber component
 — it returns three.js scene nodes and only works mounted inside `<Canvas>` — and everything outside
-it is ordinary page UI. A new canvas tool goes in `canvas/` (or in `domino-painter/` if it exists
-only inside domino editing mode) and is mounted from `BuildDesignerCanvas.tsx`.
+it is ordinary page UI. A new canvas tool goes in `canvas/` (or in `domino-coloring/` if it exists
+only inside domino coloring mode) and is mounted from `BuildDesignerCanvas.tsx`.
 
-**The painter is hosted, not independent.** The canvas, toolbar and sidebar here mount the
-painter's pieces (`DominoEditor`, `DominoEditingTools`, `DominoColorPanel`, the image tools) rather
-than the painter owning screen chrome of its own. In the other direction, the painter reaches back
-up only for `toolbar/Toolbar.module.css` and `toolbar/ToolButton.tsx`, the toolbar's look.
+**Domino coloring is hosted, not independent.** The canvas, toolbar and sidebar here mount its
+pieces (`DominoColoringTool`, `DominoColoringButtons`, `DominoColorPanel`, the image tools) rather
+than `domino-coloring/` owning screen chrome of its own. In the other direction, it reaches back up
+only for `toolbar/Toolbar.module.css` and `toolbar/ToolButton.tsx`, the toolbar's look.
 
 **Nothing in `structure-designer/` imports from here, and that is deliberate.** The two designers
 are meant to share only a data format, not code. From outside this folder, only `App.tsx`,
@@ -86,7 +86,7 @@ entries: nothing was pushed for a cancelled session, so there is nothing to inve
 
 **A paint stroke is the one commit point that separates writing from recording.** It writes on
 every frame (the user has to see paint appear under the nib) and records once, at `endDominoStroke`
-on pointerup — see `domino-painter/paint-brush/CLAUDE.md` for how the per-frame operations fold
+on pointerup — see `domino-coloring/paint-brush/CLAUDE.md` for how the per-frame operations fold
 into the one that lands.
 
 **Re-entrancy is the load-bearing constraint**: applying history must never itself record, or
@@ -104,12 +104,12 @@ sat at — a descendant's parent link is already correct in its own snapshot. Un
 back in at the original index rather than appending, which is what stops deleting a middle sibling
 and undoing it from moving it to the end.
 
-### The domino-editing barrier
+### The domino-coloring barrier
 
-**Undo is clamped while in domino editing mode.** `enterDominoEditing` stores whatever is then on
-top of `undoStack` as `dominoEditingUndoBarrier`, and `undo()` refuses once that same operation is
+**Undo is clamped while in domino coloring mode.** `enterDominoColoring` stores whatever is then on
+top of `undoStack` as `dominoColoringUndoBarrier`, and `undo()` refuses once that same operation is
 back on top — so undo inside the mode reaches back only to the state the field was in on entry,
-never past it. `exitDominoEditing` clears the barrier. Only undo needs clamping; redo replays
+never past it. `exitDominoColoring` clears the barrier. Only undo needs clamping; redo replays
 operations already popped in this session. The Undo button disables at the clamp exactly as it
 does on an empty stack.
 
@@ -117,11 +117,11 @@ Without this floor, undo from inside the mode would silently walk back through u
 DDObject-level history — nothing else stops a `"dominoColors"` op from being undone outside the
 mode, and nothing should.
 
-**`cancelDominoEditing` is the barrier's second reader.** Where Done commits, Cancel discards,
+**`cancelDominoColoring` is the barrier's second reader.** Where Done commits, Cancel discards,
 restoring the field to its state at entry. `ModeHintBar` confirms first, and only when
 `hasOperationsSinceBarrier` says there is something to lose. Its wording says the cancel itself
 cannot be undone, which is literal: the in-mode history is truncated rather than inverted. Three
-load-bearing parts, each explained where it happens in `cancelDominoEditing` (`store.ts`):
+load-bearing parts, each explained where it happens in `cancelDominoColoring` (`store.ts`):
 
 - **The colours come back from a snapshot taken on entry, never by replaying undo** until the
   barrier refuses. Replaying falls short once more in-mode edits have been made than the stack
@@ -130,4 +130,4 @@ load-bearing parts, each explained where it happens in `cancelDominoEditing` (`s
   session is part of what Cancel takes back.
 - **The in-mode history is then thrown away rather than inverted.** That is sound only because the
   colours and the picture are the only things the mode can change, and both have just been put
-  back by hand — which is what `enterDominoEditing`'s reset of `redoStack` secures.
+  back by hand — which is what `enterDominoColoring`'s reset of `redoStack` secures.

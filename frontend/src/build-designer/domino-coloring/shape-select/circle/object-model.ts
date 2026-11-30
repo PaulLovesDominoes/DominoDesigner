@@ -40,7 +40,7 @@ export const circleSelectDefinition: ShapeSelectDefinition<CircleSelectState> = 
     switch (event.kind) {
       case "press": {
         // Opens the circle at zero radius. This press only arrives once the
-        // pointer has already travelled: DominoEditor holds a shape back
+        // pointer has already travelled: DominoColoringTool holds a shape back
         // until then, so a press that never moves stays an ordinary click and
         // selects the domino under it. Single-domino click and Ctrl+click both
         // work with this armed.

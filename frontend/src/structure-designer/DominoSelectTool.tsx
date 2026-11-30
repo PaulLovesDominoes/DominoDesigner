@@ -72,7 +72,7 @@ const bandEdgeMaterial = new THREE.LineBasicMaterial({
  * under the pointer; a click on nothing clears the selection.
  *
  * Ctrl adds to what was already selected rather than replacing it, which is the
- * modifier the Designer's domino editing uses for the same thing.
+ * modifier the Build Designer's domino coloring uses for the same thing.
  *
  * Escape gives up a band in progress and puts back the selection as it stood when
  * the press happened. With no band in progress it goes back to placing dominoes —

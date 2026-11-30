@@ -18,7 +18,7 @@ const SCREEN_TOPIC: Partial<Record<ScreenId, string>> = {
 // while a mode with its own page is active. Adding a tool's help page means
 // adding an entry here, not editing HelpPanel.
 const TOOL_TOPIC: Partial<Record<ToolId, string>> = {
-  editDominoes: "domino-editing",
+  colorDominoes: "domino-coloring",
 };
 
 export const HOME_TOPIC = "home";

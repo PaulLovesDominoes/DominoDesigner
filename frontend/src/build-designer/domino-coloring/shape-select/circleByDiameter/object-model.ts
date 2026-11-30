@@ -75,7 +75,7 @@ export const circleByDiameterSelectDefinition: ShapeSelectDefinition<CircleByDia
     // oval documents: with both ends on the lattice the span between them is a
     // whole number of half-pitches, so a drag the user meant to be straight
     // across comes out exactly straight across rather than a degree or two off.
-    // `origin` is held fixed at the sequence's first press by DominoEditor, so
+    // `origin` is held fixed at the sequence's first press by DominoColoringTool, so
     // it stays the near end however far the drag wanders.
     const snappedStart = snapPoint(selectionGestureEvent.origin);
     const snappedEnd = snapPoint(selectionGestureEvent.point);

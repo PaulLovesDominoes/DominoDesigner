@@ -9,7 +9,7 @@ help topic means adding a markdown file — no registration needed.
 uses); otherwise — notably the title bar's Help button, which names nothing —
 `help/registry.ts`'s `topicForContext(screen, activeTool)` picks the contextual default. It
 consults `TOOL_TOPIC` before `SCREEN_TOPIC` because what the user is *doing* is more specific
-than where they are: keyed on screen alone, opening help inside domino editing mode landed on
+than where they are: keyed on screen alone, opening help inside domino coloring mode landed on
 `home`, since `SCREEN_TOPIC` is empty. `activeTool` is only consulted on the Build Designer
 screen — a `ToolId` means nothing elsewhere, and the store keeps the last one selected across a
 screen switch, so without that guard leaving the Build Designer mid-tool would carry its help page

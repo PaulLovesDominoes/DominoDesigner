@@ -78,15 +78,15 @@ export const isDDObjectSelectable = (ddObject: DDObject): boolean =>
   DD_OBJECT_TYPES[ddObject.type].selectable !== false;
 
 /**
- * Whether this DDObject exposes a domino-editing mode (double-click to
- * select/arrange its dominoes). A type opts in with `dominoEditable: true`
+ * Whether this DDObject exposes a domino coloring mode (double-click to
+ * select/arrange its dominoes). A type opts in with `dominoColorable: true`
  * (fieldElement does); defaults to false.
  */
 export const isDominoColorable = (ddObject: DDObject): boolean =>
   DD_OBJECT_TYPES[ddObject.type].dominoColorable === true;
 
 /**
- * How far this DDObject's dominoes grow while domino editing mode's Expand
+ * How far this DDObject's dominoes grow while domino coloring mode's Expand
  * toggle is on, or undefined if its type declares no `dominoExpansion` or this
  * instance has no room to grow — which is also what disables the Expand button.
  * Cast as per getDDObjectBounds.

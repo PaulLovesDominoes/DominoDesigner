@@ -3,10 +3,10 @@ import { getDominoExpansion } from "../object-types/registry";
 import type { DDObjectId, DominoExpansion } from "../object-types/base";
 
 /**
- * Resolves domino editing mode's Expand toggle against the element type's own
+ * Resolves domino coloring mode's Expand toggle against the element type's own
  * `dominoExpansion` (object-types/base.ts), so the two consumers that must agree
  * about how big a domino currently is — dominoes/modeller.tsx, which draws it,
- * and domino-painter/DominoEditor.tsx, which hit-tests it — read the answer from one
+ * and domino-coloring/DominoColoringTool.tsx, which hit-tests it — read the answer from one
  * place. If they disagreed, a rubber band would visibly cut through a domino
  * without taking it, and a direct click (which raycasts the real, drawn mesh)
  * would pick a domino a drag over the same spot would miss.
@@ -31,7 +31,7 @@ export const NO_DOMINO_EXPANSION: DominoExpansion = {
  * Imperative on purpose: it builds a fresh object, so using it as a `useStore`
  * selector would make useSyncExternalStore treat every render as a store change
  * (React error #185 — see CLAUDE.md on getDDObjectBounds and useShallow).
- * Subscribe to the primitives instead — `dominoExpanded`, `dominoEditingId`,
+ * Subscribe to the primitives instead — `dominoExpanded`, `dominoColoringId`,
  * `ddObjects[id]` — and call this.
  */
 export function resolveDominoExpansion(ddObjectId: DDObjectId): DominoExpansion {

@@ -9,7 +9,7 @@ import {
 } from "../../shape-select/preview";
 
 /**
- * The pencil's round nib, drawn at the origin — DominoEditor puts it under the
+ * The pencil's round nib, drawn at the origin — DominoColoringTool puts it under the
  * cursor.
  *
  * UNIT_DISC and UNIT_RIM are a radius-1 disc and matching ring built once for

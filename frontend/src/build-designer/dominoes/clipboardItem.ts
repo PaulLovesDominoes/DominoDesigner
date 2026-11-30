@@ -2,7 +2,7 @@ import type { ClipboardItemBase } from "../../clipboard/object-model";
 import type { DDObject } from "../object-types/registry";
 
 /**
- * A copied set of domino colors — the clipboard payload domino editing mode
+ * A copied set of domino colors — the clipboard payload domino coloring mode
  * produces and consumes. Type-only module: it names DDObject purely as a type,
  * so the clipboard <-> registry reference here costs no runtime import and
  * introduces no module cycle.

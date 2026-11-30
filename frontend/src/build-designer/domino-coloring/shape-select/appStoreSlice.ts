@@ -15,14 +15,14 @@ import { getShapeSelect, type ShapeSelectId } from "./registry";
  */
 export interface ShapeSelectSlice {
   /**
-   * Which shape-select gesture is armed inside domino editing mode, or null for
+   * Which shape-select gesture is armed inside domino coloring mode, or null for
    * the default rectangle rubber band.
    *
    * Deliberately NOT a ToolId: `activeTool` is a single slot already held by
-   * "editDominoes" for the whole mode, and seven files gate on that exact value
+   * "colorDominoes" for the whole mode, and seven files gate on that exact value
    * (Toolbar, Sidebar, SelectionTool, CreateByRegionTool, BuildDesignerCanvas's
    * onPointerMissed, ModeHintBar, BuildDesignerScreen). This is a sub-mode *within*
-   * it. Like dominoExpanded it is view state that exitDominoEditing clears,
+   * it. Like dominoExpanded it is view state that exitDominoColoring clears,
    * never document state — nothing here is undoable.
    */
   dominoShapeSelectId: ShapeSelectId | null;
@@ -42,10 +42,10 @@ export interface ShapeSelectSlice {
    * What ModeHintBar shows for the armed shape, including any mid-sequence
    * stage text a variant's hint() produces.
    *
-   * Written by DominoEditor rather than derived, because the live gesture
+   * Written by DominoColoringTool rather than derived, because the live gesture
    * state lives in a ref inside the <Canvas> while the hint bar is ordinary
    * DOM. A plain string (never an object) so a selector reading it can't trip
-   * React #185, and DominoEditor writes it only when it actually changes, so
+   * React #185, and DominoColoringTool writes it only when it actually changes, so
    * a per-pointermove step costs a string compare rather than a store write.
    */
   dominoShapeSelectHint: string | null;

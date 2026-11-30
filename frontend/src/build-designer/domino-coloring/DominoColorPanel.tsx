@@ -11,7 +11,7 @@ import { dominoSwatches, type DominoSwatch } from "./dominoSwatches";
 import styles from "./DominoColorPanel.module.css";
 
 /**
- * The domino-editing-mode sidebar: a grid of swatches replacing the object
+ * The domino-coloring-mode sidebar: a grid of swatches replacing the object
  * hierarchy (DDObjectsPanel) for the duration of the mode (see Sidebar.tsx).
  *
  * Clicking a swatch does two things at once: it applies that swatch to whatever
@@ -45,7 +45,7 @@ import styles from "./DominoColorPanel.module.css";
  * selection.
  */
 export default function DominoColorPanel() {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   const inventoryEntries = useStore((s) => s.inventoryEntries);
   const dominoSelectedSwatchId = useStore((s) => s.dominoSelectedSwatchId);
   const dominoColorShortcut = useStore((s) => s.dominoColorShortcut);
@@ -90,7 +90,7 @@ export default function DominoColorPanel() {
       )
     : null;
 
-  if (!dominoEditingId) return null;
+  if (!dominoColoringId) return null;
 
   const openMenu = (swatch: DominoSwatch) => (e: MouseEvent<HTMLButtonElement>) => {
     // The caret sits inside .cell alongside the swatch button, not inside it —

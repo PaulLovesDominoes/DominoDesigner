@@ -24,13 +24,13 @@ import type { DominoColorClipboardItem } from "./clipboardItem";
 
 /**
  * Per-domino colour editing: the selected-swatch and shortcut state of domino
- * editing mode, and the five writes that change a domino's colour. Domino editing mode's
+ * coloring mode, and the five writes that change a domino's colour. Domino coloring mode's
  * other transient view state (the Expand toggle) rides along at the bottom —
  * same lifetime, same clear-on-exit.
  *
  * These are a slice of the app store rather than of this folder's own
  * `store.ts` because each one needs `undoStack`, `ddObjects` and
- * `dominoEditingId` *together* — the SoA store holds none of those, and a
+ * `dominoColoringId` *together* — the SoA store holds none of those, and a
  * separate store would fork the undo stack, which the single-timeline design
  * rules out (see history/appStoreSlice.ts). The columns they mutate live in
  * `store.ts` next door; only the orchestration is here.
@@ -46,7 +46,7 @@ import type { DominoColorClipboardItem } from "./clipboardItem";
 /**
  * The one write path for *which dominoes are selected*, shared by every command
  * that produces a whole selection at once (select-by-swatch, select all, invert).
- * The canvas gestures in DominoEditor don't come through here — they build their
+ * The canvas gestures in DominoColoringTool don't come through here — they build their
  * corners from where the pointer actually was.
  *
  * Two details, each of which was a bug or nearly one:
@@ -57,7 +57,7 @@ import type { DominoColorClipboardItem } from "./clipboardItem";
  *   All would reliably crash.
  * - Both selection corners are set for a following Shift+Arrow, which needs a
  *   defined corner to extend from; baseSelection preserves everything produced
- *   here beneath that rectangle. Same shape as DominoEditor's Ctrl+click branch.
+ *   here beneath that rectangle. Same shape as DominoColoringTool's Ctrl+click branch.
  *
  * Note that selecting dominoes never changes their colour. It used to: while a
  * swatch was *locked*, every command that came through here repainted whatever
@@ -158,7 +158,7 @@ export interface DominoColorSlice {
   //
   // Purely a stored choice: nothing is written because of it. Its one consumer
   // is a paint brush, which lays it down while the button is held; the panel
-  // draws the accent outline round it. Cleared only on leaving domino editing
+  // draws the accent outline round it. Cleared only on leaving domino coloring
   // mode — not by Escape, and deliberately not by picking up a brush, so a
   // brush is usable the moment it is chosen.
   dominoSelectedSwatchId: DominoSwatchId | null;
@@ -175,7 +175,7 @@ export interface DominoColorSlice {
   setDominoColorShortcut: (buffer: string) => void;
   // The swatch to draw as pressed for a moment, so picking one from the keyboard
   // looks like the click it stands in for. Pure view state, never undoable; the
-  // timer that clears it lives in DominoEditor beside the shortcut buffer's.
+  // timer that clears it lives in DominoColoringTool beside the shortcut buffer's.
   //
   // A bare setter is right here where it would be wrong for
   // dominoSelectedSwatchId: this carries no rules to skip, and a mouse click
@@ -262,7 +262,7 @@ export interface DominoColorSlice {
   // had before, and records nothing — Escape mid-stroke.
   cancelDominoStroke: () => void;
 
-  // ---- Domino editing mode's cancel snapshot ----
+  // ---- Domino coloring mode's cancel snapshot ----
   // The edited DDObject's whole colorIds column as of entering the mode, and the
   // restore that puts it back (both no-ops outside the mode). This is what makes
   // Cancel exact. Replaying the undo stack backwards cannot be: HISTORY_LIMIT
@@ -280,13 +280,13 @@ export interface DominoColorSlice {
   restoreDominoColorSnapshot: () => void;
 
   // ---- Domino color clipboard ----
-  // The domino-editing half of the app clipboard (clipboard/store.ts owns the
+  // The domino-coloring half of the app clipboard (clipboard/store.ts owns the
   // slot and the Cut/Copy/Paste commands; dominoes/clipboardHandlers.ts wraps
   // these three as the handler pair it registers). They live here rather than
   // in the clipboard subsystem because each needs the undo stack, ddObjects and
-  // dominoEditingId — exactly what applyColorToSelectedDominoes above needs.
+  // dominoColoringId — exactly what applyColorToSelectedDominoes above needs.
   //
-  // All three no-op outside domino editing mode or with an empty selection.
+  // All three no-op outside domino coloring mode or with an empty selection.
   // Copy builds the buffer without recording undo; cut additionally clears the
   // copied dominoes to unpainted as one undo step; paste applies the item and
   // pushes one more.
@@ -294,14 +294,14 @@ export interface DominoColorSlice {
   cutSelectedDominoColors: () => DominoColorClipboardItem | undefined;
   pasteDominoColorClipboard: (item: DominoColorClipboardItem) => void;
 
-  // ---- Domino editing mode's Expand toggle ----
+  // ---- Domino coloring mode's Expand toggle ----
   // Whether the edited element's dominoes are drawn oversized, so tightly-spaced
   // ones are easier to click and rubber-band. How much bigger is the element
   // type's own decision (DDObjectTypeDefinition.dominoExpansion); this is only
   // the on/off, and dominoes/expansion.ts resolves the two together.
   //
   // A view setting, not document state: no undo entry, nothing persisted, and
-  // exitDominoEditing clears it — which is what makes leaving the mode restore
+  // exitDominoColoring clears it — which is what makes leaving the mode restore
   // the real sizes without any extra wiring.
   dominoExpanded: boolean;
   toggleDominoExpanded: () => void;
@@ -578,7 +578,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
     const item = s.copySelectedDominoColors();
     if (!item) return undefined;
     const parentId = s.dominoColoringId;
-    // dominoEditingId and the DominoData were both non-null for the copy above
+    // dominoColoringId and the DominoData were both non-null for the copy above
     // to have succeeded; re-read rather than assert.
     const data = parentId ? useDominoDataStore.getState().get(parentId) : undefined;
     if (!parentId || !data) return item;

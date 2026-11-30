@@ -135,7 +135,7 @@ export function extent(data: DominoData): Extent | null {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-/** A cardinal direction on the build plane, used by domino-editing arrow-key navigation. */
+/** A cardinal direction on the build plane, used by domino-coloring arrow-key navigation. */
 export type Direction = "+x" | "-x" | "+y" | "-y";
 
 // Sub-millimetre slop so a domino at (nearly) the same coordinate as the

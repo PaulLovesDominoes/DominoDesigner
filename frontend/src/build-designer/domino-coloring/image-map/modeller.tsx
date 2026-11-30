@@ -6,7 +6,7 @@ import { imageLayerZ, imageOriginFor } from "./object-model";
  * Draws the picture laid over the element being domino-edited.
  *
  * Mounted unconditionally in BuildDesignerCanvas and arms itself, the same discipline
- * SelectionTool, CreateByRegionTool and DominoEditor follow. Deliberately not
+ * SelectionTool, CreateByRegionTool and DominoColoringTool follow. Deliberately not
  * rendered from Scene.tsx or from an element type's own modeller: an image
  * belongs to no element type in particular, and its rectangle is free to hang
  * off the element and off the build plane, which a type's modeller has no
@@ -19,7 +19,7 @@ import { imageLayerZ, imageOriginFor } from "./object-model";
  * from the same helper, so the picture drawn and the picture dragged are the
  * same rectangle.
  *
- * **The picture draws throughout domino editing mode, not only while colours are
+ * **The picture draws throughout domino coloring mode, not only while colours are
  * being mapped.** It used to be tied to image mapping mode, which made its best
  * use impossible: a picture is tracing paper, and tracing it with the shape and
  * brush tools needs those tools, which that mode switches off. So there is no
@@ -27,7 +27,7 @@ import { imageLayerZ, imageOriginFor } from "./object-model";
  * have a picture it is currently showing".
  */
 export default function ImageMapModeller() {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   // The store's own stable references, not computed objects, so no useShallow.
   const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
   const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
@@ -35,7 +35,7 @@ export default function ImageMapModeller() {
   // that distinction is what makes undoing a replacement possible.
   const asset = useImageAssetStore((s) => (image ? s.assets[image.assetId] : undefined));
 
-  if (!dominoEditingId || !image || !image.visible || !ddObject || !asset) {
+  if (!dominoColoringId || !image || !image.visible || !ddObject || !asset) {
     return null;
   }
   const origin = imageOriginFor(ddObject);

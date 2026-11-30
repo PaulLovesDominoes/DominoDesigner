@@ -25,17 +25,17 @@ export default function BuildDesignerScreen() {
   // unmounting with the screen gets that scoping for free. Gated on the dialog
   // being closed, matching the !editing convention SelectionTool and
   // CreateByRegionTool already use for their own keydown handlers.
-  // Deliberately *not* gated on domino editing mode — domino color changes are
+  // Deliberately *not* gated on domino coloring mode — domino color changes are
   // undoable now and expected to be undone while still painting; if an
   // undo/redo ever does remove the DDObject currently being domino-edited,
-  // applyRemoveDDObject's dominoEditingDeleted check already exits the mode
+  // applyRemoveDDObject's dominoColoringDeleted check already exits the mode
   // gracefully.
   //
   // Cut/Copy/Paste are handled here, in one place for the whole app, rather
   // than by whichever tool is active: the clipboard store dispatches to
   // whatever handler the current context has registered, so a new clipboard
   // client (DDObject cut/paste next) adds no keyboard code at all. This is
-  // also why DominoEditor's own keydown handler can keep returning early on
+  // also why DominoColoringTool's own keydown handler can keep returning early on
   // every Ctrl/Cmd chord — they all belong to this handler, Ctrl+A included.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -60,7 +60,7 @@ export default function BuildDesignerScreen() {
         useClipboardStore.getState().paste();
       } else if (key === "a") {
         // Select-all means "every domino in the field being edited", so outside
-        // domino editing mode this falls through untouched — no preventDefault,
+        // domino coloring mode this falls through untouched — no preventDefault,
         // leaving the browser's own select-all alone. That gate is also why the
         // missing typing guard in this handler doesn't bite here: the mode's
         // sidebar is the swatch panel, with no text inputs in it.
@@ -81,7 +81,7 @@ export default function BuildDesignerScreen() {
         // none — the keyboard equivalent of the toolbar's image button.
         //
         // Gated on the mode first and only then preventDefault'd, exactly as
-        // Ctrl+A above is, so outside domino editing the browser keeps whatever
+        // Ctrl+A above is, so outside domino coloring the browser keeps whatever
         // Ctrl+I means to it. The two modifier exclusions are both about the
         // developer tools, which different platforms open differently: `key` was
         // lowercased above, so without !e.shiftKey this would swallow

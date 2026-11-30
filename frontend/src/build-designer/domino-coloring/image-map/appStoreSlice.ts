@@ -47,7 +47,7 @@ import {
  *
  * A slice of the app store rather than a store of its own, because it is
  * ordinary copy-on-write state and because the mapping run needs `undoStack`,
- * `ddObjects`, `inventoryEntries` and `dominoEditingId` together. The bulky part
+ * `ddObjects`, `inventoryEntries` and `dominoColoringId` together. The bulky part
  * — the decoded texture and pixels — is deliberately *not* here; see
  * assetStore.ts.
  *
@@ -101,16 +101,16 @@ export interface ImageMapSlice {
 
   /**
    * Whether the colour-mapping sidebar is on. It is a sub-mode *within* domino
-   * editing mode — deliberately not a ToolId, for the same reason the armed
+   * coloring mode — deliberately not a ToolId, for the same reason the armed
    * shape and the armed brush are not: `activeTool` is already held by
-   * "editDominoes" for the whole mode. View state, never document state, never
+   * "colorDominoes" for the whole mode. View state, never document state, never
    * undoable; cleared on leaving the mode.
    *
    * Note this says nothing about whether the picture is *drawn*. It used to: the
    * overlay only existed inside this mode, which made tracing a logo with the
    * shape and brush tools impossible, since showing the picture meant giving up
    * every tool that could trace it. The picture is now an ordinary overlay of
-   * domino editing mode (see modeller.tsx and underlay.ts), and this flag means
+   * domino coloring mode (see modeller.tsx and underlay.ts), and this flag means
    * only "the Map Image Colors panel is up".
    */
   imageMapActive: boolean;
@@ -121,7 +121,7 @@ export interface ImageMapSlice {
    *
    * It is reached only from the toolbar's image menu. There is deliberately no
    * way to select the picture by clicking it, which is what let the tool's
-   * click-away-to-deselect plane be deleted: that plane and DominoEditor's own
+   * click-away-to-deselect plane be deleted: that plane and DominoColoringTool's own
    * both covered the whole canvas at the same height, so only a mode keeping
    * them apart stopped them fighting over the same press.
    */
@@ -219,7 +219,7 @@ export interface ImageMapSlice {
    * Throw away everything image mapping was holding for this element: the
    * picture, its decoded pixels, and the set of dominoes a run was allowed to
    * fill. For when the element's whole session is over — Cancel in domino
-   * editing, or the element being deleted for good.
+   * coloring, or the element being deleted for good.
    */
   discardImageMapSession(ddObjectId: DDObjectId): void;
   /**

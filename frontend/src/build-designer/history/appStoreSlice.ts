@@ -50,8 +50,8 @@ import { imageMadeOnScreen, isImageOnScreen } from "../domino-coloring/image-map
  * the affected dominoes' previous/new inventory colorIds (0 = unassigned),
  * parallel to indices — typed arrays given how large a selection can get.
  * Applying it reaches into useDominoDataStore rather than ddObjects, and
- * touches neither dominoEditingId nor the domino selection store, which is
- * what lets undo/redo work whether or not domino editing mode is active.
+ * touches neither dominoColoringId nor the domino selection store, which is
+ * what lets undo/redo work whether or not domino coloring mode is active.
  *
  * "imageMap" is the picture laid over an element, and one variant covers all
  * three things that can happen to one: a null `before` is a picture being added,
@@ -67,8 +67,8 @@ import { imageMadeOnScreen, isImageOnScreen } from "../domino-coloring/image-map
  * still *read* them, to make sure an undo is something the user can see; see
  * revealBeforeApplying.
  *
- * These entries live only as long as the domino editing session that made them:
- * exitDominoEditing filters them off both stacks, since a picture is only ever
+ * These entries live only as long as the domino coloring session that made them:
+ * exitDominoColoring filters them off both stacks, since a picture is only ever
  * drawn inside that mode. See the comment there.
  */
 export type UndoEdit =
@@ -131,7 +131,7 @@ function imageMapsWith(
  * meaning *the press has been spent*. The caller must then leave the UndoEdit
  * where it is: the next press applies it for real, now that its effect can be
  * seen. One press, one visible change, which is the same rule the Escape ladder
- * in domino editing mode follows.
+ * in domino coloring mode follows.
  *
  * It covers a picture that is still there (add, then hide, then undo). The other
  * half — a picture that has been deleted, so there is nothing here to reveal —
@@ -150,7 +150,7 @@ function revealBeforeApplying(
 
 /**
  * Whether `undoStack` holds any UndoEdit recorded since `barrier` was taken —
- * i.e. any work done inside domino editing mode. Identity comparison, for the
+ * i.e. any work done inside domino coloring mode. Identity comparison, for the
  * same reason the barrier is an UndoEdit rather than an index (see its
  * declaration below). A null barrier means the stack was empty at entry, so
  * anything on it now is in-mode work.
@@ -195,12 +195,12 @@ export interface HistorySlice {
   undoStack: UndoEdit[];
   redoStack: UndoEdit[];
 
-  // The UndoEdit that was on top of undoStack when domino editing mode was
+  // The UndoEdit that was on top of undoStack when domino coloring mode was
   // entered (null when not in the mode, or when the stack was empty). undo()
   // refuses once that UndoEdit is back on top, so undo inside the mode can
   // only reach back to the state the field was in at entry — never past it into
   // whatever created the field or edited it beforehand. Written by store.ts's
-  // enterDominoEditing/exitDominoEditing; it lives here because undo() is what
+  // enterDominoColoring/exitDominoColoring; it lives here because undo() is what
   // gives it meaning.
   //
   // Deliberately the UndoEdit *itself* rather than an index or a stack depth:
@@ -216,7 +216,7 @@ export interface HistorySlice {
   // work anyway.
   dominoColoringUndoBarrier: UndoEdit | null;
 
-  // Clamped by dominoEditingUndoBarrier while in domino editing mode — see its
+  // Clamped by dominoColoringUndoBarrier while in domino coloring mode — see its
   // own doc comment.
   undo: () => void;
   redo: () => void;
@@ -235,7 +235,7 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
 
   undo: () => {
     const s = get();
-    // Clamped while in domino editing mode — never undo past whatever was
+    // Clamped while in domino coloring mode — never undo past whatever was
     // already on the stack when the mode was entered. Comparing the top of the
     // stack against the barrier UndoEdit directly is what makes this immune to
     // HISTORY_LIMIT shifting every index out from under it; see the barrier's
@@ -304,8 +304,8 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
         const ddObject = s.ddObjects[op.parentId];
         if (ddObject) syncDominoColorMemory(ddObject, op.indices, op.before);
         // Deliberately doesn't touch ddObjects/selectedDDObjectId/
-        // dominoEditingId — colors live outside ddObjects, and undoing a
-        // color change must work whether or not domino editing mode is
+        // dominoColoringId — colors live outside ddObjects, and undoing a
+        // color change must work whether or not domino coloring mode is
         // currently active.
         set({ undoStack, redoStack });
         break;

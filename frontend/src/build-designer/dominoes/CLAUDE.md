@@ -168,7 +168,7 @@ and declare its own `dominoCellId` to opt into the restore step at all.
 `dominoes/modeller.tsx`'s `DominoModeller` draws a parent's dominoes as two objects sharing one
 set of per-domino transforms: a **filled `InstancedMesh`** (one geometry/material/draw call,
 per-domino `instanceColor`, resolved from `colorIds` through the color lookup table above) and an
-**edge outline**, white for a selected domino and black otherwise (domino editing mode's
+**edge outline**, white for a selected domino and black otherwise (domino coloring mode's
 selection, see *Selection and direct manipulation* and *Domino color editing* below). Note
 `InstancedMesh` does *not* read `DominoData` — it owns `instanceMatrix`/`instanceColor`, so
 `DominoModeller` copies the columns across (expanding x/y/z into a 4×4 matrix) and sets
@@ -184,7 +184,7 @@ budget as the fill.
 exactly on the boundary of its own top face, so wherever a line covers fill rather than
 background the two tie the depth test, and which wins a tie is nothing but draw order. With
 gaps between dominoes that only costs the inner half of each line and goes unnoticed; the
-moment dominoes touch — expanded (*Domino editing mode*), or a field whose spacing is zero —
+moment dominoes touch — expanded (*Domino coloring mode*), or a field whose spacing is zero —
 every shared edge disappears into the neighbour's face and the field renders as one solid
 block. Offsetting the *fill* away from the camera fixes it at any camera angle. Nudging the
 outline toward the camera in +Z would too, but only while the view stays top-down, and
@@ -201,6 +201,6 @@ drawn at a different height than its neighbours. Note the two fixes are not inte
 `polygonOffset` can't separate two lines from each other, and the z-bias can't be given to every
 domino (it would just re-tie at the new height).
 
-Per-domino selection and color editing now exist (domino editing mode — see *Domino editing
+Per-domino selection and color editing now exist (domino coloring mode — see *Domino coloring
 mode* and *Domino color editing* below), both riding the same `UndoEdot` union DDObject-level
 undo/redo already used (see *Undo/redo*), exactly as anticipated when that union was designed.

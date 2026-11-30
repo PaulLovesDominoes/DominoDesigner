@@ -28,7 +28,7 @@ function ObjectRow({ ddObjectId, depth }: RowProps) {
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
   const selected = useStore((s) => s.selectedDDObjectId === ddObjectId);
   const selectDDObject = useStore((s) => s.selectDDObject);
-  const enterDominoEditing = useStore((s) => s.enterDominoColoring);
+  const enterDominoColoring = useStore((s) => s.enterDominoColoring);
   const [expanded, setExpanded] = useState(true);
   // Anchor rect of the "more" button while its menu is open; null = closed.
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
@@ -53,13 +53,13 @@ function ObjectRow({ ddObjectId, depth }: RowProps) {
     if (selectable) selectDDObject(ddObjectId);
   };
 
-  // Double-click a domino-editable row to jump straight into domino editing
+  // Double-click a domino-colorable row to jump straight into domino coloring
   // mode, mirroring the canvas's PickPlane double-click (SelectionTool.tsx).
   // Only reachable while the sidebar is enabled, i.e. before entering the mode
   // — the sidebar is disabled for its whole duration (Sidebar.tsx).
   const onRowDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
-    if (isDominoColorable(ddObject)) enterDominoEditing(ddObjectId);
+    if (isDominoColorable(ddObject)) enterDominoColoring(ddObjectId);
   };
 
   return (

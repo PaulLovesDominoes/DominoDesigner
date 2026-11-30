@@ -21,7 +21,7 @@ const CARET_PX = 14;
 /**
  * One paint brush in the toolbar: a button showing that brush's nib at the size
  * currently chosen, opening its size menu. Rendered once per registered brush by
- * DominoEditingTools, so adding a brush needs no edit here.
+ * DominoColoringButtons, so adding a brush needs no edit here.
  *
  * **The button only opens the menu; the menu arms the brush.** Clicking an armed
  * brush is therefore not a disarm — it just reopens the menu, matching every
@@ -35,7 +35,7 @@ const CARET_PX = 14;
  * included.
  *
  * **No disabled state, deliberately.** A brush with no selected swatch arms fine
- * and is simply inert — it draws no nib and paints nothing (see DominoEditor's
+ * and is simply inert — it draws no nib and paints nothing (see DominoColoringTool's
  * brushCanPaint), and ModeHintBar says so in words. Greying the button out
  * instead made the tool look broken rather than explaining itself: the user has
  * a colour to pick, not a bug to work around, and they can only be told that if
@@ -84,7 +84,7 @@ export default function DominoBrushButton({
     setPos({ left: anchor.left, top: anchor.bottom + 4 });
   }, [open]);
 
-  // Escape closes the menu and does nothing else. DominoEditor listens for
+  // Escape closes the menu and does nothing else. DominoColoringTool listens for
   // Escape on the window and runs a four-rung ladder off it, so without this an
   // Escape here would disarm the brush while leaving its menu sitting open.
   // Claiming the key in the capture phase is the same answer ConfirmDialog uses

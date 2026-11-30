@@ -15,7 +15,7 @@ export default function HelpPanel() {
   const closeHelp = useStore((s) => s.closeHelp);
   const screen = useStore((s) => s.screen);
   const activeTool = useStore((s) => s.activeTool);
-  // Pins the panel to a specific topic (e.g. domino editing's Help button) in
+  // Pins the panel to a specific topic (e.g. domino coloring's Help button) in
   // place of the contextual default. See store.ts's openHelpTopic.
   const helpTopicOverride = useStore((s) => s.helpTopicOverride);
 

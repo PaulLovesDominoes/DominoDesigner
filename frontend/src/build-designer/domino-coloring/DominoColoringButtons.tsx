@@ -17,14 +17,14 @@ import ToolButton from "@/build-designer/toolbar/ToolButton";
 import styles from "@/build-designer/toolbar/Toolbar.module.css";
 
 /**
- * The toolbar's domino-editing-mode group, replacing Select and New for the
+ * The toolbar's domino-coloring-mode group, replacing Select and New for the
  * duration of the mode (see Toolbar.tsx) — those two act on the DDObject
  * hierarchy, which the mode is modal against. Kept as its own component, like
  * NewElementMenu, so Toolbar stays a layout file rather than growing a branch
  * per mode-specific button.
  */
 export default function DominoColoringButtons() {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
   const dominoExpanded = useStore((s) => s.dominoExpanded);
   const toggleDominoExpanded = useStore((s) => s.toggleDominoExpanded);
@@ -40,7 +40,7 @@ export default function DominoColoringButtons() {
   // Rectangle can tell whether it is the gesture a drag currently draws.
   const imageTransformActive = useStore((s) => s.imageTransformActive);
 
-  if (!dominoEditingId) return null;
+  if (!dominoColoringId) return null;
 
   // The element type both decides how much its dominoes grow and, by declining
   // to answer, says they can't grow at all — a field with no spacing has nowhere

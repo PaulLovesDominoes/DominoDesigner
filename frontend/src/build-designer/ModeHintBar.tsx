@@ -16,9 +16,9 @@ import styles from "./ModeHintBar.module.css";
  * point: it now occupies the space the toolbar used to, so the canvas doesn't
  * resize when the hint content changes underneath it. Sits in the layout
  * rather than over the canvas so it can't intercept the very drag it
- * describes. While domino editing mode is active, it instead shows that
+ * describes. While domino coloring mode is active, it instead shows that
  * mode's own Done/Cancel/Help controls — the only way out of the mode, since
- * it's fully modal (see store.ts's dominoEditingId).
+ * it's fully modal (see store.ts's dominoColoringId).
  */
 export default function ModeHintBar() {
   const activeTool = useStore((s) => s.activeTool);
@@ -49,13 +49,13 @@ export default function ModeHintBar() {
   // it: a brush with nothing to lay down draws no nib, and this is what says so.
   const dominoSelectedSwatchId = useStore((s) => s.dominoSelectedSwatchId);
   // What the armed shape-select gesture is asking for, if any — written by
-  // DominoEditor, since a variant's hint can vary by stage and the live
+  // DominoColoringTool, since a variant's hint can vary by stage and the live
   // gesture state lives in a ref inside the <Canvas>. A string, so it's safe to
   // read straight out of a selector.
   const dominoShapeSelectHint = useStore((s) => s.dominoShapeSelectHint);
   // Which paint brush is armed, if any. Unlike a shape's, a brush's hint has no
   // stages, so it comes straight off the registry rather than needing a store
-  // field DominoEditor writes.
+  // field DominoColoringTool writes.
   const dominoBrushId = useStore((s) => s.dominoBrushId);
   // Image mapping mode, and whether a picture has actually been loaded — the
   // sentence differs, since with no picture the only useful thing to say is how
@@ -84,13 +84,13 @@ export default function ModeHintBar() {
     // Image mapping goes first because it is a mode rather than a choice within
     // one — the other three cannot be armed while it is on.
     //
-    // Done/Cancel are the only ways out of domino editing mode; nothing in this
+    // Done/Cancel are the only ways out of domino coloring mode; nothing in this
     // bar ever means "press ESC to leave".
     content = (
       <>
         {/* Leaving colour mapping is its own thing, and comes first with a rule
             after it: it closes a sub-mode, where Done and Cancel leave domino
-            editing altogether. Without the separation the three read as one row
+            coloring altogether. Without the separation the three read as one row
             of equals and it is far too easy to press Cancel meaning "close this
             panel" and throw the whole session away. The sidebar's own X does the
             same job for anyone looking there instead. */}
@@ -123,7 +123,7 @@ export default function ModeHintBar() {
             thing the user is actually doing. */}
         <button
           className={styles.textBtn}
-          onClick={() => openHelpTopic(imageTransformActive ? "image-mapping" : "domino-editing")}
+          onClick={() => openHelpTopic(imageTransformActive ? "image-mapping" : "domino-coloring")}
         >
           Help
         </button>
@@ -159,7 +159,7 @@ export default function ModeHintBar() {
           <ConfirmDialog
             message="Are you sure you wish to cancel your edits? Note! This can not be undone."
             confirmLabel="Yes, cancel my edits"
-            cancelLabel="No, continue editing"
+            cancelLabel="No, continue coloring"
             onConfirm={() => {
               setConfirmingCancel(false);
               cancelDominoColoring();
@@ -172,7 +172,7 @@ export default function ModeHintBar() {
   } else {
     // "select" is deliberately absent from PLACEMENT_TOOLS and gets its own
     // idle hint below (it depends on whether any DDObjects exist yet, rather
-    // than being one fixed string), and "editDominoes" took the branch above.
+    // than being one fixed string), and "colorDominoes" took the branch above.
     const hint = editing ? undefined : placementToolFor(newElementType)?.placementHint;
     if (hint) {
       content = (

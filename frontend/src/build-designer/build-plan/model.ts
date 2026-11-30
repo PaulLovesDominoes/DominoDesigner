@@ -97,7 +97,7 @@ const UNASSIGNED_NAME = "Unassigned";
 
 /**
  * Derived from the colour an unpainted domino actually renders as, the same way
- * domino-painter/dominoSwatches.ts derives its Unassigned swatch — so the plan, the
+ * domino-coloring/dominoSwatches.ts derives its Unassigned swatch — so the plan, the
  * swatch panel and the build plane cannot drift apart.
  */
 const UNASSIGNED_HEX = rgbBytesToHex(DEFAULT_DOMINO_COLOR);

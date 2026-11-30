@@ -107,7 +107,7 @@ export function applyRemoveDDObject(
   const selectionDeleted = selectedDDObjectId !== null && doomedSet.has(selectedDDObjectId);
   // Defensive only: deleting the DDObject whose dominoes are being edited isn't
   // reachable through normal UI (the sidebar's delete menu is disabled for the
-  // whole duration of domino editing mode, see Sidebar.tsx), but this keeps
+  // whole duration of domino coloring mode, see Sidebar.tsx), but this keeps
   // dominoColoringId from ever pointing at a gone DDObject if some future path
   // removes one without going through that disabled UI.
   const dominoColoringDeleted = dominoColoringId !== null && doomedSet.has(dominoColoringId);

@@ -24,7 +24,7 @@ import { imageMadeOnScreen } from "./visibility";
 import styles from "./ImageOverlayButton.module.css";
 
 /**
- * The toolbar's picture control for domino editing mode: a button that shows or
+ * The toolbar's picture control for domino coloring mode: a button that shows or
  * hides the overlay, and a caret beside it opening everything else that can be
  * done with one.
  *
@@ -51,7 +51,7 @@ const CARET_PX = 14;
 const ITEM_GLYPH_PX = 16;
 
 export default function ImageOverlayButton({ disabled }: { disabled?: boolean }) {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   // The store's own stable reference, not a computed object, so no useShallow.
   const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
   // Needed by Reset size, which measures the element to work out what "cover it"
@@ -84,7 +84,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
     setPos({ left: anchor.left, top: anchor.bottom + 4 });
   }, [open]);
 
-  // Escape closes the menu and does nothing else. DominoEditor runs a whole
+  // Escape closes the menu and does nothing else. DominoColoringTool runs a whole
   // ladder off Escape and ImageTransformTool uses it to leave Resize and Move,
   // both from window listeners — so without this, dismissing this menu would
   // also back out of whatever is underneath it. Claiming the key in the capture
@@ -103,9 +103,9 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open]);
 
-  if (!dominoEditingId) return null;
+  if (!dominoColoringId) return null;
 
-  const loadImage = () => loadImageForElement(dominoEditingId);
+  const loadImage = () => loadImageForElement(dominoColoringId);
 
   const onNewImage = () => {
     if (image) setConfirmingReplace(true);
@@ -115,7 +115,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
   const toggleVisible = () => {
     if (!image) return;
     setImageMapMessage(null);
-    toggleImageVisible(dominoEditingId);
+    toggleImageVisible(dominoColoringId);
   };
 
   /**
@@ -166,8 +166,8 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
       height,
     };
     const store = useStore.getState();
-    store.setImageMap(dominoEditingId, after);
-    store.recordImageMapChange(dominoEditingId, shown, after);
+    store.setImageMap(dominoColoringId, after);
+    store.recordImageMapChange(dominoColoringId, shown, after);
   };
 
   const deleteImage = () => {
@@ -175,8 +175,8 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
     // Recorded first — see recordImageMapChange. Clearing first would leave the
     // picture referenced by nothing for one store write, and the pruner would
     // free the very pixels this undo entry exists to bring back.
-    recordImageMapChange(dominoEditingId, image, null);
-    clearImageMap(dominoEditingId);
+    recordImageMapChange(dominoColoringId, image, null);
+    clearImageMap(dominoColoringId);
   };
 
   /** Runs a menu command and closes the menu, which every command does. */
@@ -255,7 +255,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
                 value={image ? Math.round((1 - image.opacity) * 100) : 0}
                 disabled={!image}
                 onChange={(e) =>
-                  updateImageMap(dominoEditingId, { opacity: 1 - Number(e.target.value) / 100 })
+                  updateImageMap(dominoColoringId, { opacity: 1 - Number(e.target.value) / 100 })
                 }
                 aria-label="Image transparency"
               />
@@ -285,7 +285,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
             <button
               className={styles.item}
               onClick={runAndClose(() =>
-                updateImageMap(dominoEditingId, {
+                updateImageMap(dominoColoringId, {
                   layer: image?.layer === "above" ? "below" : "above",
                 }),
               )}

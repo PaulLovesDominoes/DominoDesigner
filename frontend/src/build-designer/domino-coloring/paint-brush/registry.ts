@@ -4,7 +4,7 @@ import { quillBrushDefinition } from "./quill/object-model";
 
 /**
  * Every registered paint brush. Adding one is a folder under paint-brush/ plus a
- * line here — the toolbar, the hint bar and DominoEditor are all driven off this
+ * line here — the toolbar, the hint bar and DominoColoringTool are all driven off this
  * map and none of them names a brush.
  *
  * Key order is toolbar order.

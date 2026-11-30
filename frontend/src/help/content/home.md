@@ -6,7 +6,7 @@ The main pages available are:
 
 - [The Main Build Designer](designer)
 - [Your Domino Inventory](domino-inventory)
-- [Editing Domino Colors](domino-editing.md)
+- [Coloring Dominoes](domino-coloring)
 - [Printing a Build Plan](build-plans)
 - [Mapping Image Colors](image-mapping)
 

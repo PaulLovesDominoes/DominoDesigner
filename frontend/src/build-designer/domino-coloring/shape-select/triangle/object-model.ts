@@ -128,7 +128,7 @@ export const triangleSelectDefinition: ShapeSelectDefinition<TriangleSelectState
         }
         // Opens the triangle with all three corners on the same point, so there
         // is no area and nothing is selected yet. This press only arrives once
-        // the pointer has travelled — DominoEditor holds it back until then,
+        // the pointer has travelled — DominoColoringTool holds it back until then,
         // so a press that never moves stays an ordinary click.
         return { status: "active", state: buildTriangleState(origin, origin, origin, "side") };
       }
@@ -178,7 +178,7 @@ export const triangleSelectDefinition: ShapeSelectDefinition<TriangleSelectState
           };
         }
         // The release after the closing press. The sequence is already over by
-        // then, so this is unreachable in practice — DominoEditor has cleared
+        // then, so this is unreachable in practice — DominoColoringTool has cleared
         // its gesture ref. Handed back rather than committing twice.
         return { status: "active", state };
       }

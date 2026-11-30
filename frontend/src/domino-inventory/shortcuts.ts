@@ -1,9 +1,9 @@
 /**
  * Making up a keyboard shortcut for a colour that arrived without one.
  *
- * A shortcut is what the domino editing mode's keyboard picks a swatch by: the
+ * A shortcut is what the domino coloring mode's keyboard picks a swatch by: the
  * user types it and the matching colour is applied. That consumer is what fixes
- * the rules here — see build-designer/domino-painter/DominoEditor.tsx's keydown handler, which
+ * the rules here — see build-designer/domino-coloring/DominoColoringTool.tsx's keydown handler, which
  * uppercases what it matches, only ever reads the keys A-Z and 0-9, and narrows
  * live as the user types. So a generated shortcut is uppercase, alphanumeric,
  * at most 3 characters, and unique across the inventory: two colours sharing one

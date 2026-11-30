@@ -1,6 +1,6 @@
 # CLAUDE.md — dithering
 
-Guidance for `frontend/src/build-designer/domino-painter/dither/`. This registry decides *which colour gets asked about* for
+Guidance for `frontend/src/build-designer/domino-coloring/dither/`. This registry decides *which colour gets asked about* for
 each domino in an image-mapping run; `color-distance/CLAUDE.md` covers the separate registry that
 answers which inventory colour is nearest, and `image-map/CLAUDE.md` the run itself.
 

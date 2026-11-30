@@ -286,7 +286,7 @@ spends itself saying what the file will hold instead. Five decisions:
 element, never undoable, exactly like image transparency and the Expand toggle. `BuildPlanDialog` is
 a **true modal**, like `ConfirmDialog` and unlike `PropertiesDialog`: its scrim dims the canvas
 (there is no live preview worth keeping bright), it swallows keydown in the capture phase so
-`BuildDesignerScreen`'s Ctrl chords and `DominoEditor`'s Delete cannot keep editing the element being
+`BuildDesignerScreen`'s Ctrl chords and `DominoColoringTool`'s Delete cannot keep editing the element being
 printed, and it is not draggable. It sits one z-index band below `ConfirmDialog` so the
 pop-ups-are-blocked message it raises still lands on top of it.
 
@@ -298,5 +298,5 @@ recorded under *Current state and direction*.
 plus a non-zero domino count. The build plane declares neither and is excluded structurally rather
 than by naming it, and a future element type is included the day it declares the same members. The
 domino-count subscription reads a primitive, so it needs no `useShallow`. The menu is already
-unreachable inside domino editing mode, since `Sidebar` swaps `DDObjectsPanel` out for
+unreachable inside domino coloring mode, since `Sidebar` swaps `DDObjectsPanel` out for
 `DominoColorPanel`.

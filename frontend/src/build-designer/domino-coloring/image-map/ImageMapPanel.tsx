@@ -44,7 +44,7 @@ const NO_DOMINOES_MESSAGE =
   "Use Resize and Move in the image menu to bring it over some dominoes.";
 
 export default function ImageMapPanel() {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   const imageMapActive = useStore((s) => s.imageMapActive);
   const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
   const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
@@ -101,8 +101,8 @@ export default function ImageMapPanel() {
    */
   const { reachable, skipped } = useMemo(() => {
     const none = { reachable: 0, skipped: 0 };
-    if (!dominoEditingId || !targets || !ddObject || !image) return none;
-    const data = useDominoDataStore.getState().get(dominoEditingId);
+    if (!dominoColoringId || !targets || !ddObject || !image) return none;
+    const data = useDominoDataStore.getState().get(dominoColoringId);
     if (!data) return none;
     const isUnderImage = makeDominoUnderImageTest(ddObject, image, data);
     if (!isUnderImage) return none;
@@ -120,9 +120,9 @@ export default function ImageMapPanel() {
       else skipped++;
     }
     return { reachable, skipped };
-  }, [dominoEditingId, targets, ddObject, image]);
+  }, [dominoColoringId, targets, ddObject, image]);
 
-  if (!dominoEditingId || !imageMapActive) return null;
+  if (!dominoColoringId || !imageMapActive) return null;
 
   const mapping = colorMappingProgress !== null;
 

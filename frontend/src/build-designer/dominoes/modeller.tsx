@@ -33,7 +33,7 @@ import { useStore } from "../../store";
  * filled mesh.
  *
  * Both are drawn at the size dominoes/expansion.ts reports, which is DOMINO_SIZE
- * except while domino editing mode's Expand toggle is on. Growth is per-instance
+ * except while domino coloring mode's Expand toggle is on. Growth is per-instance
  * (a scale in the matrix, a vec3 in aScale) precisely so neither geometry has to
  * be rebuilt — that would remount the InstancedMesh on every toggle.
  */
@@ -70,7 +70,7 @@ const SELECTED_OUTLINE_COLOR = new THREE.Color().setHex(0xffffff, THREE.SRGBColo
 // A single line material shared by every field's outline, patched to place each
 // instance from its aOffset/aScale attributes (three has no instanced-line
 // transform of its own) and to color it per-instance via aOutlineColor —
-// domino editing mode outlines a selected domino in SELECTED_OUTLINE_COLOR,
+// domino coloring mode outlines a selected domino in SELECTED_OUTLINE_COLOR,
 // everything else stays OUTLINE_COLOR (see DominoModeller's copy effect).
 // Stateless, so sharing across every field in the app is safe: the
 // color/offset/scale all come from per-instance attributes on each field's own
@@ -111,7 +111,7 @@ outlineMaterial.onBeforeCompile = (shader) => {
 //     InstancedMesh's instances, reads each instanceMatrix, and does
 //     ray-versus-triangle maths against this geometry's vertex positions. It
 //     never asks the GPU anything and has no idea a shader exists — so a
-//     discarded domino is still fully hittable by DominoEditor's
+//     discarded domino is still fully hittable by DominoColoringTool's
 //     hitDominoIndex, which is what lets an invisible domino be clicked and
 //     unhidden.
 //   - Collapsing a hidden domino's *matrix* to zero scale would be simpler and
@@ -217,7 +217,7 @@ export function DominoModeller({
 
   const data = useDominoDataStore((s) => s.dominoes.get(ddObjectId));
   const version = useDominoDataStore((s) => s.versions[ddObjectId]);
-  // Selection changes independently of DominoData itself (domino editing mode's
+  // Selection changes independently of DominoData itself (domino coloring mode's
   // click/drag/arrow-key gestures never touch positions/colors/hidden), so this
   // needs its own version subscription to trigger the copy effect below.
   const selectionVersion = useDominoSelectionStore((s) => s.versions[ddObjectId]);
@@ -234,9 +234,9 @@ export function DominoModeller({
   // resolver in a selector, which would return a fresh object every render — the
   // useShallow trap, see that function's doc.
   const dominoExpanded = useStore((s) => s.dominoExpanded);
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
-  // The one resolveUnpaintedTopZ read beyond dominoEditingId. Same reasoning as
+  // The one resolveUnpaintedTopZ read beyond dominoColoringId. Same reasoning as
   // above: subscribe to the inputs, call the resolver in the effect. The image
   // record is the store's own reference, not a computed object, so it is exempt
   // from useShallow.
@@ -392,12 +392,12 @@ export function DominoModeller({
     // without them the Expand toggle would change nothing until something else
     // happened to bump one of the versions.
     dominoExpanded,
-    dominoEditingId,
+    dominoColoringId,
     ddObject,
     // Likewise for resolveUnpaintedTopZ: without this, switching a picture
     // between above and below (or showing and hiding it) would leave the
     // unpainted dominoes at whatever height they were last drawn at.
-    // dominoEditingId, the resolver's other input, is already listed above.
+    // dominoColoringId, the resolver's other input, is already listed above.
     imageMap,
   ]);
 
@@ -411,7 +411,7 @@ export function DominoModeller({
         key={`fill-${capacity}`}
         ref={meshRef}
         args={[undefined, undefined, capacity]}
-        // Lets DominoEditor identify which field an intersected instance
+        // Lets DominoColoringTool identify which field an intersected instance
         // belongs to via e.intersections (its raycast hits the whole scene).
         userData={{ ddObjectId }}
         geometry={fillGeometry}

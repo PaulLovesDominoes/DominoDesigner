@@ -84,10 +84,10 @@ under `src/` is shared.
 | Folder | Covers |
 |---|---|
 | `build-designer/` | the Build Designer screen — its canvas, toolbar, sidebar, selection and placement tools, and undo/redo |
-| `build-designer/domino-painter/` | domino editing mode and the swatch panel — the mode entered by double-clicking an element |
-| `build-designer/domino-painter/image-map/` | laying a picture over an element and mapping its colours |
-| `build-designer/domino-painter/color-distance/`, `…/dither/` | the two registries a mapping run composes |
-| `build-designer/domino-painter/shape-select/`, `…/paint-brush/` | the two families of domino editing gestures |
+| `build-designer/domino-coloring/` | domino coloring mode and the swatch panel — the mode entered by double-clicking an element |
+| `build-designer/domino-coloring/image-map/` | laying a picture over an element and mapping its colours |
+| `build-designer/domino-coloring/color-distance/`, `…/dither/` | the two registries a mapping run composes |
+| `build-designer/domino-coloring/shape-select/`, `…/paint-brush/` | the two families of domino coloring gestures |
 | `build-designer/dominoes/` | the per-domino data store, its columns, colour ids and colour memory |
 | `build-designer/build-plan/` | the printed layout, sort plan and CSV export |
 | `components/` | the properties dialog and the shared property fields |
@@ -167,20 +167,20 @@ generalise that into "a big feature may have a store".)
 `store.ts` grew past a thousand lines holding every feature's state inline, so a feature's members
 live in an `appStoreSlice.ts` under that feature's own folder while remaining part of the one
 `AppState`. Seven exist today (paths under `frontend/src/`; `…/` is
-`build-designer/domino-painter/`):
+`build-designer/domino-coloring/`):
 
 | Slice | Holds |
 |---|---|
 | `domino-inventory/appStoreSlice.ts` | the inventory catalog, its selection and its sort |
-| `build-designer/history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-editing undo barrier |
-| `build-designer/dominoes/appStoreSlice.ts` | the selected swatch and the shortcut buffer, every domino-colour write (including a paint stroke's), select-by-swatch, the Expand toggle, and domino editing mode's cancel snapshot |
+| `build-designer/history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-coloring undo barrier |
+| `build-designer/dominoes/appStoreSlice.ts` | the selected swatch and the shortcut buffer, every domino-colour write (including a paint stroke's), select-by-swatch, the Expand toggle, and domino coloring mode's cancel snapshot |
 | `…/shape-select/appStoreSlice.ts` | which shape-select gesture is armed, and its hint text |
 | `…/paint-brush/appStoreSlice.ts` | which paint brush is armed, and each brush's chosen size |
 | `…/image-map/appStoreSlice.ts` | the picture laid over each element, the two image sub-modes' view state, the chosen sampler, metric and dither, which colours a run may pick from and which dominoes it may colour, and the run itself |
 | `build-designer/build-plan/appStoreSlice.ts` | which plan's options dialog is open and for which element, and each plan's remembered settings |
 
 What's left in `store.ts` is the state that isn't any one feature's: screen/menu/help, the DDObject
-hierarchy and its actions, domino editing mode, the properties dialog, and the camera bridge.
+hierarchy and its actions, domino coloring mode, the properties dialog, and the camera bridge.
 
 - **`build-designer/object-types/ddObjectOps.ts`** holds the pure hierarchy operations
   (`applyRemoveDDObject`, `applyInsertDDObjects`, `collectSubtree`, `ddObjectsEqual`) that both
@@ -226,7 +226,7 @@ See `build-designer/object-types/registry.ts` for information about how these ty
 ### The Build Designer
 
 The canvas and its three.js boundary, selection and placement, and undo/redo are described in
-[`frontend/src/build-designer/CLAUDE.md`](frontend/src/build-designer/CLAUDE.md). Domino editing
+[`frontend/src/build-designer/CLAUDE.md`](frontend/src/build-designer/CLAUDE.md). Domino coloring
 mode, image mapping and build plans each have their own file beneath it — see the table under
 *Where things are documented*.
 

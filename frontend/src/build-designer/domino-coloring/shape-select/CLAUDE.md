@@ -8,10 +8,10 @@ erasure), `registry.ts` (the `SHAPE_SELECTS` map and its accessors), `dispatcher
 algorithm every variant's output flows through), and one folder per variant holding
 `object-model.ts` (state shape + pure maths + the definition) and `preview.tsx` (its R3F nodes).
 **Adding a shape is a new folder plus one line in `SHAPE_SELECTS`** — the toolbar, the hint bar
-and `DominoEditor` are all driven off the map and none of them names a variant.
+and `DominoColoringTool` are all driven off the map and none of them names a variant.
 
 **Oval is the worked example of a multi-press sequence, and it landed without one line changing in
-`DominoEditor.tsx`, `dispatcher.ts` or `base.ts`.** That is the claim the whole subsystem was
+`DominoColoringTool.tsx`, `dispatcher.ts` or `base.ts`.** That is the claim the whole subsystem was
 built to make good on, so it is worth naming the three things that made it true, since a later
 refactor could break any of them without an obvious symptom: `onPointerDown`'s `live?.shape` branch
 routes a press into a sequence that is already open rather than starting a new one (which is also
@@ -104,14 +104,14 @@ Decisions a fresh session would plausibly reverse:
 
 - **The rectangle rubber band is deliberately not a registered shape**, and never will be. It is
   the mode's *default* gesture, active whenever nothing is armed, and it stays in
-  `DominoEditor.tsx` where it always was. Its toolbar button means "arm nothing"; registering
+  `DominoColoringTool.tsx` where it always was. Its toolbar button means "arm nothing"; registering
   it would make `dominoShapeSelectId === null` and `=== "rectangle"` two encodings of one state.
 - **`dominoShapeSelectId` is not a `ToolId`.** `activeTool` is a single slot already held by
-  `"editDominoes"` for the whole mode, and seven files gate on that exact value. This is a
+  `"colorDominoes"` for the whole mode, and seven files gate on that exact value. This is a
   sub-mode *within* it, so it lives in `shape-select/appStoreSlice.ts` and is cleared by
-  `exitDominoEditing` alongside `dominoExpanded` — view state, never document state, never
+  `exitDominoColoring` alongside `dominoExpanded` — view state, never document state, never
   undoable.
-- **Parent-relative mm is the only space a variant sees.** `DominoEditor` converts world →
+- **Parent-relative mm is the only space a variant sees.** `DominoColoringTool` converts world →
   parent-relative once (`toLocal`) and re-applies the same offset once, as a
   `<group position={[fieldBounds.x, fieldBounds.y, 0]}>` around the variant's `Preview`. That
   makes the drawn shape and the tested shape *the same numbers* rather than two computations
@@ -126,7 +126,7 @@ Decisions a fresh session would plausibly reverse:
   consult expansion, because they test against a drawn footprint. Don't unify the two.
 - **Snapping is declared by the DDObject and *applied by the variant*.** A type with a grid
   declares `snapShapePoint(ddObject, x, y)` (`object-types/base.ts`); omitting it is the whole of
-  "this type has no grid", resolved through `getSnapShapePoint`. `DominoEditor` falls that back
+  "this type has no grid", resolved through `getSnapShapePoint`. `DominoColoringTool` falls that back
   to `NO_SNAP` and passes it into `nextStep` as a third argument, so a variant calls it
   unconditionally — the same branch-free reasoning as `dominoes/expansion.ts`'s zeroed record.
   It is deliberately **not** pre-applied to `ShapeSelectEvent`'s coordinates: *which* points snap
@@ -142,7 +142,7 @@ Decisions a fresh session would plausibly reverse:
   the counts match at **every** radius — which is why snapping the centre alone is sufficient and
   the radius needs no quantising.
 - **A click behaves the same whatever is armed, and the tool enforces that — not the variants.**
-  `DominoEditor` does not start a shape on the press: it waits until the pointer has travelled
+  `DominoColoringTool` does not start a shape on the press: it waits until the pointer has travelled
   `DRAG_THRESHOLD_MM`, then feeds the variant a `"press"` whose `origin` is still where the user
   actually pressed. So a press that never moves never opens a sequence, falls through to the same
   plain click / Ctrl+click branches the rectangle band uses, and selects the domino under it —
@@ -199,7 +199,7 @@ variant's `Preview` so region gestures can't drift apart visually — the same
 one-answer-both-consumers-read idiom as `dominoes/expansion.ts`. It splits in two on purpose: the
 z/renderOrder constants are *layering* and never vary, while `ShapePreviewStyle` is *colour* and
 comes in two instances resolved by `previewStyleFor(mode)` — white while a gesture is selecting,
-dark while Alt is deselecting (see the colour scheme under *Domino editing mode*). The style
+dark while Alt is deselecting (see the colour scheme under *Domino coloring mode*). The style
 reaches a variant as a `Preview` prop rather than being read inside the component, so the contract
 in `base.ts` names it and a variant that hard-codes a colour is visibly wrong instead of quietly
 showing the selecting colours during an Alt drag. It also holds `UNIT_DISC`/`UNIT_RIM`, a radius-1
@@ -225,6 +225,6 @@ The toolbar shows the commands first and the modes inline after them (`[Select A
 `Toolbar.module.css`'s `.separator`). **The modes go last because that is the group that grows** —
 every shape registered lengthens it, and anything after it would slide along each time. At six or
 seven a `NewElementMenu`-style popup becomes right; the buttons are already registry-driven and confined to
-`DominoEditingTools.tsx`, so that swap is one file. The part to plan for is that a popup hides
+`DominoColoringButtons.tsx`, so that swap is one file. The part to plan for is that a popup hides
 *which* mode is armed, which matters more here than for New — an armed shape changes what every
 drag does — so its trigger should render the armed mode's own icon.

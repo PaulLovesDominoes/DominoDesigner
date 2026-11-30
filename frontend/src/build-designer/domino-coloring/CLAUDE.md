@@ -1,39 +1,44 @@
-# CLAUDE.md — the domino painter
+# CLAUDE.md — domino coloring
 
-Guidance for `frontend/src/build-designer/domino-painter/`. The repo-root `CLAUDE.md` covers the
+Guidance for `frontend/src/build-designer/domino-coloring/`. The repo-root `CLAUDE.md` covers the
 app's shared conventions — the store and its slices, the DDObject hierarchy, the clipboard — and
 `build-designer/CLAUDE.md` the screen this mode lives inside: its canvas, its selection and
-placement tools, and undo/redo. This file covers **domino editing mode**: the modal state entered by
-double-clicking a domino-editable element, and the swatch panel that is its primary control surface.
+placement tools, and undo/redo. This file covers **domino coloring mode**: the modal state entered
+by double-clicking a domino-colorable element, and the swatch panel that is its primary control
+surface.
 
-**"Domino painter" and "domino editing mode" are the same thing.** The folder is named for what the
-mode does — it colours dominoes and hides them, and never moves or reshapes one — while the store,
-the code and the help still say *domino editing* (`dominoEditingId`, `enterDominoEditing`,
-`help/content/domino-editing.md`).
+**"Coloring" is the precise name, and the obvious alternatives are each wrong.** Everything the
+mode does is a write to one per-domino value, `colorIds`: a swatch click, a brush stroke, a shape
+fill and an image mapping all set it, and **hiding is a colour state too** — Hide is a swatch, which
+is why a brush can use it as an eraser. Selecting dominoes changes no colour, but exists only to say
+where the next one goes. So *editing* is too broad (the mode can never move, add or reshape a
+domino), *painting* too narrow (brushes are one of four ways in), and *colour editing* collides with
+the Domino Inventory, which edits the colours themselves. Keep new names in this vocabulary:
+`dominoColoringId`, `enterDominoColoring`, `isDominoColorable`, the `"colorDominoes"` tool id.
 
 It is the hub that several folders are spokes of. Their own files carry the detail:
 `shape-select/CLAUDE.md` and `paint-brush/CLAUDE.md` for the two families of gesture,
 `image-map/CLAUDE.md` for a picture laid over the element, and `dominoes/CLAUDE.md` for the
 per-domino data every one of them writes to.
 
-## Domino editing mode
+## Domino coloring mode
 
-Double-click a domino-editable DDObject — on the canvas via `SelectionTool.tsx`'s `PickPlane`, or
-its row in `DDObjectsPanel.tsx` — to enter. `enterDominoEditing` sets `dominoEditingId` and
-switches `activeTool` to `"editDominoes"`, a `ToolId` with **no toolbar entry**; double-click is
+Double-click a domino-colorable DDObject — on the canvas via `SelectionTool.tsx`'s `PickPlane`, or
+its row in `DDObjectsPanel.tsx` — to enter. `enterDominoColoring` sets `dominoColoringId` and
+switches `activeTool` to `"colorDominoes"`, a `ToolId` with **no toolbar entry**; double-click is
 the only way in. That one value is deliberately enough on its own to disarm
 `SelectionTool`/`CreateByRegionTool`/`onPointerMissed` (none of them match `"select"` or
 `"newElement"` any more) and to swap `Sidebar.tsx`'s child to `DominoColorPanel` — no scattered
-`dominoEditingId` checks in those files. It also calls `cameraApi.frameDDObject(id)`, the one
+`dominoColoringId` checks in those files. It also calls `cameraApi.frameDDObject(id)`, the one
 imperative step and hence outside the `set`.
 
 The mode is **fully modal**: the sidebar swaps, the toolbar's Select/New are *replaced* (not
-disabled) through that same `activeTool` check, and only `ModeHintBar`'s Done (`exitDominoEditing`)
-and Cancel (`cancelDominoEditing`, which discards — see *Undo/redo*) leave it. **Escape never
+disabled) through that same `activeTool` check, and only `ModeHintBar`'s Done (`exitDominoColoring`)
+and Cancel (`cancelDominoColoring`, which discards — see *Undo/redo*) leave it. **Escape never
 does**, though it clears a lot of in-mode state. Undo/redo stay enabled, clamped by the barrier
 rather than disabled.
 
-`domino-painter/DominoEditingTools.tsx` is that replacement group, dropped into `Toolbar.tsx`'s left
+`domino-coloring/DominoColoringButtons.tsx` is that replacement group, dropped into `Toolbar.tsx`'s left
 `.group` the way `NewElementMenu` is, so `Toolbar.tsx` stays a layout file rather than growing a
 branch per mode-specific button. It holds **Select All**, **Invert**, the **Expand** toggle, and
 the image control (`image-map/ImageOverlayButton` — a button plus its own menu, since a picture is
@@ -66,19 +71,19 @@ hit. Four deliberate things:
   *also* what disables the toolbar button — one member is deliberately both the amount and the
   capability flag, so a new type needs no second declaration.
 - **`resolveDominoExpansion` is the single answer** both consumers read: `dominoes/modeller.tsx`,
-  which draws the domino, and `domino-painter/DominoEditor.tsx`, which hit-tests it. They *must* agree —
+  which draws the domino, and `domino-coloring/DominoColoringTool.tsx`, which hit-tests it. They *must* agree —
   if the render grows and the rect predicates don't, a rubber band visibly cuts through a domino
   without taking it, and a direct click (which raycasts the real drawn mesh) picks a domino a drag
   over the same spot misses. It returns a zeroed record rather than `null` so neither per-domino
   loop needs a branch, and it is **imperative on purpose**: it builds a fresh object, so using it as
   a `useStore` selector is the `useShallow` trap. Subscribe to
-  `dominoExpanded`/`dominoEditingId`/`ddObjects[id]` and call it.
+  `dominoExpanded`/`dominoColoringId`/`ddObjects[id]` and call it.
 - **Growth is per-instance, never a geometry rebuild** — a scale in the fill's `instanceMatrix`
   plus a centre shift, and the vec3 `aScale` on the outline. Rebuilding either geometry would
   remount the `InstancedMesh` on every toggle. The centre shift is what makes asymmetric growth
   work at all, both geometries being centred on their origin; the same reasoning generalises the Z
   lift to `(length + z1 - z0) / 2`, without which an expanded domino sinks through the build plane.
-- **It is view state, not document state**: no undo entry, and `exitDominoEditing` clears it. That
+- **It is view state, not document state**: no undo entry, and `exitDominoColoring` clears it. That
   is also why it is one of the two tools left enabled inside image mapping mode.
 
 **The mode outline is measured off the dominoes, not the element's `bounds()`** —
@@ -100,9 +105,9 @@ round the edited DDObject was light grey and had to become white to be visible a
 unfortunate collision with the selection colour that cannot be helped. **Nothing here may be an
 actual colour**: these must stay neutral so they don't bias the user's own colour choices.
 
-`domino-painter/DominoEditor.tsx` owns everything once inside the mode. (It was `DominoEditTool.tsx`; the
-rename is worth keeping, since it has tools of its own and "the tools of the domino edit tool" had
-become unreadable.) It owns per-domino selection — click, Ctrl+click, Alt+click, drag-rubberband,
+`domino-coloring/DominoColoringTool.tsx` owns everything once inside the mode. It is a *tool* in the
+canvas sense, like `SelectionTool` — the component owning the mode's pointer and keyboard handling
+— which is why it carries the suffix while the mode does not. It owns per-domino selection — click, Ctrl+click, Alt+click, drag-rubberband,
 Ctrl+drag, Alt+drag, arrows and Shift+arrows — stored in `dominoes/selectionStore.ts`'s
 `DominoSelectionEntry` as `selected` plus `selectionFixedCornerIndex`/`selectionMovingCornerIndex`/
 `baseSelection` for Shift+Arrow's Excel-style rectangle grow/shrink. **`recomputeFromRect` —
@@ -191,7 +196,7 @@ considers objects with their own pointer-event props — and the mesh deliberate
 
 ## Domino color editing
 
-While in domino editing mode, `Sidebar.tsx` shows `DominoColorPanel.tsx` — a grid of **swatches** —
+While in domino coloring mode, `Sidebar.tsx` shows `DominoColorPanel.tsx` — a grid of **swatches** —
 instead of the object hierarchy. Everything here describes the panel outside image mapping; that
 mode gives it two further states, dropping the specials and carets and either doing nothing or
 picking a mapping palette (see `image-map/CLAUDE.md`'s *Which colours a run may use*).
@@ -202,7 +207,7 @@ downstream — the selected swatch, the apply, the menus, the highlight — is k
 `DominoSwatchId` so none of it branches on which kind it holds. Only three things distinguish the
 specials: no hover tip, labels naming keys rather than typeable shortcuts, and `Unhide` in Hide's
 menu. The split is store/presentation: `dominoes/swatches.ts` holds the ids,
-`domino-painter/dominoSwatches.ts` flattens all three kinds into one view model so the panel's JSX stays
+`domino-coloring/dominoSwatches.ts` flattens all three kinds into one view model so the panel's JSX stays
 a single code path, and `dominoes/appStoreSlice.ts` holds every behaviour keyed by id. `background`
 is a free-form CSS value rather than a hex string so Hide's hatch and a solid colour share one
 `style` prop.
@@ -247,7 +252,7 @@ follow, each of which a later change could plausibly reverse:
 
 - **A click always selects, never deselects.** Clicking the already-selected swatch is a harmless
   re-apply; a toggle would make a brush go inert on a second click.
-- **The selected swatch is cleared in exactly one place**, `exitDominoEditing` — not by Escape, and
+- **The selected swatch is cleared in exactly one place**, `exitDominoColoring` — not by Escape, and
   deliberately not by picking up a brush.
 - **`Hide` and `Unassigned` are selectable like any other swatch**, which is the whole of "a brush
   can be an eraser". No branch anywhere implements that separately.
@@ -269,8 +274,8 @@ the selection already has produced no visible response at all, so the click read
 selectors, one declaration** (`.swatch:active, .swatch.pressed`): `:active` is the mouse, while
 `.pressed` is a brief flash driven from `dominoPressedSwatchId` for a swatch picked from the
 *keyboard*, which has no `:active` of its own. Sharing the declaration keeps the two from drifting
-apart visually. `DominoEditor`'s `pickSwatchFromKeyboard` is the only writer, clearing it on a
-`SWATCH_PRESS_FLASH_MS` timer — and **`exitDominoEditing` must clear `dominoPressedSwatchId` too**,
+apart visually. `DominoColoringTool`'s `pickSwatchFromKeyboard` is the only writer, clearing it on a
+`SWATCH_PRESS_FLASH_MS` timer — and **`exitDominoColoring` must clear `dominoPressedSwatchId` too**,
 which is not belt-and-braces: the keydown effect's teardown clears that timer, so leaving the mode
 inside the flash window would strand a swatch looking held down for good.
 
@@ -287,7 +292,7 @@ There are three ways in, and they behave identically because they are all one ca
 - **Type its `shortcut`** — matches narrow live as you type, a unique match applies immediately, and
   Space applies the *exact* match when a longer one is also a valid prefix (disambiguating "B" from
   "B1"). The buffer (`dominoColorShortcut`) and its ~1.2s inactivity clear live in
-  `DominoEditor.tsx`'s keyboard handler. **That handler returns early on any Ctrl/Cmd chord before
+  `DominoColoringTool.tsx`'s keyboard handler. **That handler returns early on any Ctrl/Cmd chord before
   reaching the shortcut branch**, so Ctrl+Z/Y, Ctrl+C/X/V and Ctrl+A all reach `BuildDesignerScreen`'s
   handler instead of being swallowed as one-letter buffer entries. Keep that early return
   unconditional — every Ctrl chord is dispatched from that one place, which is why the clipboard and

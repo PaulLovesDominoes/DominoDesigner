@@ -3,7 +3,7 @@
 # Domino Inventory
 
 The inventory is the list of domino colors you own. Every color you can paint with in
-[Editing Dominoes](domino-editing), and every color an [image mapping](image-mapping) is allowed to
+[Coloring Dominoes](domino-coloring), and every color an [image mapping](image-mapping) is allowed to
 choose from, comes from this list.
 
 A fresh inventory starts with eleven common colors so there is something to build with right away.
@@ -30,7 +30,7 @@ rainbow order — which is usually a better way to find a color than its name.
 
 ## Active and inactive colors
 
-Only **active** colors appear as swatches when you edit dominoes, and only active colors are used
+Only **active** colors appear as swatches when you color dominoes, and only active colors are used
 when mapping an image.
 
 An inactive row stays in the list, greyed out, and can be switched back on at any time. This is for

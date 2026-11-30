@@ -239,7 +239,7 @@ export default function SelectionTool() {
   // then, and endDrag clears it.
   //
   // The three deps are exactly the reactive signals for the three ways a setter
-  // can vanish — `armed` (tool switch, dialog opened, entering domino editing),
+  // can vanish — `armed` (tool switch, dialog opened, entering domino coloring),
   // `selected` (the fill and handles exist only while something is selected),
   // and `childIds` (a delete strips the id from the root's children, which is
   // what unmounts that object's PickPlane). ddObjects is read imperatively

@@ -20,7 +20,7 @@ import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from 
  * centre is what achieves that. Requiring a domino to be fully enclosed, or
  * accepting any domino the outline merely touches, both give unnecessarily
  * jagged edges. Do not "correct" this to an intersection test against
- * DominoEditor's `footprint()`.
+ * DominoColoringTool's `footprint()`.
  *
  * This is also why the Expand toggle (dominoes/expansion.ts) — which draws
  * dominoes oversized so tightly-spaced ones are easier to hit — is correctly
@@ -29,7 +29,7 @@ import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from 
  * is on or off. The rectangle band's predicates do consult it, because they
  * test against a domino's drawn footprint rather than its centre.
  *
- * Ascending order matters: DominoEditor's sameIndices redraw guard is a plain
+ * Ascending order matters: DominoColoringTool's sameIndices redraw guard is a plain
  * elementwise compare over these lists.
  */
 export function indicesInShape(

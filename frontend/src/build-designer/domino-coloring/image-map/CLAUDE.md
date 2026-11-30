@@ -1,6 +1,6 @@
 # CLAUDE.md — image mapping
 
-Guidance for `frontend/src/build-designer/domino-painter/image-map/` (and its `patch-sample/`
+Guidance for `frontend/src/build-designer/domino-coloring/image-map/` (and its `patch-sample/`
 registry). The repo-root
 `CLAUDE.md` covers the app's shared conventions; everything specific to laying a picture over an
 element and turning its colours into domino colours lives here.
@@ -14,14 +14,14 @@ seam between them and is documented in the dither one.
 which is the distinction the whole folder is organised around, and the one a fresh session is most
 likely to collapse back.
 
-- **Showing a picture** is an ordinary overlay of domino editing mode. Every tool keeps working over
+- **Showing a picture** is an ordinary overlay of domino coloring mode. Every tool keeps working over
   it. This is *tracing paper*: a sponsor's logo laid under the grid, drawn by hand with the shape
   gestures and the paint brushes. It is switched on and off from the toolbar's image button, and it
   is not a mode at all.
 - **Mapping its colours** (`imageMapActive`) is a mode. The toolbar's other buttons go `disabled`
   (not hidden, so the user can see what was switched off and where it comes back), the swatches stop
   painting (they choose the run's palette instead — see *Which colours a run may use*), and
-  `DominoEditor` gives up its catch plane and its keyboard, keeping only the mode outline.
+  `DominoColoringTool` gives up its catch plane and its keyboard, keeping only the mode outline.
 
 **The two were one thing, and splitting them was the point of the change.** While the picture only
 existed inside the mapping mode, its best use was impossible: showing it meant giving up every tool
@@ -43,24 +43,24 @@ There are now **two** image sub-modes, and they are not alike:
 
 **They deliberately coexist with each other**, since nudging the picture while the mapping panel is
 up is exactly what a user wants. Neither is a `ToolId`, for the reason `dominoShapeSelectId` and
-`dominoBrushId` are not: `activeTool` is already held by `"editDominoes"` for the whole mode. The
+`dominoBrushId` are not: `activeTool` is already held by `"colorDominoes"` for the whole mode. The
 exclusions are each slice's setter clearing the others' fields — an importless cross-slice write,
 since `set` is typed against the whole `AppState`.
 
 **`imageTransformActive` is *entered* only from the menu, and that is load-bearing rather than a UI
 preference.** `ImageTransformTool` used to keep a canvas-wide plane up at all times, waiting for a
-click on the picture. `DominoEditor` has a plane of its own covering the same area at the same
+click on the picture. `DominoColoringTool` has a plane of its own covering the same area at the same
 height, and whichever of two such planes sits nearer the camera swallows every press for both — so
 the two could never be mounted together, and that is the whole reason the picture could only be
 shown in a mode where dominoes could not be edited. With no click-to-enter this tool has nothing to
-listen for until the mode is already on, so the two simply take turns: `DominoEditor` mounts its
+listen for until the mode is already on, so the two simply take turns: `DominoColoringTool` mounts its
 plane unless either image sub-mode is on, `ImageTransformTool` mounts its own only while Resize and
 Move is. **Do not re-add clicking the picture to enter the mode.** It would bring the permanent
 plane back and undo the split.
 
 **Clicking *away* to leave is a different thing and is safe**, which is why it exists. That plane
 (`DISMISS_Z`, below the move plane and the grips) is mounted only for as long as the mode is, so it
-is never up at the same time as `DominoEditor`'s. It works only because `beginDrag` calls
+is never up at the same time as `DominoColoringTool`'s. It works only because `beginDrag` calls
 `e.stopPropagation()` — R3F hands a press to *every* mesh the ray passes through unless something
 stops it, so without that line a press on a grip would dismiss the mode as well.
 
@@ -78,7 +78,7 @@ lining a picture up.
 ## The toolbar control and the sidebar
 
 `image-map/ImageOverlayButton.tsx` is the button plus its menu, sitting where the old
-image-mapping toggle sat (right of Expand, in `DominoEditingTools`'s fixed group). Points worth not
+image-mapping toggle sat (right of Expand, in `DominoColoringButtons`'s fixed group). Points worth not
 reversing:
 
 - **Two buttons, not one.** The icon acts — load a picture, or show and hide the one already there —
@@ -103,7 +103,7 @@ reversing:
   forces any record it writes on screen. Comparing like with like also means a picture already at
   this size records nothing whether it was hidden or not.
 - It claims **Escape in the capture phase while open**, so dismissing the menu never also runs
-  `DominoEditor`'s ladder or leaves Resize and Move. Same answer `DominoBrushButton` uses.
+  `DominoColoringTool`'s ladder or leaves Resize and Move. Same answer `DominoBrushButton` uses.
 - Its caret width override lives in `Toolbar.module.css` as `.iconBtnCaretOnly`, **not** in the
   component's own module — the same bundle-order argument recorded at `.iconBtnWithCaret`.
 
@@ -114,7 +114,7 @@ off from Done/Cancel by a rule — without the separation the three read as equa
 easy to press Cancel meaning "close this panel" and discard the whole session.
 
 `Ctrl+I` shows or hides the picture, or asks for one when the element has none. It lives in
-`BuildDesignerScreen`'s single Ctrl-chord dispatcher like every other chord, gated on `dominoEditingId`
+`BuildDesignerScreen`'s single Ctrl-chord dispatcher like every other chord, gated on `dominoColoringId`
 *before* `preventDefault` so the browser keeps its own behaviour outside the mode. It tests
 `!e.shiftKey`, since `key` is lowercased there and Ctrl+Shift+I opens the developer tools, and it
 carries the typing guard the rest of that handler does without — unlike the other chords it can fire
@@ -197,7 +197,7 @@ shape as `color-distance/` and `dither/`, with what variants share in its own mo
 `patchBounds.ts` (the clamp-and-round every caller runs first, so no variant range-checks anything)
 and `buckets.ts` (the bucketing, tally and chosen-bucket re-average the two dominant variants share).
 
-**It lives under `image-map/` rather than in `domino-painter/` beside the other two**, and that is the
+**It lives under `image-map/` rather than in `domino-coloring/` beside the other two**, and that is the
 distinction to preserve: a colour metric and a dither are ideas about colour that would mean
 something without a picture, where reducing a rectangle of pixels means nothing without one.
 
@@ -276,11 +276,11 @@ dropped are worth recording, because it is the more obvious design and would be 
 Four consequences, each load-bearing:
 
 - **`imageMapTargets` is written only on entry and never cleared on exit.** `imageMapActive` is set
-  `false` from five places (its own setter, `exitDominoEditing`, and the cross-slice writes in
+  `false` from five places (its own setter, `exitDominoColoring`, and the cross-slice writes in
   `shape-select` and `paint-brush` that enforce the three-way exclusion), and a field needing to be
   cleared in all five will eventually be missed in one. A stale entry is unreachable while the mode
   is off and is overwritten on the next entry. Only `discardImageMapSession` drops it — from
-  `cancelDominoEditing` and from `initImageMapPruning`, where the element's whole session is over.
+  `cancelDominoColoring` and from `initImageMapPruning`, where the element's whole session is over.
   Note `clearImageMap` (DEL on the picture) deliberately does *not*: the target set belongs to the
   session, not to the picture.
 - **`colorIds[i] === 0` needs no masking**, the same property the swatch menus rely on: a hidden
@@ -357,11 +357,11 @@ The line is **document state versus view aid**, and it is drawn deliberately:
   Ctrl+I in particular is a rapid toggle, and filling the undo stack with it would bury the edits
   worth taking back.
 
-**An image operation lives only as long as the domino editing session that made it.**
-`exitDominoEditing` filters `kind === "imageMap"` off both stacks, and they are gone for good. The
+**An image operation lives only as long as the domino coloring session that made it.**
+`exitDominoColoring` filters `kind === "imageMap"` off both stacks, and they are gone for good. The
 rule behind that is worth stating on its own, because it is new and it generalises: **the
 consequence of an undo or a redo must always be visible.** A picture is only ever drawn inside
-domino editing mode, so an operation surviving past it could only ever be undone invisibly. Pulling
+domino coloring mode, so an operation surviving past it could only ever be undone invisibly. Pulling
 entries out of the middle of the stacks is safe because an image operation touches nothing but
 `imageMaps`, which no other kind reads. It is also what lets the pruner free the megabytes held by
 every picture deleted or replaced during the session — that memory is kept alive *by* those entries,
@@ -389,8 +389,8 @@ One operation variant covers all five undoable cases — a null `before` is an a
 delete, two records set is a move/resize or a replacement. Splitting them by kind costs an extra
 kind for the replacement, which is neither an add nor a delete but both at once.
 
-`cancelDominoEditing` still discards the picture along with the colour edits, while
-`exitDominoEditing` (Done) keeps it, so re-entering finds it where it was left.
+`cancelDominoColoring` still discards the picture along with the colour edits, while
+`exitDominoColoring` (Done) keeps it, so re-entering finds it where it was left.
 
 **Two things about recording are load-bearing and easy to get backwards.**
 
@@ -410,7 +410,7 @@ kind for the replacement, which is neither an add nor a delete but both at once.
 
 `ImageTransformTool` mounts four things — a click-away dismiss plane, the picture's move plane, its
 grips, and a mid-drag `CATCH_SIZE` catch plane — **all only while Resize and Move is on**. The *one
-catch plane, one gesture* rule holds structurally: `DominoEditor` mounts its plane unless an image
+catch plane, one gesture* rule holds structurally: `DominoColoringTool` mounts its plane unless an image
 sub-mode is on, and this mounts its own only while one is. **Two things about the four are
 load-bearing.** Their z order is what decides which one a press belongs to (dismiss below move below
 grips, since the camera is top-down and R3F sorts hits by distance), and **`beginDrag`'s

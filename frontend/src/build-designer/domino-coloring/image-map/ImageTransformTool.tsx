@@ -41,11 +41,11 @@ import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-mode
  * whichever of two such planes sits nearer the camera swallows every press for
  * both. That is why the picture could once only be shown in a mode where
  * dominoes could not be edited — this tool kept a plane up at all times, waiting
- * for a click on the picture, and DominoEditor had one of its own.
+ * for a click on the picture, and DominoColoringTool had one of its own.
  *
  * With no click-to-enter, this tool has nothing to listen for until the mode is
  * already on, so its planes are mounted only for as long as the mode lasts —
- * exactly when DominoEditor mounts none. The two simply take turns. Re-adding
+ * exactly when DominoColoringTool mounts none. The two simply take turns. Re-adding
  * click-to-enter would put a permanent plane back and undo the whole split.
  *
  * Everything here works in mm relative to the element's domino layout anchor,
@@ -144,7 +144,7 @@ function resizeImageRect(
 }
 
 export default function ImageTransformTool() {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   const imageTransformActive = useStore((s) => s.imageTransformActive);
   // The store's own stable references, not computed objects, so no useShallow.
   const image = useStore((s) => (s.dominoColoringId ? s.imageMaps[s.dominoColoringId] : undefined));
@@ -168,7 +168,7 @@ export default function ImageTransformTool() {
   // that a press could do the selecting; with no click-to-select there is
   // nothing to mount early for, and the border, the grips and the move target
   // all appear and disappear together.
-  const armed = !!dominoEditingId && imageTransformActive && !!image && !!ddObject;
+  const armed = !!dominoColoringId && imageTransformActive && !!image && !!ddObject;
 
   /**
    * Whether this tool currently owns the canvas cursor.
@@ -204,17 +204,17 @@ export default function ImageTransformTool() {
     dragRef.current = null;
     setDragging(false);
     setCursor("");
-    if (drag && dominoEditingId) {
+    if (drag && dominoColoringId) {
       const store = useStore.getState();
       if (restore) {
-        store.updateImageMap(dominoEditingId, drag.originalImage);
+        store.updateImageMap(dominoColoringId, drag.originalImage);
       } else {
         // Reads the record back rather than trusting a local copy, so what gets
         // recorded is exactly what is on screen. recordImageMapChange drops a
         // drag that finished where it began, so a click pushes nothing.
-        const current = store.imageMaps[dominoEditingId];
+        const current = store.imageMaps[dominoColoringId];
         if (current) {
-          store.recordImageMapChange(dominoEditingId, drag.originalImage, current);
+          store.recordImageMapChange(dominoColoringId, drag.originalImage, current);
         }
       }
     }
@@ -222,7 +222,7 @@ export default function ImageTransformTool() {
   };
 
   // Escape is this mode's only key, and this is its only keyboard handler:
-  // DominoEditor's Escape ladder is switched off while this mode owns the
+  // DominoColoringTool's Escape ladder is switched off while this mode owns the
   // canvas, so nothing is contested.
   //
   // Delete used to remove the picture from here and deliberately does not any
@@ -237,7 +237,7 @@ export default function ImageTransformTool() {
       }
 
       if (e.key !== "Escape") return;
-      // One press, one visible change — the same rule DominoEditor's ladder
+      // One press, one visible change — the same rule DominoColoringTool's ladder
       // follows. A drag in progress is abandoned and the picture goes back where
       // it was; otherwise the mode itself is left.
       if (dragRef.current) endDrag(true);
@@ -246,7 +246,7 @@ export default function ImageTransformTool() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [armed, dominoEditingId]);
+  }, [armed, dominoColoringId]);
 
   // Losing the handles mid-drag — the mode left from the menu, the picture
   // deleted, the element deleted — must not leave a drag running against
@@ -306,14 +306,14 @@ export default function ImageTransformTool() {
 
   const onCatchMove = (e: ThreeEvent<PointerEvent>) => {
     const d = dragRef.current;
-    if (!d || !dominoEditingId) return;
+    if (!d || !dominoColoringId) return;
     const dx = e.point.x - d.pointerStart.x;
     const dy = e.point.y - d.pointerStart.y;
     const target =
       d.handle === "move"
         ? moveImageRect(d.original, dx, dy)
         : resizeImageRect(d.original, d.handle, dx, dy);
-    useStore.getState().updateImageMap(dominoEditingId, target);
+    useStore.getState().updateImageMap(dominoColoringId, target);
   };
 
   const centreX = rect.x + rect.width / 2;
@@ -331,7 +331,7 @@ export default function ImageTransformTool() {
 
           A plane this size is normally the thing that makes two canvas tools
           impossible to mount together, since whichever sits nearer the camera
-          swallows every press for both. It is safe here because DominoEditor
+          swallows every press for both. It is safe here because DominoColoringTool
           mounts no plane of its own while either image sub-mode is on: the two
           tools take turns, and this one is mounted only for as long as Resize
           and Move is. */}
@@ -405,7 +405,7 @@ export default function ImageTransformTool() {
 
       {/* Mounted only mid-drag, and huge, so move and up never fall through a
           gap once the cursor has left the grip. Nothing competes with it for a
-          press: DominoEditor's own canvas-wide plane is not mounted at all while
+          press: DominoColoringTool's own canvas-wide plane is not mounted at all while
           this mode is on. */}
       {dragging && (
         <mesh

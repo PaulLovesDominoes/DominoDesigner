@@ -6,7 +6,7 @@ import type { DominoBrushDefinition } from "./base";
  * `centerX`/`centerY` — parent-relative mm, the space DominoData.positions
  * lives in.
  *
- * Ascending, and that matters: DominoEditor compares this against the previous
+ * Ascending, and that matters: DominoColoringTool compares this against the previous
  * frame's list element by element to skip a redraw when the nib swept nothing
  * new.
  *

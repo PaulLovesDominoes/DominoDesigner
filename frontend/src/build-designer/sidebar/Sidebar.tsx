@@ -6,14 +6,14 @@ import ImageColorScopeBar from "../domino-coloring/image-map/ImageColorScopeBar"
 import styles from "./Sidebar.module.css";
 
 export default function Sidebar() {
-  // Domino editing mode swaps the whole sidebar to the color panel, which
+  // Domino coloring mode swaps the whole sidebar to the color panel, which
   // stays fully interactive (unlike the rest of the chrome disabled during
   // the mode elsewhere) — it's the mode's primary control surface.
-  const editingDominoes = useStore((s) => s.activeTool === "editDominoes");
+  const coloringDominoes = useStore((s) => s.activeTool === "colorDominoes");
 
   return (
     <aside className={styles.sidebar}>
-      {editingDominoes ? (
+      {coloringDominoes ? (
         <>
           {/* Both stack above the swatches and show themselves only while image
               mapping mode is on. The bar's Use Colors setting decides what the

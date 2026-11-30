@@ -1,8 +1,8 @@
-[Home](home) > [Build Designer](designer) > Editing Dominoes
+[Home](home) > [Build Designer](designer) > Coloring Dominoes
 
-# Editing dominoes
+# Coloring dominoes
 
-In this mode you can edit domino colors and hide dominoes from the build. This includes:
+In this mode you can color dominoes and hide them from the build. This includes:
 
 -  Methods and shapes for selecting and de-selecting dominoes
 -  Browsing all available (e.g. "active") domino colors from your inventory
@@ -14,7 +14,7 @@ In this mode you can edit domino colors and hide dominoes from the build. This i
     -  Hidden dominoes will not be included in the build output
 -  [Mapping an image](image-mapping) onto the dominoes to set their colors automatically
 
-To leave domino editing mode:
+To leave domino coloring mode:
 
 -  Click the [Done] button at the top of the build plane window
     .  This saves all your edits
@@ -108,7 +108,7 @@ For all of these methods, there are three modes:
 
 #### Different shapes to select
 
-There are many different shapes that can be selected. These can be selected with the toolbar buttons at the top of the domino editor.
+There are many different shapes that can be selected. These can be selected with the toolbar buttons at the top of the screen while you are coloring dominoes.
 
 Remember:  All of these methods *start* with *Click & Drag*.
 
@@ -217,7 +217,7 @@ Pressing {{esc}} multiple times will (in order):
 
 {{esc}} deliberately never changes your **selected color**. It is a choice rather than a mode,
 and it paints nothing on its own - taking it away would only leave a brush inert for no
-visible reason. Click a different swatch to change it, or leave domino editing mode
+visible reason. Click a different swatch to change it, or leave domino coloring mode
 (Done or Cancel) to clear it.
 
 ### Hidden and Unassigned Dominoes
@@ -253,7 +253,7 @@ How to un-hide dominoes:
 
 There is a toolbar button (it looks like two arrows facing away from each other) which expands the dominoes so there are no gaps.
 
--  This makes it easier to select and edit domino colors in domino-editing mode
+-  This makes it easier to select and color dominoes in domino coloring mode
 -  It does not actually change the size of the dominoes in the build
 -  Click it again to return to normal domino size
 

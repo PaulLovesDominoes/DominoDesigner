@@ -9,8 +9,8 @@ lives here.
 Three-dimensional domino structures — towers, walls, stacked courses — will ultimately become
 elements on the main build plane in the Designer screen. But before that can happen they have to
 be *designed*. This screen is where that designing happens. Once designed, a structure can be
-sized and placed into a build on the Designer screen, and then painted in the domino editor like
-any other element.
+sized and placed into a build on the Build Designer screen, and then coloured in domino coloring
+mode like any other element.
 
 Its eventual output is a **JSON description of how to build a structure**, stored somewhere and
 later picked up by the main Designer as the pattern a new DDObject is created from. **That JSON,
@@ -148,7 +148,7 @@ Three pieces of the Designer's history deliberately did **not** come across, and
 reserved machinery with no reader here (the root file's `hidden: Uint8Array` column is the standing
 warning):
 
-- **The undo barrier.** `dominoEditingUndoBarrier` exists to clamp undo inside a modal sub-mode.
+- **The undo barrier.** `dominoColoringUndoBarrier` exists to clamp undo inside a modal sub-mode.
   This screen has no such mode. What it has instead is a guard in `StructureDesignerScreen`'s
   keydown handler: Ctrl+Z does nothing while an operation's dialog is open, so `undo` and `redo`
   never have to reason about one.

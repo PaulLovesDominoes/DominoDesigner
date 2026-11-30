@@ -79,9 +79,9 @@ const MODE_OUTLINE_COLOR = "#FFFFFF";
 // now unreachable while the mode is on, which for the same reason changes
 // nothing.
 //
-// Safe only because this plane exists solely inside domino editing mode
+// Safe only because this plane exists solely inside domino coloring mode
 // (see the early return below), where SelectionTool and CreateByRegionTool are
-// both disarmed by the activeTool === "editDominoes" check. OrbitControls is
+// both disarmed by the activeTool === "colorDominoes" check. OrbitControls is
 // unaffected either way: it listens on gl.domElement at the DOM level, so an R3F
 // mesh handler's stopPropagation never reaches it.
 const CATCH_SIZE = 1_000_000;
@@ -274,10 +274,10 @@ function recomputeFromRect(
  * only runs on discrete pointer gestures (down/up), not per frame, so the cost
  * is negligible for a scene this size.
  */
-function findDominoMesh(scene: Scene, dominoEditingId: DDObjectId): Object3D | undefined {
+function findDominoMesh(scene: Scene, dominoColoringId: DDObjectId): Object3D | undefined {
   let found: Object3D | undefined;
   scene.traverse((obj) => {
-    if (!found && (obj.userData as { ddObjectId?: DDObjectId }).ddObjectId === dominoEditingId) {
+    if (!found && (obj.userData as { ddObjectId?: DDObjectId }).ddObjectId === dominoColoringId) {
       found = obj;
     }
   });
@@ -297,9 +297,9 @@ function findDominoMesh(scene: Scene, dominoEditingId: DDObjectId): Object3D | u
 function hitDominoIndex(
   scene: Scene,
   raycaster: Raycaster,
-  dominoEditingId: DDObjectId,
+  dominoColoringId: DDObjectId,
 ): number | undefined {
-  const mesh = findDominoMesh(scene, dominoEditingId);
+  const mesh = findDominoMesh(scene, dominoColoringId);
   if (!mesh) return undefined;
   const hits = raycaster.intersectObject(mesh, false);
   return hits.length > 0 ? hits[0].instanceId : undefined;
@@ -352,7 +352,7 @@ const DIRECTION_KEYS: Record<string, Direction> = {
 };
 
 /**
- * Domino editing mode's canvas tool: entry is handled elsewhere (SelectionTool's
+ * Domino coloring mode's canvas tool: entry is handled elsewhere (SelectionTool's
  * PickPlane double-click, DDObjectsPanel's row double-click); this owns
  * everything once inside the mode — the light-grey no-fill mode-outline,
  * per-domino click/Ctrl+click/drag/Ctrl+drag/Alt+drag selection, and arrow-key
@@ -366,11 +366,11 @@ const DIRECTION_KEYS: Record<string, Direction> = {
  * calls replace()/clear() directly, no staging).
  */
 export default function DominoColoringTool() {
-  const dominoEditingId = useStore((s) => s.dominoColoringId);
+  const dominoColoringId = useStore((s) => s.dominoColoringId);
   // useShallow: getDDObjectBounds allocates a fresh object per call (see
   // CLAUDE.md's React #185 note — SelectionTool.tsx and CameraRig.tsx hit the
   // same hazard for the same reason). undefined here also covers a dangling
-  // dominoEditingId (the DDObject no longer exists), same as SelectionTool's
+  // dominoColoringId (the DDObject no longer exists), same as SelectionTool's
   // equivalent guard.
   const fieldBounds = useStore(
     useShallow((s) => {
@@ -384,7 +384,7 @@ export default function DominoColoringTool() {
   // buffers without necessarily re-rendering this component otherwise. These
   // three plus the expansion inputs below are what modeOutlineRect reads.
   const dataVersion = useDominoDataStore((s) =>
-    dominoEditingId ? s.versions[dominoEditingId] : undefined,
+    dominoColoringId ? s.versions[dominoColoringId] : undefined,
   );
   const dominoExpanded = useStore((s) => s.dominoExpanded);
   const editedDDObject = useStore((s) =>
@@ -460,7 +460,7 @@ export default function DominoColoringTool() {
   // setState, the same budget dragCurrent above keeps to.
   //
   // brushPaintingRef is the authoritative copy of that flag: the keydown handler
-  // below lives in an effect keyed on dominoEditingId alone, so it would capture
+  // below lives in an effect keyed on dominoColoringId alone, so it would capture
   // a stale useState value but always reads a ref correctly.
   const brushPaintingRef = useRef(false);
   const [brushCursor, setBrushCursor] = useState<{
@@ -487,33 +487,33 @@ export default function DominoColoringTool() {
   // O(count) pass over the dominoes.
   const outlineRect = useMemo(
     () =>
-      dominoEditingId && fieldBounds
+      dominoColoringId && fieldBounds
         ? modeOutlineRect(
             fieldBounds,
-            useDominoDataStore.getState().get(dominoEditingId),
-            resolveDominoExpansion(dominoEditingId),
+            useDominoDataStore.getState().get(dominoColoringId),
+            resolveDominoExpansion(dominoColoringId),
           )
         : null,
     // dataVersion/dominoExpanded/editedDDObject are deliberate deps despite not
     // appearing above: they are the reactive signals behind the two imperative
     // reads, same pattern as DominoColorPanel's memos.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dominoEditingId, fieldBounds, dataVersion, dominoExpanded, editedDDObject],
+    [dominoColoringId, fieldBounds, dataVersion, dominoExpanded, editedDDObject],
   );
 
   // ── Clipboard: this component is the active cut/copy/paste context while the
   // mode is on. The Ctrl+C/X/V keys themselves are handled once, app-wide, in
   // BuildDesignerScreen — registering here is the whole of this tool's involvement.
   const selectionVersion = useDominoSelectionStore((s) =>
-    dominoEditingId ? s.versions[dominoEditingId] : undefined,
+    dominoColoringId ? s.versions[dominoColoringId] : undefined,
   );
   const clipboardHandlers = useMemo(
-    () => (dominoEditingId ? makeDominoColorClipboardHandlers() : null),
+    () => (dominoColoringId ? makeDominoColorClipboardHandlers() : null),
     // selectionVersion is a deliberate dependency rather than a lint
     // appeasement: re-registering on it is what makes the handlers' canCopy/
     // canCut/canPaste reactive for any UI binding a button to them (see
     // useClipboardCapabilities). The handlers read live state either way.
-    [dominoEditingId, selectionVersion],
+    [dominoColoringId, selectionVersion],
   );
   useCutCopyHandler(clipboardHandlers?.cutCopy ?? null);
   usePasteHandler(clipboardHandlers?.paste ?? null);
@@ -523,17 +523,17 @@ export default function DominoColoringTool() {
     // A drag — rectangle band or shape alike — previews its selection live, so
     // backing out has to put the pre-sequence selection back. Escape mid-drag
     // must leave no trace.
-    if ((g?.dragging || g?.shape) && dominoEditingId) {
+    if ((g?.dragging || g?.shape) && dominoColoringId) {
       const store = useDominoSelectionStore.getState();
-      if (g.before) store.replace(dominoEditingId, g.before);
-      else store.clear(dominoEditingId);
+      if (g.before) store.replace(dominoColoringId, g.before);
+      else store.clear(dominoColoringId);
     }
     gestureSequenceRef.current = null;
     setDragCurrent(null);
     setShapeSequence(null);
     // Back to the armed shape's idle prompt — the mid-sequence text no longer
     // describes anything. Read imperatively rather than from `shapeDefinition`
-    // above: the keydown effect below is keyed on dominoEditingId alone, so the
+    // above: the keydown effect below is keyed on dominoColoringId alone, so the
     // copy of this function it captured would otherwise hold whatever was armed
     // when that effect last ran.
     const st = useStore.getState();
@@ -576,7 +576,7 @@ export default function DominoColoringTool() {
     finishBrushStroke(false);
     lastBrushIndicesRef.current = undefined;
     setBrushCursor(null);
-    if (dominoEditingId) useDominoSelectionStore.getState().clearBrushHover(dominoEditingId);
+    if (dominoColoringId) useDominoSelectionStore.getState().clearBrushHover(dominoColoringId);
     invalidate();
   };
 
@@ -621,10 +621,10 @@ export default function DominoColoringTool() {
   }, [shapeSelectId]);
 
   // Arrow-key navigation + Escape. Installed only while in the mode; every
-  // handler reads fresh state imperatively (getState()), so dominoEditingId is
+  // handler reads fresh state imperatively (getState()), so dominoColoringId is
   // the only thing that needs to be a dependency.
   useEffect(() => {
-    if (!dominoEditingId || imageOwnsCanvas) return;
+    if (!dominoColoringId || imageOwnsCanvas) return;
 
     /**
      * Picks a swatch from the keyboard, and makes its button look pressed for a
@@ -646,8 +646,8 @@ export default function DominoColoringTool() {
     };
 
     const runPlainArrow = (direction: Direction) => {
-      const data = useDominoDataStore.getState().get(dominoEditingId);
-      const entry = useDominoSelectionStore.getState().get(dominoEditingId);
+      const data = useDominoDataStore.getState().get(dominoColoringId);
+      const entry = useDominoSelectionStore.getState().get(dominoColoringId);
       if (!data || !entry || entry.selected.size === 0) return;
 
       const axis = direction === "+x" || direction === "-x" ? 0 : 1;
@@ -682,7 +682,7 @@ export default function DominoColoringTool() {
       // the extreme domino of the whole selection, found above — and only moves
       // them, so a Shift+Arrow that follows extends from the domino it just
       // landed on.
-      useDominoSelectionStore.getState().replace(dominoEditingId, {
+      useDominoSelectionStore.getState().replace(dominoColoringId, {
         selected: new Set([target]),
         baseSelection: new Set(),
         selectionFixedCornerIndex: target,
@@ -691,8 +691,8 @@ export default function DominoColoringTool() {
     };
 
     const runShiftArrow = (direction: Direction) => {
-      const data = useDominoDataStore.getState().get(dominoEditingId);
-      const entry = useDominoSelectionStore.getState().get(dominoEditingId);
+      const data = useDominoDataStore.getState().get(dominoColoringId);
+      const entry = useDominoSelectionStore.getState().get(dominoColoringId);
       if (!data || !entry) return;
 
       const nextMovingCorner =
@@ -703,9 +703,9 @@ export default function DominoColoringTool() {
         entry.baseSelection,
         entry.selectionFixedCornerIndex,
         nextMovingCorner,
-        resolveDominoExpansion(dominoEditingId),
+        resolveDominoExpansion(dominoColoringId),
       );
-      useDominoSelectionStore.getState().replace(dominoEditingId, {
+      useDominoSelectionStore.getState().replace(dominoColoringId, {
         selected,
         baseSelection: entry.baseSelection,
         selectionFixedCornerIndex: entry.selectionFixedCornerIndex,
@@ -767,9 +767,9 @@ export default function DominoColoringTool() {
         // back — a rung making no lasting change. Hover is its own set now
         // (selectionStore), so this only ever sees a selection the user built.
         const st = useStore.getState();
-        const entry = useDominoSelectionStore.getState().get(dominoEditingId);
+        const entry = useDominoSelectionStore.getState().get(dominoColoringId);
         if (entry && entry.selected.size > 0) {
-          useDominoSelectionStore.getState().clear(dominoEditingId);
+          useDominoSelectionStore.getState().clear(dominoColoringId);
           return;
         }
         if (st.dominoBrushId) {
@@ -874,9 +874,9 @@ export default function DominoColoringTool() {
       window.clearTimeout(swatchPressTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dominoEditingId, imageOwnsCanvas]);
+  }, [dominoColoringId, imageOwnsCanvas]);
 
-  if (!dominoEditingId || !fieldBounds || !rootBounds) return null;
+  if (!dominoColoringId || !fieldBounds || !rootBounds) return null;
 
   // Either image sub-mode owns the canvas for as long as it is on, so this tool
   // keeps only the frame round the element being edited and gives up everything
@@ -933,7 +933,7 @@ export default function DominoColoringTool() {
     setBrushCursor({ x: worldPoint.x, y: worldPoint.y, painting: brushPaintingRef.current });
     invalidate();
 
-    const data = useDominoDataStore.getState().get(dominoEditingId);
+    const data = useDominoDataStore.getState().get(dominoColoringId);
     if (!data) return;
     const center = toLocal(worldPoint);
     const indices = indicesUnderBrush(brushDefinition, brushSizeMm, center.x, center.y, data);
@@ -954,8 +954,8 @@ export default function DominoColoringTool() {
     // Ctrl+A followed by Backspace did nothing, Escape could offer no "clear the
     // selection" rung, and a shortcut key painted the footprint. Keep them apart.
     const selectionStore = useDominoSelectionStore.getState();
-    if (indices.length === 0) selectionStore.clearBrushHover(dominoEditingId);
-    else selectionStore.setBrushHover(dominoEditingId, indices);
+    if (indices.length === 0) selectionStore.clearBrushHover(dominoColoringId);
+    else selectionStore.setBrushHover(dominoColoringId, indices);
   };
 
   /**
@@ -974,7 +974,7 @@ export default function DominoColoringTool() {
     finishBrushStroke(true);
     lastBrushIndicesRef.current = undefined;
     setBrushCursor(null);
-    useDominoSelectionStore.getState().clearBrushHover(dominoEditingId);
+    useDominoSelectionStore.getState().clearBrushHover(dominoColoringId);
     invalidate();
   };
 
@@ -1024,10 +1024,10 @@ export default function DominoColoringTool() {
     g.shape = sequence;
     setShapeSequence(sequence);
 
-    const data = useDominoDataStore.getState().get(dominoEditingId);
+    const data = useDominoDataStore.getState().get(dominoColoringId);
     if (data) {
       const entry = resolveShapeToSelection(data, g, sequence, step.status === "done");
-      if (entry) useDominoSelectionStore.getState().replace(dominoEditingId, entry);
+      if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
     }
 
     // A variant's hint can change stage mid-sequence. Written only when it
@@ -1070,7 +1070,7 @@ export default function DominoColoringTool() {
       // field, clicking swatches — so Ctrl+A then Backspace clears a field, and
       // a patch picked out beforehand is still there to colour. From here on only
       // what the nib passes over gets painted.
-      useDominoSelectionStore.getState().clear(dominoEditingId);
+      useDominoSelectionStore.getState().clear(dominoColoringId);
       brushPaintingRef.current = true;
       useStore.getState().beginDominoStroke();
       trackBrush(e.point);
@@ -1103,10 +1103,10 @@ export default function DominoColoringTool() {
     // shape does. The trailing pointerup then arrives with the gesture already
     // gone, which onPointerUp's existing `if (!g) return` absorbs.
     if (live?.dragging) {
-      const data = useDominoDataStore.getState().get(dominoEditingId);
+      const data = useDominoDataStore.getState().get(dominoColoringId);
       if (data) {
         const entry = resolveDragToSelection(data, live, { x: e.point.x, y: e.point.y }, true);
-        if (entry) useDominoSelectionStore.getState().replace(dominoEditingId, entry);
+        if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
       }
       gestureSequenceRef.current = null;
       setDragCurrent(null);
@@ -1119,7 +1119,7 @@ export default function DominoColoringTool() {
       // Needed whatever is armed: a press that never travels far enough to
       // become a shape ends up in onPointerUp's plain click branches, which
       // select this domino.
-      startIndex: hitDominoIndex(scene, raycaster, dominoEditingId),
+      startIndex: hitDominoIndex(scene, raycaster, dominoColoringId),
       // Alt is tested before the add modifier, so holding both deselects. The
       // two ask for opposite things, and the preview colours have to agree with
       // whichever one wins — showing the white "adding" colours while dominoes
@@ -1129,7 +1129,7 @@ export default function DominoColoringTool() {
       // secondary click and cannot mean anything here.
       selectionGestureMode: e.altKey ? "remove" : isAddModifier(e) ? "add" : "replace",
       dragging: false,
-      before: useDominoSelectionStore.getState().get(dominoEditingId),
+      before: useDominoSelectionStore.getState().get(dominoColoringId),
       lastIndices: undefined,
       shape: null,
     };
@@ -1166,7 +1166,7 @@ export default function DominoColoringTool() {
       minY: Math.min(startLocal.y, endLocal.y),
       maxY: Math.max(startLocal.y, endLocal.y),
     };
-    const touched = touchedIndices(data, rect, resolveDominoExpansion(dominoEditingId));
+    const touched = touchedIndices(data, rect, resolveDominoExpansion(dominoColoringId));
     if (!force && g.lastIndices && sameIndices(touched, g.lastIndices)) return null;
     g.lastIndices = touched;
 
@@ -1224,10 +1224,10 @@ export default function DominoColoringTool() {
 
     // Preview which dominoes the box has swept so far. Nothing here paints:
     // a selection gesture only ever changes which dominoes are selected.
-    const data = useDominoDataStore.getState().get(dominoEditingId);
+    const data = useDominoDataStore.getState().get(dominoColoringId);
     if (!data) return;
     const entry = resolveDragToSelection(data, g, { x: e.point.x, y: e.point.y }, false);
-    if (entry) useDominoSelectionStore.getState().replace(dominoEditingId, entry);
+    if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
   };
 
   const onPointerUp = (e: ThreeEvent<PointerEvent>) => {
@@ -1258,7 +1258,7 @@ export default function DominoColoringTool() {
     // variant returned "ignore": the original four branches, unchanged.
     gestureSequenceRef.current = null;
 
-    const data = useDominoDataStore.getState().get(dominoEditingId);
+    const data = useDominoDataStore.getState().get(dominoColoringId);
     const selectionStore = useDominoSelectionStore.getState();
 
     if (data) {
@@ -1266,7 +1266,7 @@ export default function DominoColoringTool() {
         // Same resolve the live preview has been running; forced, so the final
         // state is committed even if this frame swept nothing new.
         const entry = resolveDragToSelection(data, g, { x: e.point.x, y: e.point.y }, true);
-        if (entry) selectionStore.replace(dominoEditingId, entry);
+        if (entry) selectionStore.replace(dominoColoringId, entry);
       } else if (g.selectionGestureMode === "remove") {
         // Alt was held, but this was a click rather than a drag. If the domino
         // clicked on was selected, take it back out of the selection; do
@@ -1282,7 +1282,7 @@ export default function DominoColoringTool() {
         // yet, which is also what keeps the two corner reads below safe. Note
         // the index test is against undefined, not truthiness: index 0 is the
         // field's first domino, not a missing one.
-        const prevEntry = selectionStore.get(dominoEditingId);
+        const prevEntry = selectionStore.get(dominoColoringId);
         if (prevEntry && g.startIndex !== undefined && prevEntry.selected.has(g.startIndex)) {
           const selected = new Set(prevEntry.selected);
           selected.delete(g.startIndex);
@@ -1290,7 +1290,7 @@ export default function DominoColoringTool() {
           // The two corners carry over untouched: nothing was *added* for a
           // following Shift+Arrow to extend from, and pointing a corner at the
           // domino that just left the selection would be meaningless.
-          selectionStore.replace(dominoEditingId, {
+          selectionStore.replace(dominoColoringId, {
             selected,
             baseSelection: new Set(selected),
             selectionFixedCornerIndex: prevEntry.selectionFixedCornerIndex,
@@ -1299,19 +1299,19 @@ export default function DominoColoringTool() {
         }
       } else if (g.startIndex === undefined) {
         // Click on empty space.
-        if (g.selectionGestureMode !== "add") selectionStore.clear(dominoEditingId);
+        if (g.selectionGestureMode !== "add") selectionStore.clear(dominoColoringId);
       } else if (g.selectionGestureMode === "add") {
         // Toggle in/out of the current selection. The corners only move on
         // toggle-on — pointing them at a domino that just got deselected would
         // be meaningless for a future Shift+Arrow.
 
-        const prevEntry = selectionStore.get(dominoEditingId);
+        const prevEntry = selectionStore.get(dominoColoringId);
         const selected = new Set(prevEntry?.selected ?? []);
         const wasSelected = selected.has(g.startIndex);
         if (wasSelected) selected.delete(g.startIndex);
         else selected.add(g.startIndex);
 
-        selectionStore.replace(dominoEditingId, {
+        selectionStore.replace(dominoColoringId, {
           selected,
           baseSelection: new Set(selected),
           selectionFixedCornerIndex: wasSelected
@@ -1323,7 +1323,7 @@ export default function DominoColoringTool() {
         });
       } else {
         // Plain click: replace the whole selection with just this domino.
-        selectionStore.replace(dominoEditingId, {
+        selectionStore.replace(dominoColoringId, {
           selected: new Set([g.startIndex]),
           baseSelection: new Set(),
           selectionFixedCornerIndex: g.startIndex,
