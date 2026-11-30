@@ -5,7 +5,7 @@ import ModeHintBar from "./ModeHintBar";
 import Sidebar from "./sidebar/Sidebar";
 import { useStore } from "@/store";
 import { useClipboardStore } from "../clipboard/store";
-import { loadImageForElement } from "./domino-painter/image-map/loadImage";
+import { loadImageForElement } from "./domino-coloring/image-map/loadImage";
 import styles from "./BuildDesignerScreen.module.css";
 
 export default function BuildDesignerScreen() {

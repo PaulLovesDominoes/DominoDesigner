@@ -27,15 +27,15 @@ import {
 import {
   createShapeSelectSlice,
   type ShapeSelectSlice,
-} from "./build-designer/domino-painter/shape-select/appStoreSlice";
+} from "./build-designer/domino-coloring/shape-select/appStoreSlice";
 import {
   createPaintBrushSlice,
   type PaintBrushSlice,
-} from "./build-designer/domino-painter/paint-brush/appStoreSlice";
+} from "./build-designer/domino-coloring/paint-brush/appStoreSlice";
 import {
   createImageMapSlice,
   type ImageMapSlice,
-} from "./build-designer/domino-painter/image-map/appStoreSlice";
+} from "./build-designer/domino-coloring/image-map/appStoreSlice";
 import {
   createBuildPlanSlice,
   type BuildPlanSlice,

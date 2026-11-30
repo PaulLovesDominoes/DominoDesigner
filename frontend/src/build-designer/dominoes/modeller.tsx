@@ -13,7 +13,7 @@ import {
   withoutHiddenColorId,
 } from "./object-model";
 import { resolveDominoExpansion } from "./expansion";
-import { resolveUnpaintedTopZ } from "../domino-painter/image-map/underlay";
+import { resolveUnpaintedTopZ } from "../domino-coloring/image-map/underlay";
 import { useStore } from "../../store";
 
 /**

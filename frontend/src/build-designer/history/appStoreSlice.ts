@@ -13,11 +13,11 @@ import { syncDominoColorMemory } from "../dominoes/colorMemory";
 // Type-only, so TypeScript erases it and no import appears in the built
 // JavaScript at all — which is what keeps this module free of a value import
 // that could drag store.ts in through image-map/assetStore.ts.
-import type { DominoImageMap } from "../domino-painter/image-map/object-model";
+import type { DominoImageMap } from "../domino-coloring/image-map/object-model";
 // A value import, unlike the one above — but a safe one. visibility.ts imports
 // nothing but a type, so it pulls no module into this one's runtime
 // dependencies and cannot open a path back to store.ts.
-import { imageMadeOnScreen, isImageOnScreen } from "../domino-painter/image-map/visibility";
+import { imageMadeOnScreen, isImageOnScreen } from "../domino-coloring/image-map/visibility";
 
 /**
  * Undo/redo: one unified stack over every DDObject-level and domino-color-level

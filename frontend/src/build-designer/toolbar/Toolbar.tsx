@@ -9,7 +9,7 @@ import {
 import { useStore } from "../../store";
 import ToolButton from "./ToolButton";
 import NewElementMenu from "./NewElementMenu";
-import DominoColoringButtons from "../domino-painter/DominoColoringButtons";
+import DominoColoringButtons from "../domino-coloring/DominoColoringButtons";
 import { SELECT_TOOL } from "./toolConfig";
 import styles from "./Toolbar.module.css";
 
