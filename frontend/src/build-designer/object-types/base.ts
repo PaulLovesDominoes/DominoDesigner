@@ -4,6 +4,7 @@ import type { RemixiconComponentType } from "@remixicon/react";
 import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import type { Bounds } from "../../types";
+import type { DominoSize } from "../../form-factors/base";
 
 /** System-generated unique id for a DDObject in the hierarchy, e.g. "DDO-1". */
 export type DDObjectId = string;
@@ -110,6 +111,15 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   dominoColorable?: boolean;
   /**
+   * For domino-producing types only: how big this instance's dominoes are, which
+   * follows from its form factor (`form-factors/`). Every domino in one element
+   * is the same size — no element mixes form factors — so this is one answer
+   * per element rather than per domino. Generic code asks this rather than
+   * assuming any one size, through the registry's `getDominoSize`; a type that
+   * omits it draws dominoes of the default form factor.
+   */
+  dominoSize?(ddObject: T): DominoSize;
+  /**
    * For domino-producing types only: how far to grow each domino's *drawn*
    * footprint while domino coloring mode's Expand toggle is on, so tightly-spaced
    * dominoes are easier to click and rubber-band. Purely a view aid — it never
@@ -134,12 +144,12 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * recorded at one size becomes meaningless (or, worse, silently wrong)
    * when looked up at another. fieldElement encodes each cell's `(row, col)`
    * *relative to its anchor* — the live 0-based row/col minus the persisted
-   * `originRow`/`originCol`, which count how many rows/columns currently sit
-   * before that anchor — precisely so that a resize from any edge doesn't
+   * `originRow`/`originDomino`, which count how many rows, and dominoes in a
+   * row, currently sit before that anchor — precisely so that a resize from any edge doesn't
    * change a pre-existing domino's id. Both go negative when those edges
    * shrink past the anchor, hence the bias its encoding adds. The *decode*
    * from `flatIndex` to the live `(row, col)` depends on the current
-   * `dominoes_per_row`; the anchor-relative meaning laid over it never does.
+   * `dominoesPerRow`; the anchor-relative meaning laid over it never does.
    * A future spiral/rings type must uphold the same contract for its own
    * scheme.
    * Types with no cell-id function simply don't get color preservation

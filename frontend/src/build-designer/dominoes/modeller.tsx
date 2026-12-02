@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
-import { DOMINO_SIZE, type Position } from "../../utils/dimensions";
+import { type Position } from "../../utils/measurements";
+import type { DominoSize } from "../../form-factors/base";
+import { DEFAULT_FORM_FACTOR_ID, getFormFactorSize } from "../../form-factors/registry";
 import type { DDObjectId } from "../object-types/base";
+import { getDominoSize } from "../object-types/registry";
 import { useDominoDataStore } from "./store";
 import { useDominoSelectionStore } from "./selectionStore";
 import { useColorLookupStore } from "../../domino-inventory/colorLookupStore";
@@ -32,8 +35,9 @@ import { useStore } from "../../store";
  * keeps it to one draw call and no per-object allocation, the same budget as the
  * filled mesh.
  *
- * Both are drawn at the size dominoes/expansion.ts reports, which is DOMINO_SIZE
- * except while domino coloring mode's Expand toggle is on. Growth is per-instance
+ * Both are drawn at the element's own domino size (its form factor's, through
+ * the registry's getDominoSize), grown by whatever dominoes/expansion.ts reports
+ * while domino coloring mode's Expand toggle is on. Growth is per-instance
  * (a scale in the matrix, a vec3 in aScale) precisely so neither geometry has to
  * be rebuilt — that would remount the InstancedMesh on every toggle.
  */
@@ -48,12 +52,23 @@ import { useStore } from "../../store";
 // to clear depth-buffer quantization at any plane size this app allows.
 const SELECTED_OUTLINE_Z_BIAS = 0.5;
 
-// One domino's outline: the 12 box edges as line segments, centred on the
-// origin, axes matching the filled box below. Built once — DOMINO_SIZE is a
-// global constant; each field clones only its tiny position attribute.
-const dominoEdges = new THREE.EdgesGeometry(
-  new THREE.BoxGeometry(DOMINO_SIZE.thickness, DOMINO_SIZE.width, DOMINO_SIZE.length),
-);
+// One domino's outline per domino size: the 12 box edges as line segments,
+// centred on the origin, axes matching the filled box below. Built once per
+// size and never freed — there are only as many as there are form factors, and
+// each field clones only its tiny position attribute. Keyed by the size object
+// itself, which is safe because sizes come from the form factor registry, so
+// every field of one form factor hands in the very same object.
+const dominoEdgesBySize = new Map<DominoSize, THREE.EdgesGeometry>();
+function dominoEdgesFor(size: DominoSize) {
+  let edges = dominoEdgesBySize.get(size);
+  if (!edges) {
+    edges = new THREE.EdgesGeometry(
+      new THREE.BoxGeometry(size.thickness, size.width, size.length),
+    );
+    dominoEdgesBySize.set(size, edges);
+  }
+  return edges;
+}
 
 // The two outline colors, held as THREE.Color so the hex is converted from sRGB
 // into three's linear working space exactly once, at module load. That
@@ -159,7 +174,8 @@ const NO_OUTLINE_SCALE = { x: 0, y: 0, z: 0 };
  * the base edge positions (cheap; avoids sharing a GPU buffer that one field's
  * dispose would free out from under another) and owns its own per-instance
  * aOffset (vec3) / aScale (vec3) buffers, written each version by the copy
- * effect. instanceCount is fixed at construction, hence the caller keys on it.
+ * effect. instanceCount is fixed at construction, hence the caller keys on it —
+ * and on the domino size, since the edges are drawn at that size.
  *
  * aScale is a vec3 rather than a single float because expansion is per side
  * (object-types/base.ts's DominoExpansion), so a type can grow its dominoes by
@@ -167,10 +183,10 @@ const NO_OUTLINE_SCALE = { x: 0, y: 0, z: 0 };
  * segments to nothing, which is the mechanism to reach for if per-domino
  * invisibility is ever needed again.
  */
-function buildOutlineGeometry(capacity: number) {
+function buildOutlineGeometry(capacity: number, size: DominoSize) {
   const g = new THREE.InstancedBufferGeometry();
   g.instanceCount = capacity;
-  g.setAttribute("position", dominoEdges.getAttribute("position").clone());
+  g.setAttribute("position", dominoEdgesFor(size).getAttribute("position").clone());
   g.setAttribute("aOffset", new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
   g.setAttribute("aScale", new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
   // Left zero-initialized: the copy effect writes an outline color for every
@@ -186,15 +202,11 @@ function buildOutlineGeometry(capacity: number) {
  * The filled box, plus the one per-domino attribute dominoFillMaterial's shader
  * patch reads. This exists as a built geometry rather than an inline
  * <boxGeometry> only because an InstancedBufferAttribute has to be attached to
- * it; the box itself is the same DOMINO_SIZE box as always. Keyed and disposed
- * on capacity like the outline geometry.
+ * it; the box itself is just one domino at the element's domino size. Keyed and
+ * disposed on capacity and size like the outline geometry.
  */
-function buildFillGeometry(capacity: number) {
-  const g = new THREE.BoxGeometry(
-    DOMINO_SIZE.thickness,
-    DOMINO_SIZE.width,
-    DOMINO_SIZE.length,
-  );
+function buildFillGeometry(capacity: number, size: DominoSize) {
+  const g = new THREE.BoxGeometry(size.thickness, size.width, size.length);
   g.setAttribute("aVisible", new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1));
   return g;
 }
@@ -243,11 +255,15 @@ export function DominoModeller({
   const imageMap = useStore((s) => s.imageMaps[ddObjectId]);
 
   const capacity = data?.capacity ?? 0;
+  // A stable reference while the element's form factor stays the same (see
+  // getDominoSize), so it is safe as a memo dependency. The fallback only covers
+  // the moment between an element being removed and this unmounting.
+  const size = ddObject ? getDominoSize(ddObject) : getFormFactorSize(DEFAULT_FORM_FACTOR_ID);
 
-  const outlineGeometry = useMemo(() => buildOutlineGeometry(capacity), [capacity]);
+  const outlineGeometry = useMemo(() => buildOutlineGeometry(capacity, size), [capacity, size]);
   useEffect(() => () => outlineGeometry.dispose(), [outlineGeometry]);
 
-  const fillGeometry = useMemo(() => buildFillGeometry(capacity), [capacity]);
+  const fillGeometry = useMemo(() => buildFillGeometry(capacity, size), [capacity, size]);
   useEffect(() => () => fillGeometry.dispose(), [fillGeometry]);
 
   // Copy the SoA columns into the filled mesh's instance buffers and the
@@ -273,9 +289,9 @@ export function DominoModeller({
 
     // Uniform across the whole element, so resolved once rather than per domino.
     const e = resolveDominoExpansion(ddObjectId);
-    const sx = (DOMINO_SIZE.thickness + e.x0 + e.x1) / DOMINO_SIZE.thickness;
-    const sy = (DOMINO_SIZE.width + e.y0 + e.y1) / DOMINO_SIZE.width;
-    const sz = (DOMINO_SIZE.length + e.z0 + e.z1) / DOMINO_SIZE.length;
+    const sx = (size.thickness + e.x0 + e.x1) / size.thickness;
+    const sy = (size.width + e.y0 + e.y1) / size.width;
+    const sz = (size.length + e.z0 + e.z1) / size.length;
     // Both geometries are centred on their origin, so growing by different
     // amounts on opposite faces is a scale plus a shift of the centre.
     const shiftX = (e.x1 - e.x0) / 2;
@@ -286,7 +302,7 @@ export function DominoModeller({
     // behind it — see image-map/underlay.ts, which is the only thing about
     // images this shared drawing half knows.
     const unpaintedTopZ = resolveUnpaintedTopZ(ddObjectId);
-    const unpaintedScaleZ = unpaintedTopZ === null ? 0 : unpaintedTopZ / DOMINO_SIZE.length;
+    const unpaintedScaleZ = unpaintedTopZ === null ? 0 : unpaintedTopZ / size.length;
 
     for (let i = 0; i < d.count; i++) {
       const x = d.positions[3 * i] + shiftX;
@@ -294,7 +310,7 @@ export function DominoModeller({
       // STANDING this version, so no rotation — just lift the centre so the base
       // sits on the build plane at z = 0. Half the *grown* length, less whatever
       // the element grew downward, or an expanded domino sinks through the plane.
-      const z = d.positions[3 * i + 2] + (DOMINO_SIZE.length + e.z1 - e.z0) / 2;
+      const z = d.positions[3 * i + 2] + (size.length + e.z1 - e.z0) / 2;
 
       // White outline for a domino the user selected *or* one under a paint
       // brush's nib right now. The two are separate sets and mean different
@@ -388,6 +404,7 @@ export function DominoModeller({
     invalidate,
     outlineGeometry,
     fillGeometry,
+    size,
     // Not read directly — they're what resolveDominoExpansion above reads, so
     // without them the Expand toggle would change nothing until something else
     // happened to bump one of the versions.

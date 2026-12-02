@@ -1,4 +1,5 @@
 import { useStore } from "../../../store";
+import { getDominoSize } from "../../object-types/registry";
 import { useImageAssetStore } from "./assetStore";
 import { imageLayerZ, imageOriginFor } from "./object-model";
 
@@ -46,7 +47,11 @@ export default function ImageMapModeller() {
       {/* planeGeometry is centred on its own origin, so the position is the
           rectangle's middle rather than its corner. */}
       <mesh
-        position={[image.x + image.width / 2, image.y + image.height / 2, imageLayerZ(image.layer)]}
+        position={[
+          image.x + image.width / 2,
+          image.y + image.height / 2,
+          imageLayerZ(image.layer, getDominoSize(ddObject).length),
+        ]}
       >
         <planeGeometry args={[image.width, image.height]} />
         {/* depthWrite off is the usual rule for anything see-through: it still

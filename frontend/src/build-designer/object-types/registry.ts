@@ -9,6 +9,8 @@ import type {
   DominoRowCol,
 } from "./base";
 import type { Bounds } from "../../types";
+import type { DominoSize } from "../../form-factors/base";
+import { DEFAULT_FORM_FACTOR_ID, getFormFactorSize } from "../../form-factors/registry";
 import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import { buildPlaneDefinition, type BuildPlaneDDObject } from "./buildPlane/object-model";
@@ -84,6 +86,20 @@ export const isDDObjectSelectable = (ddObject: DDObject): boolean =>
  */
 export const isDominoColorable = (ddObject: DDObject): boolean =>
   DD_OBJECT_TYPES[ddObject.type].dominoColorable === true;
+
+/**
+ * How big this DDObject's dominoes are. Falls back to the default form factor's
+ * size for a type that declares no `dominoSize`, so every caller gets a real
+ * answer and none has to branch. The definitions hand back the registry's own
+ * size objects, so the result is a stable reference two calls can be compared
+ * by. Cast as per getDDObjectBounds.
+ */
+export const getDominoSize = (ddObject: DDObject): DominoSize => {
+  const fn = DD_OBJECT_TYPES[ddObject.type].dominoSize as
+    | ((ddObject: DDObject) => DominoSize)
+    | undefined;
+  return fn?.(ddObject) ?? getFormFactorSize(DEFAULT_FORM_FACTOR_ID);
+};
 
 /**
  * How far this DDObject's dominoes grow while domino coloring mode's Expand

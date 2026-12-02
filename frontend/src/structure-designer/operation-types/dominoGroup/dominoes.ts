@@ -1,4 +1,4 @@
-import { DOMINO_SIZE } from "../../../utils/dimensions";
+import { DOMINO_SIZE } from "../../../utils/measurements";
 import type { StructureOperationBase } from "../base";
 import type { DominoGroupOperation } from "./object-model";
 

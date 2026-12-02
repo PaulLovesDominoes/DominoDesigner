@@ -94,7 +94,7 @@ under `src/` is shared.
 | `help/`, `icons/` | the help topic system and the hand-drawn icon set |
 | `structure-designer/` | the second design surface, deliberately independent of the rest |
 
-`utils/` holds the small helpers both designers use — `dimensions.ts`, `platform.ts`,
+`utils/` holds the small helpers both designers use — `measurements.ts`, `platform.ts`,
 `RightDragGesture.tsx` and the colour, CSV, download and unit helpers.
 
 ## Domain conventions
@@ -112,9 +112,10 @@ These are load-bearing for correctness and are easy to get backwards:
   the two can legitimately differ by up to one pitch — see *The field's anchor model*.
 - Dominoes are set up **standing**, so a domino's length runs vertically (+Z) and it presents
   only its narrow footprint when viewed from above.
-- Real-world measurements live in `src/utils/dimensions.ts` (`DOMINO_SIZE`). Source rendering
-  geometry from there rather than hard-coding sizes. (See the global code-style rule on
-  not restating constants in comments/docs.)
+- A domino's measurements come from its **form factor** (`src/form-factors/`), and every
+  domino-producing element has exactly one. In the Build Designer, ask the element through the
+  registry's `getDominoSize(ddObject)` rather than assuming any one size; never hard-code one.
+  (See the global code-style rule on not restating constants in comments/docs.)
 
 ## Architecture
 
@@ -263,7 +264,7 @@ Deliberate decisions **not** derivable from the code, which a fresh session coul
 
   - **`anchorX`/`anchorY` pin the grid; `position`/`width`/`height` only describe the box.** The
     anchor is the field's creation corner and moves *only* under a whole-field translate, never
-    under a resize. `originRow`/`originCol` count the rows/columns currently sitting *before* it,
+    under a resize. `originRow`/`originDomino` count the rows, and dominoes in a row, currently sitting *before* it,
     going negative once the bottom/left edges shrink past it. The grid origin is therefore
     `anchor - origin * pitch`, with exactly one definition — **`gridOriginWorld`**, and
     **`gridBaseLocal`** layering on the half-extents and the `position` subtraction to give the

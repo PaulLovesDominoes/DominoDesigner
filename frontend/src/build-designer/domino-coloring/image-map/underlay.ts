@@ -1,6 +1,7 @@
 import { useStore } from "../../../store";
 import type { DDObjectId } from "../../object-types/base";
-import { UNPAINTED_TOP_Z } from "./object-model";
+import { getDominoSize } from "../../object-types/registry";
+import { unpaintedTopZ } from "./object-model";
 
 /**
  * How tall an unpainted domino should currently be drawn.
@@ -26,13 +27,16 @@ import { UNPAINTED_TOP_Z } from "./object-model";
  * squashed domino exactly as they always did.
  *
  * Imperative on purpose, like dominoes/expansion.ts's resolveDominoExpansion:
- * subscribe to the values it reads (`imageMaps[id]` and `dominoColoringId`) and
- * call this, rather than calling it inside a selector.
+ * subscribe to the values it reads (`imageMaps[id]`, `dominoColoringId`, and
+ * `ddObjects[id]` for its domino size) and call this, rather than calling it
+ * inside a selector.
  */
 export function resolveUnpaintedTopZ(ddObjectId: DDObjectId): number | null {
   const s = useStore.getState();
   if (s.dominoColoringId !== ddObjectId) return null;
   const image = s.imageMaps[ddObjectId];
   if (!image || !image.visible || image.layer !== "below") return null;
-  return UNPAINTED_TOP_Z;
+  const ddObject = s.ddObjects[ddObjectId];
+  if (!ddObject) return null;
+  return unpaintedTopZ(getDominoSize(ddObject).length);
 }

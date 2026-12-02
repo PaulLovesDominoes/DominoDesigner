@@ -11,7 +11,7 @@ import {
 /**
  * Standard domino spacings (mm of clear gap), offered as a pull-down over the
  * raw "Domino spacing" number below. These are UI presets, not layout geometry —
- * they map a friendly name onto a `domino_spacing` value and nothing more, so
+ * they map a friendly name onto a `dominoSpacing` value and nothing more, so
  * they live with the editor rather than the object model.
  */
 const SPACING_PRESETS = [
@@ -24,7 +24,7 @@ const SPACING_PRESETS = [
 const CUSTOM = "Custom";
 
 const PRESET_OPTIONS = [...SPACING_PRESETS.map((p) => p.name), CUSTOM];
-// domino_spacing is a float; compare with a tolerance rather than for equality.
+// dominoSpacing is a float; compare with a tolerance rather than for equality.
 
 const SPACING_EPS = 1e-6;
 
@@ -59,10 +59,10 @@ export default function FieldElementEditor({
       />
       <NumberField
         label="Dominoes/row"
-        value={ddObject.dominoes_per_row}
+        value={ddObject.dominoesPerRow}
         min={1}
         step={1}
-        onChange={(dominoes_per_row) => set({ dominoes_per_row })}
+        onChange={(dominoesPerRow) => set({ dominoesPerRow })}
       />
       {/* Exactly rows x dominoes/row, not an estimate: a field's grid is fully
           rectangular, so every position holds a domino. Derived from the two
@@ -70,36 +70,36 @@ export default function FieldElementEditor({
           up once the modeller has regenerated. */}
       <ReadOnlyField
         label="Total dominoes"
-        value={(ddObject.rows * ddObject.dominoes_per_row).toLocaleString()}
+        value={(ddObject.rows * ddObject.dominoesPerRow).toLocaleString()}
       />
 
       {/* Both spacings are the clear gap between neighbours, not centre-to-
           centre pitch — the domino's own footprint is added on top. */}
       <NumberField
         label="Row spacing"
-        value={ddObject.row_spacing}
+        value={ddObject.rowSpacing}
         unit="mm"
         float
-        onChange={(row_spacing) => set({ row_spacing })}
+        onChange={(rowSpacing) => set({ rowSpacing })}
       />
       {/* Selecting a preset writes its spacing; the selection is derived from
           the current spacing, so typing a value below flips this to match (or to
           "Custom"). Choosing "Custom" is a no-op — it only ever displays. */}
       <SelectField
         label="Template"
-        value={presetFor(ddObject.domino_spacing)}
+        value={presetFor(ddObject.dominoSpacing)}
         options={PRESET_OPTIONS}
         onChange={(name) => {
           const preset = SPACING_PRESETS.find((p) => p.name === name);
-          if (preset) set({ domino_spacing: preset.value });
+          if (preset) set({ dominoSpacing: preset.value });
         }}
       />
       <NumberField
         label="Domino spacing"
-        value={ddObject.domino_spacing}
+        value={ddObject.dominoSpacing}
         unit="mm"
         float
-        onChange={(domino_spacing) => set({ domino_spacing })}
+        onChange={(dominoSpacing) => set({ dominoSpacing })}
       />
 
 

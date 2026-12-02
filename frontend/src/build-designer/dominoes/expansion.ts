@@ -1,6 +1,7 @@
 import { useStore } from "../../store";
-import { getDominoExpansion } from "../object-types/registry";
+import { getDominoExpansion, getDominoSize } from "../object-types/registry";
 import type { DDObjectId, DominoExpansion } from "../object-types/base";
+import { halfExtentsOf, type DominoHalfExtents } from "./footprint";
 
 /**
  * Resolves domino coloring mode's Expand toggle against the element type's own
@@ -40,4 +41,20 @@ export function resolveDominoExpansion(ddObjectId: DDObjectId): DominoExpansion 
   const ddObject = s.ddObjects[ddObjectId];
   if (!ddObject) return NO_DOMINO_EXPANSION;
   return getDominoExpansion(ddObject) ?? NO_DOMINO_EXPANSION;
+}
+
+/**
+ * How far each of `ddObjectId`'s dominoes currently reaches from its centre, as
+ * drawn: half the element's own domino size, plus whatever resolveDominoExpansion
+ * adds. This is what DominoColoringTool hit-tests against, so a click or a
+ * rubber band takes a domino at exactly the size it is drawn, whatever its form
+ * factor and whether or not Expand is on.
+ *
+ * Imperative for the same reason as resolveDominoExpansion, and reads the same
+ * inputs, so the same subscriptions cover it.
+ */
+export function resolveDominoHalfExtents(ddObjectId: DDObjectId): DominoHalfExtents {
+  const ddObject = useStore.getState().ddObjects[ddObjectId];
+  if (!ddObject) return { left: 0, right: 0, down: 0, up: 0 };
+  return halfExtentsOf(getDominoSize(ddObject), resolveDominoExpansion(ddObjectId));
 }

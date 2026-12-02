@@ -1,4 +1,4 @@
-import { DOMINO_SIZE } from "../../../utils/dimensions";
+import { DOMINO_SIZE } from "../../../utils/measurements";
 import { boxFootprintBounds, type DominoBox } from "./overlap";
 
 /**

@@ -87,10 +87,10 @@ depend on the parent's current physical size**. This is the load-bearing contrac
 cell id `X` must refer to the same logical domino (e.g. the same `(row, col)`) no matter how many
 rows/columns the parent currently has, or memory recorded at one size becomes meaningless — or
 worse, silently wrong — when looked up at another size. `fieldElement` encodes `(row, col)`
-*relative to its anchor* — `(row - originRow + CELL_ID_BIAS) * CELL_ID_MULT + (col - originCol +
-CELL_ID_BIAS)`, the bias being there because `originRow`/`originCol` go negative once those edges
+*relative to its anchor* — `(row - originRow + CELL_ID_BIAS) * CELL_ID_MULT + (col - originDomino +
+CELL_ID_BIAS)`, the bias being there because `originRow`/`originDomino` go negative once those edges
 shrink past the anchor (see *The field's anchor model*). Only the *decode* from `flatIndex` to the
-live `(row, col)` depends on the field's current `dominoes_per_row`; the anchor-relative meaning
+live `(row, col)` depends on the field's current `dominoesPerRow`; the anchor-relative meaning
 laid over it never does, which is what makes an id survive a resize. A future spiral/rings type
 must uphold the same contract for whatever coordinate scheme it uses — `restoreDominoColors`
 itself never interprets a cell id, only uses it as an opaque `Map` key, so any stable scheme

@@ -172,7 +172,7 @@ off, so a step's position *is* part of what it says. That is also why the `creat
 stores an index alongside the operation, exactly as `delete` does: undoing and redoing a creation
 has to put it back in the slot it came from, and appending would quietly reorder the recipe.
 
-Nothing under `operation-types/` imports from `src/` outside `dimensions.ts`. Keep it
+Nothing under `operation-types/` imports from `src/` outside `measurements.ts`. Keep it
 that way.
 
 `operations` is copy-on-write like the rest of this store — every action returns a new array rather

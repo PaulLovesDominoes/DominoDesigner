@@ -1,6 +1,13 @@
 import { RiGridFill } from "@remixicon/react";
 
-import { DOMINO_SIZE, type Position } from "../../../utils/dimensions";
+import { type Position } from "../../../utils/measurements";
+import type { DominoSize } from "../../../form-factors/base";
+import {
+  DEFAULT_FORM_FACTOR_ID,
+  getFormFactor,
+  getFormFactorSize,
+  type FormFactorId,
+} from "../../../form-factors/registry";
 import type { DDObjectBase, DDObjectTypeDefinition } from "../base";
 import type { Bounds } from "../../../types";
 import FieldElementEditor from "./editor";
@@ -12,7 +19,7 @@ import FieldElementModeller from "./modeller";
  *
  * A field is describable two ways — by its physical size, or by how many
  * dominoes it holds. The properties editor drives the counts (rows /
- * dominoes_per_row) and the spacings, and normalizeSize() derives the physical
+ * dominoesPerRow) and the spacings, and normalizeSize() derives the physical
  * size that holds them exactly. A physical size is named directly only at
  * creation (a drawn region) or by dragging the selection handles, and both of
  * those turn it back into counts — fitCountsThenSize and setBounds below.
@@ -30,18 +37,25 @@ import FieldElementModeller from "./modeller";
  */
 export interface FieldElementDDObject extends DDObjectBase {
   type: "fieldElement";
-  
+
+  /**
+   * Which kind of domino the field is made of — every domino in it is the same
+   * kind. Its measurements set the field's pitch, so the layout maths below
+   * reads them through `fieldDominoSize` rather than assuming any one size.
+   */
+  formFactor: FormFactorId;
+
   /** number of domino rows in the field */
   rows: number;
 
   /** number of dominoes per row */
-  dominoes_per_row: number;
+  dominoesPerRow: number;
   
-  /** millimetres of clear space between adjacent rows */
-  row_spacing: number;
-  
-  /** millimetres of clear space between adjacent dominoes within a row */
-  domino_spacing: number;
+  /** millimeters of clear space between adjacent rows */
+  rowSpacing: number;
+
+  /** millimeters of clear space between adjacent dominoes within a row */
+  dominoSpacing: number;
 
   /** Physical extent along X and Y, in millimetres, the size of the blue box selection overlay.
    * Always the actual, displayed, full size of the field. 
@@ -67,23 +81,25 @@ export interface FieldElementDDObject extends DDObjectBase {
    * Absolute build-plane mm position of the field's original creation
    * corner. Set once (create()/createFromRegion()) and shifted only by an
    * actual translation of the whole field — a move — never by a resize. layoutField
-   * (modeller.tsx) anchors every domino here (offset by originRow/originCol
-   * and the current row/col), which is why growing or shrinking from any
+   * (modeller.tsx) anchors every domino here (offset by originRow/originDomino
+   * and the domino's current row and place in its row), which is why growing or shrinking from any
    * edge never moves a domino that already existed.
    */
   anchorX: number;
   anchorY: number;
 
   /**
-   * The logical row/col number of the field's original row 0 / col 0. As an example,
-   * if the box grows down by two rows, then originRow = 2, meaning go up two rows
-   * to find the original row 0 when the field was created.
+   * How many rows, and how many dominoes in each row, sit before the field's
+   * original first row and first domino. As an example, if the box grows down
+   * by two rows, then originRow = 2, meaning go up two rows to find the
+   * original row 0 when the field was created. Likewise originDomino counts
+   * the dominoes added to the left of the original first domino.
    * 
    * This provides stable IDs for color memory, so that resizing can happen and
    * the colors don't shift around visually.
    */
   originRow: number;
-  originCol: number;
+  originDomino: number;
 }
 
 // ── Geometry ──
@@ -95,26 +111,36 @@ export interface FieldElementDDObject extends DDObjectBase {
 // reads across it during module initialisation. Never call these at module
 // scope.
 
+/** The measurements of a field's dominoes, from its form factor. */
+export const fieldDominoSize = (field: Pick<FieldElementDDObject, "formFactor">): DominoSize =>
+  getFormFactorSize(field.formFactor);
+
 /**
  * A row runs along +X and topples along it, so each domino presents its thin
  * edge down the row and its broad face across it — hence `thickness` sets the
  * pitch within a row and `width` sets it between rows.
  */
-export const pitchX = (domino_spacing: number) =>
-  DOMINO_SIZE.thickness + domino_spacing;
+export const pitchX = (size: DominoSize, dominoSpacing: number) =>
+  size.thickness + dominoSpacing;
 
-export const pitchY = (row_spacing: number) => DOMINO_SIZE.width + row_spacing;
+export const pitchY = (size: DominoSize, rowSpacing: number) => size.width + rowSpacing;
 
 /** The fields that say where a field's grid sits, independent of its box. */
 type GridAnchored = Pick<
   FieldElementDDObject,
-  "anchorX" | "anchorY" | "originRow" | "originCol" | "row_spacing" | "domino_spacing"
+  | "formFactor"
+  | "anchorX"
+  | "anchorY"
+  | "originRow"
+  | "originDomino"
+  | "rowSpacing"
+  | "dominoSpacing"
 >;
 
 /**
  * World mm of the grid's origin corner — where column 0's outer edge sits.
  *
- * `anchor - origin * pitch`, since originCol/originRow count how many columns
+ * `anchor - origin * pitch`, since originDomino/originRow count how many dominoes
  * and rows now sit *before* the anchor after a west/south handle-drag. This is
  * the single definition of where the grid is: normalizeField re-hugs the
  * boundary box to it, layoutField places every domino from it, and
@@ -122,10 +148,13 @@ type GridAnchored = Pick<
  * time — the three agreeing is what keeps a resize from moving existing
  * dominoes.
  */
-export const gridOriginWorld = (field: GridAnchored) => ({
-  x: field.anchorX - field.originCol * pitchX(field.domino_spacing),
-  y: field.anchorY - field.originRow * pitchY(field.row_spacing),
-});
+export const gridOriginWorld = (field: GridAnchored) => {
+  const size = fieldDominoSize(field);
+  return {
+    x: field.anchorX - field.originDomino * pitchX(size, field.dominoSpacing),
+    y: field.anchorY - field.originRow * pitchY(size, field.rowSpacing),
+  };
+};
 
 /**
  * Parent-relative mm of the row-0 / col-0 domino's *centre* — the grid's phase
@@ -139,9 +168,10 @@ export const gridBaseLocal = (
   field: GridAnchored & Pick<FieldElementDDObject, "position">,
 ) => {
   const origin = gridOriginWorld(field);
+  const size = fieldDominoSize(field);
   return {
-    x: origin.x + DOMINO_SIZE.thickness / 2 - field.position.x,
-    y: origin.y + DOMINO_SIZE.width / 2 - field.position.y,
+    x: origin.x + size.thickness / 2 - field.position.x,
+    y: origin.y + size.width / 2 - field.position.y,
   };
 };
 
@@ -223,35 +253,38 @@ const CELL_ID_MULT = 2 * CELL_ID_BIAS + 1;
  * rather than (0, 0).
  */
 const rowColOf = (field: FieldElementDDObject, flatIndex: number) => ({
-  row: Math.floor(flatIndex / field.dominoes_per_row),
-  col: flatIndex % field.dominoes_per_row,
+  row: Math.floor(flatIndex / field.dominoesPerRow),
+  col: flatIndex % field.dominoesPerRow,
 });
 
 /**
- * Spacings a new field starts with, whether it comes from create() or is drawn
- * on the build plane.
+ * The form factor and spacings a new field starts with, whether it comes from
+ * create() or is drawn on the build plane. The spacings are the form factor's
+ * own defaults, since a gap that suits a pro domino is far too wide for a mini.
  */
-const FIELD_DEFAULT_SPACING = {
-  // Deliberately one domino thickness of clear space between rows, not a
-  // literal that happens to match — if DOMINO_SIZE.thickness is ever corrected
-  // this default is meant to follow it.
-  row_spacing: DOMINO_SIZE.thickness,
-  domino_spacing: 8,
+const fieldDefaults = (formFactor: FormFactorId) => {
+  const { defaultSpacing } = getFormFactor(formFactor);
+  return {
+    formFactor,
+    rowSpacing: defaultSpacing.row,
+    dominoSpacing: defaultSpacing.domino,
+  };
 };
 
 /** The size↔counts fields the normalisation below is expressed over. */
 type FieldSize = Pick<
   FieldElementDDObject,
+  | "formFactor"
   | "width"
   | "height"
   | "rows"
-  | "dominoes_per_row"
-  | "row_spacing"
-  | "domino_spacing"
+  | "dominoesPerRow"
+  | "rowSpacing"
+  | "dominoSpacing"
 >;
 
 /**
- * Derive the physical size that holds the current rows & dominoes_per_row
+ * Derive the physical size that holds the current rows & dominoesPerRow
  * exactly. Every change made through the field properties editor runs through
  * this.
  *
@@ -260,13 +293,14 @@ type FieldSize = Pick<
  * below is the wrapper that has the whole field in hand and does both.
  */
 function normalizeSize<T extends FieldSize>(field: T): T {
-  const px = pitchX(field.domino_spacing);
-  const py = pitchY(field.row_spacing);
+  const size = fieldDominoSize(field);
+  const px = pitchX(size, field.dominoSpacing);
+  const py = pitchY(size, field.rowSpacing);
 
   return {
     ...field,
-    width: requiredSpan(field.dominoes_per_row, px, field.domino_spacing),
-    height: requiredSpan(field.rows, py, field.row_spacing),
+    width: requiredSpan(field.dominoesPerRow, px, field.dominoSpacing),
+    height: requiredSpan(field.rows, py, field.rowSpacing),
   };
 }
 
@@ -276,19 +310,20 @@ function normalizeSize<T extends FieldSize>(field: T): T {
  * stored counts-authoritative. 
  * 
  * This is only used on initial field creation, when the user draws a bounding
- * box for the field. It fits the row & dominoes_per_row to the size drawn, and
+ * box for the field. It fits the row & dominoesPerRow to the size drawn, and
  * then shrinks the normalizeSize() will shrink the bounding box so it exactly
  * fits the outline of the dominoes created.
  * 
  * Resizes done by dragging bounding-box handles will go through setBounds() below.
  */
 function fitCountsThenSize<T extends FieldSize>(field: T): T {
-  const px = pitchX(field.domino_spacing);
-  const py = pitchY(field.row_spacing);
+  const size = fieldDominoSize(field);
+  const px = pitchX(size, field.dominoSpacing);
+  const py = pitchY(size, field.rowSpacing);
   return normalizeSize({
     ...field,
-    dominoes_per_row: fitCount(field.width, px, field.domino_spacing),
-    rows: fitCount(field.height, py, field.row_spacing),
+    dominoesPerRow: fitCount(field.width, px, field.dominoSpacing),
+    rows: fitCount(field.height, py, field.rowSpacing),
   });
 }
 
@@ -301,7 +336,7 @@ function fitCountsThenSize<T extends FieldSize>(field: T): T {
  * height come from the counts, so the box's lower-left corner has to come from
  * the grid's own origin rather than stay pinned to the previous boundary: a
  * west/south handle-drag can leave a sub-pitch gap between the two (setBounds
- * only moves originCol/originRow at whole-pitch steps), and without this the
+ * only moves originDomino/originRow at whole-pitch steps), and without this the
  * next editor edit would shrink the box off its *far* edge, pushing the last
  * row or column outside a boundary whose dominoes must not move.
  *
@@ -327,20 +362,21 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
       type: "fieldElement",
       name: "Domino Field",
       rows: 0,
-      dominoes_per_row: 0,
-      ...FIELD_DEFAULT_SPACING,
+      dominoesPerRow: 0,
+      ...fieldDefaults(DEFAULT_FORM_FACTOR_ID),
       width: 300,
       height: 250,
       position: { x: 0, y: 0 },
       anchorX: 0,
       anchorY: 0,
       originRow: 0,
-      originCol: 0,
+      originDomino: 0,
     }),
 
   editor: FieldElementEditor,
   modeller: FieldElementModeller,
   dominoColorable: true,
+  dominoSize: fieldDominoSize,
 
   // Half the clear space on each side, so an expanded domino spans exactly one
   // pitch in each axis and the field tiles edge to edge with no gaps — which is
@@ -351,13 +387,13 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // A field with no spacing at all has nothing to grow into, and undefined is
   // what disables the Expand button for it.
   dominoExpansion: (field) =>
-    field.domino_spacing <= 0 && field.row_spacing <= 0
+    field.dominoSpacing <= 0 && field.rowSpacing <= 0
       ? undefined
       : {
-          x0: field.domino_spacing / 2,
-          x1: field.domino_spacing / 2,
-          y0: field.row_spacing / 2,
-          y1: field.row_spacing / 2,
+          x0: field.dominoSpacing / 2,
+          x1: field.dominoSpacing / 2,
+          y0: field.rowSpacing / 2,
+          y1: field.rowSpacing / 2,
           z0: 0,
           z1: 0,
         },
@@ -371,10 +407,10 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // 
   // This is easy for resizes the upper or right boundaries (just adding dominoes to the end of the field)
   // but becomes more complex when resizing the lower or left boundaries (these change
-  // the originCol and originRow values to allow for adding / removing columns or rows
+  // the originDomino and originRow values to allow for adding / removing dominoes or rows
   // along the lower/left boundaries).
   //
-  // Since originCol and originRow can be negative, a large CELL_ID_BIAS is added to ensure
+  // Since originDomino and originRow can be negative, a large CELL_ID_BIAS is added to ensure
   // that the domino ID itself is always positive.
   dominoCellId: (field, flatIndex) => {
     const { row, col } = rowColOf(field, flatIndex);
@@ -382,7 +418,7 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
     // the encoded values should equal zero when the row from the current layout
     // represents the original 0,0 position of the original layout.
     const encRow = row - field.originRow + CELL_ID_BIAS;
-    const encCol = col - field.originCol + CELL_ID_BIAS;
+    const encCol = col - field.originDomino + CELL_ID_BIAS;
     return encRow * CELL_ID_MULT + encCol;
   },
 
@@ -393,8 +429,8 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // rowColOf decode.
   dominoRowCol: rowColOf,
   dominoIndexAt: (field, row, col) =>
-    row >= 0 && row < field.rows && col >= 0 && col < field.dominoes_per_row
-      ? row * field.dominoes_per_row + col
+    row >= 0 && row < field.rows && col >= 0 && col < field.dominoesPerRow
+      ? row * field.dominoesPerRow + col
       : undefined,
 
   // Half a pitch, so the lattice carries a point on every domino's centre AND
@@ -403,14 +439,15 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // one, and either way the counts match — which is the whole point (see
   // snapShapePoint's contract in base.ts).
   //
-  // Deliberately NOT clamped to rows/dominoes_per_row. The lattice keeps going
+  // Deliberately NOT clamped to rows/dominoesPerRow. The lattice keeps going
   // past the field's own dominoes, because a shape's origin legitimately sits
   // outside it — a big circle whose arc just clips one edge is centred nowhere
   // near the field, and clamping would drag it back onto the boundary.
   snapShapePoint: (field, x, y) => {
     const base = gridBaseLocal(field);
-    const stepX = pitchX(field.domino_spacing) / 2;
-    const stepY = pitchY(field.row_spacing) / 2;
+    const size = fieldDominoSize(field);
+    const stepX = pitchX(size, field.dominoSpacing) / 2;
+    const stepY = pitchY(size, field.rowSpacing) / 2;
     return {
       x: base.x + Math.round((x - base.x) / stepX) * stepX,
       y: base.y + Math.round((y - base.y) / stepY) * stepY,
@@ -452,17 +489,17 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
       width: region.width,
       height: region.height,
       rows: 0,
-      dominoes_per_row: 0,
-      ...FIELD_DEFAULT_SPACING,
+      dominoesPerRow: 0,
+      ...fieldDefaults(DEFAULT_FORM_FACTOR_ID),
     });
-    if (fitted.rows < 1 || fitted.dominoes_per_row < 1) return undefined;
+    if (fitted.rows < 1 || fitted.dominoesPerRow < 1) return undefined;
 
     return {
       position: { x:region.x, y:region.y },
       anchorX: region.x,
       anchorY: region.y,
       originRow: 0,
-      originCol: 0,
+      originDomino: 0,
       ...fitted,
     };
   },
@@ -490,10 +527,11 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
       };
     }
 
-    const px = pitchX(field.domino_spacing);
-    const py = pitchY(field.row_spacing);
+    const size = fieldDominoSize(field);
+    const px = pitchX(size, field.dominoSpacing);
+    const py = pitchY(size, field.rowSpacing);
 
-    // Calculate the actual rows and columns which now fit within the new bounding box.
+    // Calculate the rows, and the dominoes per row, which now fit within the new bounding box.
     //
     // This is done first from the left/lower boundary to the anchor point, and then 
     // from the anchor point to the right/upper boundary, and then these are added together.
@@ -501,29 +539,29 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
     // Note that full px / px (domino width + spacing) are used for lower and left boundaries,
     // whereas upper and right boundaries can add a domino with just the width and no spacing.
 
-    const x_dist_to_anchor = field.anchorX - bounds.x
-    const dominos_X_to_anchor = signedFitCount(x_dist_to_anchor, px, 0);
-    const dominos_anchor_to_width = signedFitCount(bounds.width - x_dist_to_anchor, px, field.domino_spacing);
-    const dominoes_per_row = dominos_X_to_anchor + dominos_anchor_to_width;
+    const xDistanceToAnchor = field.anchorX - bounds.x;
+    const dominoesLeftOfAnchor = signedFitCount(xDistanceToAnchor, px, 0);
+    const dominoesRightOfAnchor = signedFitCount(bounds.width - xDistanceToAnchor, px, field.dominoSpacing);
+    const dominoesPerRow = dominoesLeftOfAnchor + dominoesRightOfAnchor;
 
-    const y_dist_to_anchor = field.anchorY - bounds.y;
-    const dominos_Y_to_anchor = signedFitCount(y_dist_to_anchor, py, 0);
-    const dominos_anchor_to_height = signedFitCount(bounds.height - y_dist_to_anchor, py, field.row_spacing);
-    const rows = dominos_Y_to_anchor + dominos_anchor_to_height;
+    const yDistanceToAnchor = field.anchorY - bounds.y;
+    const rowsBelowAnchor = signedFitCount(yDistanceToAnchor, py, 0);
+    const rowsAboveAnchor = signedFitCount(bounds.height - yDistanceToAnchor, py, field.rowSpacing);
+    const rows = rowsBelowAnchor + rowsAboveAnchor;
 
     // Too small to hold a domino — discard this drag frame (min-size guard,
     // exactly as createFromRegion does).
-    if (rows < 1 || dominoes_per_row < 1) return undefined;
+    if (rows < 1 || dominoesPerRow < 1) return undefined;
 
     // Note that when resized, the anchor positions do not change, only the position.(xy) position can change.
     return {
       width: bounds.width,
       height: bounds.height,
       position: { x:bounds.x, y:bounds.y },
-      dominoes_per_row,
+      dominoesPerRow,
       rows,
-      originCol: dominos_X_to_anchor,
-      originRow: dominos_Y_to_anchor,
+      originDomino: dominoesLeftOfAnchor,
+      originRow: rowsBelowAnchor,
     };
   },
 };

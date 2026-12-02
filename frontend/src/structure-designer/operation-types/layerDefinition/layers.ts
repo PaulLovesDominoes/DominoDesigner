@@ -1,4 +1,4 @@
-import { DOMINO_SIZE } from "../../../utils/dimensions";
+import { DOMINO_SIZE } from "../../../utils/measurements";
 import {
   DEFAULT_LAYER_HEIGHT_MM,
   LAYER_COUNT,

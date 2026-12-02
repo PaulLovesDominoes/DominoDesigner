@@ -1,4 +1,3 @@
-import { DOMINO_SIZE } from "../../../utils/dimensions";
 import { getDDObjectBounds, getDominoLayoutAnchor } from "../../object-types/registry";
 import type { DDObject } from "../../object-types/registry";
 import type { Bounds } from "../../../types";
@@ -92,7 +91,7 @@ export function imageMapRecordsEqual(
 
 // ── Z layering ────────────────────────────────────────────────────────────────
 //
-// A standing domino's base sits at z = 0 and its top at DOMINO_SIZE.length. The
+// A standing domino's base sits at z = 0 and its top at its length. The
 // camera looks straight down, so where the picture sits in z decides nothing
 // about how big it looks — only what hides what.
 //
@@ -104,22 +103,32 @@ export function imageMapRecordsEqual(
 // underlay.ts): they draw at the same size from directly above, since the camera
 // is orthographic and top-down, so the only thing that changes is which of them
 // the picture covers.
+//
+// Every height here is worked out from the edited element's own domino length,
+// since a picture is only ever laid over one element and a K-Plank stands many
+// times taller than a Micro. The gaps are a fixed fraction of that length for the
+// same reason: a fixed number of millimetres would be lost against the one and
+// swallow the other whole.
+
+/** How far a picture "above" clears the tops, and how far under a "below" picture an unpainted top sits. */
+const IMAGE_Z_GAP_FRACTION = 1 / 24;
 
 /** Where the picture sits with layer "above" — clear of every domino. */
-export const IMAGE_ABOVE_Z = DOMINO_SIZE.length + 2;
+const imageAboveZ = (dominoLength: number) => dominoLength * (1 + IMAGE_Z_GAP_FRACTION);
 
 /** Where the picture sits with layer "below" — under a full-height domino's top. */
-export const IMAGE_BELOW_Z = DOMINO_SIZE.length / 2;
+const imageBelowZ = (dominoLength: number) => dominoLength / 2;
 
 /**
  * The top an unpainted domino is squashed to while a "below" picture is showing.
- * A little under IMAGE_BELOW_Z, so the picture is unambiguously in front of it.
+ * A little under the picture, so the picture is unambiguously in front of it.
  */
-export const UNPAINTED_TOP_Z = IMAGE_BELOW_Z - 2;
+export const unpaintedTopZ = (dominoLength: number) =>
+  imageBelowZ(dominoLength) - dominoLength * IMAGE_Z_GAP_FRACTION;
 
-/** The z a picture draws at for a given layer. */
-export const imageLayerZ = (layer: ImageMapLayer) =>
-  layer === "above" ? IMAGE_ABOVE_Z : IMAGE_BELOW_Z;
+/** The z a picture draws at for a given layer, over dominoes of this length. */
+export const imageLayerZ = (layer: ImageMapLayer, dominoLength: number) =>
+  layer === "above" ? imageAboveZ(dominoLength) : imageBelowZ(dominoLength);
 
 // ── Placement ─────────────────────────────────────────────────────────────────
 

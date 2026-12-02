@@ -6,11 +6,11 @@ import { EdgesGeometry, PlaneGeometry, type Object3D, type Scene, type Raycaster
 import { useStore } from "../../store";
 import { isAddModifier } from "../../utils/platform";
 import { getDDObjectBounds, getSnapShapePoint } from "../object-types/registry";
-import type { DDObjectId, DominoExpansion } from "../object-types/base";
+import type { DDObjectId } from "../object-types/base";
 import type { Bounds } from "../../types";
-import { DOMINO_SIZE } from "../../utils/dimensions";
 import { useDominoDataStore } from "../dominoes/store";
-import { resolveDominoExpansion } from "../dominoes/expansion";
+import { resolveDominoHalfExtents } from "../dominoes/expansion";
+import type { DominoHalfExtents } from "../dominoes/footprint";
 import {
   HIDE_SWATCH_ID,
   UNASSIGNED_SWATCH_ID,
@@ -115,19 +115,20 @@ interface Rect {
 
 /**
  * A domino's footprint on the build plane, parent-relative. Every hit test below
- * measures against this rather than DOMINO_SIZE directly, so it follows the
+ * measures against this, with `half` from dominoes/expansion.ts's
+ * resolveDominoHalfExtents, so it follows both the element's form factor and the
  * Expand toggle: a domino drawn oversized must be selectable at the size it is
- * drawn, or the rubber band visibly cuts through one without taking it.
- * `expansion` is per side, hence four terms rather than two half-extents.
+ * drawn, or the rubber band visibly cuts through one without taking it. `half`
+ * is per side, hence four terms rather than two.
  */
-function footprint(data: DominoData, i: number, expansion: DominoExpansion) {
+function footprint(data: DominoData, i: number, half: DominoHalfExtents) {
   const x = data.positions[3 * i];
   const y = data.positions[3 * i + 1];
   return {
-    minX: x - DOMINO_SIZE.thickness / 2 - expansion.x0,
-    maxX: x + DOMINO_SIZE.thickness / 2 + expansion.x1,
-    minY: y - DOMINO_SIZE.width / 2 - expansion.y0,
-    maxY: y + DOMINO_SIZE.width / 2 + expansion.y1,
+    minX: x - half.left,
+    maxX: x + half.right,
+    minY: y - half.down,
+    maxY: y + half.up,
   };
 }
 
@@ -143,17 +144,17 @@ function footprint(data: DominoData, i: number, expansion: DominoExpansion) {
  * drag against it.
  *
  * Two details `extent` leaves to the caller. It reports the bounding box of
- * domino *centres*, so the half-extent and expansion padding are added here —
- * and padding a centres-box is only the same as unioning every domino's own
- * `footprint` because every domino in an element is drawn the same size
- * (DOMINO_SIZE is global, expansion is per element). That is the assumption
+ * domino *centres*, so each domino's half-extents are added here — and padding
+ * a centres-box is only the same as unioning every domino's own `footprint`
+ * because every domino in an element is drawn the same size (one form factor
+ * per element, and expansion is per element). That is the assumption
  * `footprint` already makes by ignoring `orientations`; if a type ever mixes
  * orientations, both need revisiting together.
  */
 function modeOutlineRect(
   bounds: Bounds,
   data: DominoData | undefined,
-  expansion: DominoExpansion,
+  half: DominoHalfExtents,
 ): Bounds {
   const e = data && extent(data);
   if (!e) {
@@ -166,10 +167,10 @@ function modeOutlineRect(
   }
   // DominoData positions are parent-relative, so bounds.x/y (the element's
   // position) is what puts them back into world coordinates.
-  const padX0 = DOMINO_SIZE.thickness / 2 + expansion.x0 + MODE_OUTLINE_MARGIN;
-  const padX1 = DOMINO_SIZE.thickness / 2 + expansion.x1 + MODE_OUTLINE_MARGIN;
-  const padY0 = DOMINO_SIZE.width / 2 + expansion.y0 + MODE_OUTLINE_MARGIN;
-  const padY1 = DOMINO_SIZE.width / 2 + expansion.y1 + MODE_OUTLINE_MARGIN;
+  const padX0 = half.left + MODE_OUTLINE_MARGIN;
+  const padX1 = half.right + MODE_OUTLINE_MARGIN;
+  const padY0 = half.down + MODE_OUTLINE_MARGIN;
+  const padY1 = half.up + MODE_OUTLINE_MARGIN;
   return {
     x: bounds.x + e.x - padX0,
     y: bounds.y + e.y - padY0,
@@ -179,10 +180,10 @@ function modeOutlineRect(
 }
 
 /** Full-containment test: every domino whose own footprint fits inside `rect`. */
-function enclosedIndices(data: DominoData, rect: Rect, expansion: DominoExpansion): number[] {
+function enclosedIndices(data: DominoData, rect: Rect, half: DominoHalfExtents): number[] {
   const result: number[] = [];
   for (let i = 0; i < data.count; i++) {
-    const f = footprint(data, i, expansion);
+    const f = footprint(data, i, half);
     if (f.minX >= rect.minX && f.maxX <= rect.maxX && f.minY >= rect.minY && f.maxY <= rect.maxY) {
       result.push(i);
     }
@@ -200,10 +201,10 @@ function enclosedIndices(data: DominoData, rect: Rect, expansion: DominoExpansio
  * dominoes' own boundaries, so an intersection test there would let neighbours
  * on the far side of a tight pitch bleed in.
  */
-function touchedIndices(data: DominoData, rect: Rect, expansion: DominoExpansion): number[] {
+function touchedIndices(data: DominoData, rect: Rect, half: DominoHalfExtents): number[] {
   const result: number[] = [];
   for (let i = 0; i < data.count; i++) {
-    const f = footprint(data, i, expansion);
+    const f = footprint(data, i, half);
     if (f.maxX >= rect.minX && f.minX <= rect.maxX && f.maxY >= rect.minY && f.minY <= rect.maxY) {
       result.push(i);
     }
@@ -216,10 +217,10 @@ function rectFromIndices(
   data: DominoData,
   i1: number,
   i2: number,
-  expansion: DominoExpansion,
+  half: DominoHalfExtents,
 ): Rect {
-  const a = footprint(data, i1, expansion);
-  const b = footprint(data, i2, expansion);
+  const a = footprint(data, i1, half);
+  const b = footprint(data, i2, half);
   return {
     minX: Math.min(a.minX, b.minX),
     maxX: Math.max(a.maxX, b.maxX),
@@ -255,16 +256,16 @@ function recomputeFromRect(
   baseSelection: Set<number>,
   selectionFixedCornerIndex: number,
   selectionMovingCornerIndex: number,
-  expansion: DominoExpansion,
+  half: DominoHalfExtents,
 ): Set<number> {
   const rect = rectFromIndices(
     data,
     selectionFixedCornerIndex,
     selectionMovingCornerIndex,
-    expansion,
+    half,
   );
   const selected = new Set(baseSelection);
-  for (const i of enclosedIndices(data, rect, expansion)) selected.add(i);
+  for (const i of enclosedIndices(data, rect, half)) selected.add(i);
   return selected;
 }
 
@@ -491,7 +492,7 @@ export default function DominoColoringTool() {
         ? modeOutlineRect(
             fieldBounds,
             useDominoDataStore.getState().get(dominoColoringId),
-            resolveDominoExpansion(dominoColoringId),
+            resolveDominoHalfExtents(dominoColoringId),
           )
         : null,
     // dataVersion/dominoExpanded/editedDDObject are deliberate deps despite not
@@ -703,7 +704,7 @@ export default function DominoColoringTool() {
         entry.baseSelection,
         entry.selectionFixedCornerIndex,
         nextMovingCorner,
-        resolveDominoExpansion(dominoColoringId),
+        resolveDominoHalfExtents(dominoColoringId),
       );
       useDominoSelectionStore.getState().replace(dominoColoringId, {
         selected,
@@ -1166,7 +1167,7 @@ export default function DominoColoringTool() {
       minY: Math.min(startLocal.y, endLocal.y),
       maxY: Math.max(startLocal.y, endLocal.y),
     };
-    const touched = touchedIndices(data, rect, resolveDominoExpansion(dominoColoringId));
+    const touched = touchedIndices(data, rect, resolveDominoHalfExtents(dominoColoringId));
     if (!force && g.lastIndices && sameIndices(touched, g.lastIndices)) return null;
     g.lastIndices = touched;
 

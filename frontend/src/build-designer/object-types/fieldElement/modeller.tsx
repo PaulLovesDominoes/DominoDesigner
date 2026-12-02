@@ -5,7 +5,13 @@ import { DominoModeller } from "../../dominoes/modeller";
 import { useDominoDataStore } from "../../dominoes/store";
 import { restoreDominoColors } from "../../dominoes/colorMemory";
 import type { DDObjectModellerProps } from "../base";
-import { gridBaseLocal, pitchX, pitchY, type FieldElementDDObject } from "./object-model";
+import {
+  fieldDominoSize,
+  gridBaseLocal,
+  pitchX,
+  pitchY,
+  type FieldElementDDObject,
+} from "./object-model";
 
 /**
  * The field-specific half of the domino system: it decides *where* a field's
@@ -21,19 +27,20 @@ import { gridBaseLocal, pitchX, pitchY, type FieldElementDDObject } from "./obje
  */
 type FieldLayout = Pick<
   FieldElementDDObject,
-  | "rows" | "dominoes_per_row" | "row_spacing" | "domino_spacing"
-  | "position" | "anchorX" | "anchorY" | "originRow" | "originCol"
+  | "formFactor" | "rows" | "dominoesPerRow" | "rowSpacing" | "dominoSpacing"
+  | "position" | "anchorX" | "anchorY" | "originRow" | "originDomino"
 >;
 
 function layoutField(field: FieldLayout): DominoData {
-  const { rows, dominoes_per_row, row_spacing, domino_spacing } = field;
-  const data = generateDominoes(rows * dominoes_per_row);
+  const { rows, dominoesPerRow, rowSpacing, dominoSpacing } = field;
+  const data = generateDominoes(rows * dominoesPerRow);
 
-  const px = pitchX(domino_spacing);
-  const py = pitchY(row_spacing);
+  const size = fieldDominoSize(field);
+  const px = pitchX(size, dominoSpacing);
+  const py = pitchY(size, rowSpacing);
 
   // Where the row 0 / col 0 domino goes. Anchored to anchorX/anchorY offset by
-  // originCol/originRow — how many columns/rows now sit before the anchor after
+  // originDomino/originRow — how many dominoes/rows now sit before the anchor after
   // bottom/left handle-drags — and NOT to `position`, which is only the
   // boundary rectangle. That is exactly what keeps an existing domino still
   // while the box is resized around it. gridBaseLocal is the shared definition,
@@ -42,7 +49,7 @@ function layoutField(field: FieldLayout): DominoData {
 
   let i = 0;
   for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < dominoes_per_row; col++) {
+    for (let col = 0; col < dominoesPerRow; col++) {
       // z stays 0 — unused this version. Orientation is left at the
       // generated default (STANDING).
       data.positions[3 * i] = baseX + col * px;
@@ -65,8 +72,8 @@ export default function FieldElementModeller({
   const put = useDominoDataStore((s) => s.put);
 
   const {
-    id, rows, dominoes_per_row, row_spacing, domino_spacing,
-    position, anchorX, anchorY, originRow, originCol,
+    id, formFactor, rows, dominoesPerRow, rowSpacing, dominoSpacing,
+    position, anchorX, anchorY, originRow, originDomino,
   } = ddObject;
 
   // Regenerate the dominoes whenever the field changes. `ddObject` alone is the
@@ -80,8 +87,8 @@ export default function FieldElementModeller({
   // handling.
   useEffect(() => {
     const data = layoutField({
-      rows, dominoes_per_row, row_spacing, domino_spacing,
-      position, anchorX, anchorY, originRow, originCol,
+      formFactor, rows, dominoesPerRow, rowSpacing, dominoSpacing,
+      position, anchorX, anchorY, originRow, originDomino,
     });
     // Restores colorIds for any cell this field has painted before (surviving
     // a screen-switch remount, a resize, or an undo/redo of either) — see
