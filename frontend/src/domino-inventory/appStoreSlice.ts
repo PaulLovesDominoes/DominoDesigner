@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
 
 import type { AppState } from "../store";
+import { FORM_FACTOR_IDS } from "../form-factors/registry";
 import {
   createSeedInventory,
   modeDefault,
@@ -31,7 +32,13 @@ export interface InventorySlice {
   // ddObjects, nothing here needs O(1) id-keyed lookup or parent/child
   // bookkeeping. Ephemeral: reseeded fresh every load, like the rest of the store.
   inventoryEntries: InventoryEntry[];
-  // Next counter value for minting "INV-#" ids.
+  /**
+   * Next counter value for minting "INV-#" ids. It only ever goes up — deleting
+   * a colour never hands its number back — because dominoes on the build plane
+   * hold colour numbers, and a reissued number would recolour them. That makes
+   * it state in its own right rather than something derivable from the entries,
+   * so it is what any future saved inventory must store alongside them.
+   */
   nextInventoryNumber: number;
   // Prepend a new entry at the top with the spec's defaults; dropdown fields
   // default to the current mode across existing entries.
@@ -92,6 +99,7 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
           active: true,
           colorName: "New Color",
           color: NEW_ENTRY_COLOR,
+          formFactor: modeDefault(s.inventoryEntries, "formFactor", FORM_FACTOR_IDS),
           material: modeDefault(s.inventoryEntries, "material", MATERIAL_OPTIONS),
           finish: modeDefault(s.inventoryEntries, "finish", FINISH_OPTIONS),
           brand: modeDefault(s.inventoryEntries, "brand", BRAND_OPTIONS),

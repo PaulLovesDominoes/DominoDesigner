@@ -1,6 +1,6 @@
 import { RiGridFill } from "@remixicon/react";
 
-import { type Position } from "../../../utils/measurements";
+import type { Bounds, Position } from "../../../types";
 import type { DominoSize } from "../../../form-factors/base";
 import {
   DEFAULT_FORM_FACTOR_ID,
@@ -9,7 +9,6 @@ import {
   type FormFactorId,
 } from "../../../form-factors/registry";
 import type { DDObjectBase, DDObjectTypeDefinition } from "../base";
-import type { Bounds } from "../../../types";
 import FieldElementEditor from "./editor";
 import FieldElementModeller from "./modeller";
 
@@ -350,6 +349,40 @@ export const normalizeField = (field: FieldElementDDObject): FieldElementDDObjec
   return { ...sized, position: gridOriginWorld(sized) };
 };
 
+/**
+ * A field still being created, redrawn in another form factor: that form
+ * factor's own default spacings, and the counts fitted afresh to `drawn`, the
+ * rectangle the user drew — the size they drew is what they meant.
+ *
+ * Only for the dialog that opens straight after a field is drawn. An existing
+ * field's form factor cannot be changed, because its colors belong to the old
+ * form factor's inventory entries; choosing the size is part of creating it.
+ *
+ * Fits to `drawn` rather than the field's current box, which has already been
+ * shrunk to the previous form factor's grid: fitting to that each time would
+ * shrink the field a little more with every change. At least one row of one
+ * domino is kept, so a rectangle too small for the new form factor still
+ * leaves a field to see. The anchor and origins are a new field's, so the grid
+ * still starts at the drawn corner.
+ */
+export const refitFieldFormFactor = (
+  field: FieldElementDDObject,
+  formFactor: FormFactorId,
+  drawn: Bounds,
+): FieldElementDDObject => {
+  const fitted = fitCountsThenSize({
+    ...field,
+    ...fieldDefaults(formFactor),
+    width: drawn.width,
+    height: drawn.height,
+  });
+  return normalizeField({
+    ...fitted,
+    rows: Math.max(1, fitted.rows),
+    dominoesPerRow: Math.max(1, fitted.dominoesPerRow),
+  });
+};
+
 export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject> = {
   type: "fieldElement",
   icon: RiGridFill,
@@ -376,7 +409,7 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   editor: FieldElementEditor,
   modeller: FieldElementModeller,
   dominoColorable: true,
-  dominoSize: fieldDominoSize,
+  dominoFormFactor: (field) => field.formFactor,
 
   // Half the clear space on each side, so an expanded domino spans exactly one
   // pitch in each axis and the field tiles edge to edge with no gaps — which is
@@ -484,13 +517,13 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // position of the 0,0 domino and also the lower-left hand point of the original
   // bounding box, where the field will always start when created.
 
-  createFromRegion: (region: Bounds) => {
+  createFromRegion: (region, { formFactor }) => {
     const fitted = fitCountsThenSize({
       width: region.width,
       height: region.height,
       rows: 0,
       dominoesPerRow: 0,
-      ...fieldDefaults(DEFAULT_FORM_FACTOR_ID),
+      ...fieldDefaults(formFactor),
     });
     if (fitted.rows < 1 || fitted.dominoesPerRow < 1) return undefined;
 

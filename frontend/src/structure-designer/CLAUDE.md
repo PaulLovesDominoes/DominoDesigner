@@ -172,8 +172,15 @@ off, so a step's position *is* part of what it says. That is also why the `creat
 stores an index alongside the operation, exactly as `delete` does: undoing and redoing a creation
 has to put it back in the slot it came from, and appending would quietly reorder the recipe.
 
-Nothing under `operation-types/` imports from `src/` outside `measurements.ts`. Keep it
-that way.
+Nothing under `operation-types/` imports from `src/` outside this folder, except through
+`constants.ts`, which reads the domino's measurements from the shared `form-factors/` registry.
+Keep it that way.
+
+**This screen is built for one form factor, pro.** `constants.ts`'s `STRUCTURE_FORM_FACTOR` names
+it and `DOMINO_SIZE` is its measurements, so every orientation, junction spacing and layer height
+follows from those two. Three-dimensional structures are built from pro dominoes, which is why it
+is fixed rather than a property; if a structure ever needs another form factor, that constant is
+where it becomes one.
 
 `operations` is copy-on-write like the rest of this store — every action returns a new array rather
 than mutating one — which is what makes it usable as a `useMemo` dependency (see *Layer heights*).

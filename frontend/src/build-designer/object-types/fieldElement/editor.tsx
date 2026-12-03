@@ -1,48 +1,82 @@
+import { useMemo } from "react";
+
 import {
   NumberField,
   ReadOnlyField,
   SelectField,
 } from "../../../components/PropertyFields";
+import { useStore } from "../../../store";
+import type { SpacingPreset } from "../../../form-factors/base";
+import {
+  FORM_FACTOR_IDS,
+  getFormFactor,
+  getFormFactorLabel,
+} from "../../../form-factors/registry";
+import { inventoryFormFactors } from "../../../domino-inventory/object-model";
 import type { DDObjectEditorProps } from "../base";
-import { 
+import {
   normalizeField,
-  type FieldElementDDObject } from "./object-model";
+  refitFieldFormFactor,
+  type FieldElementDDObject,
+} from "./object-model";
 
 /**
- * Standard domino spacings (mm of clear gap), offered as a pull-down over the
- * raw "Domino spacing" number below. These are UI presets, not layout geometry —
- * they map a friendly name onto a `dominoSpacing` value and nothing more, so
- * they live with the editor rather than the object model.
+ * What the (?) beside Domino Size explains. The inventory calls the same thing
+ * "Size", so this names that column to say where to go.
  */
-const SPACING_PRESETS = [
-  { name: "Lego", value: 8 },
-  { name: "H5", value: 8.5 },
-  { name: "H5-Disney", value: 12.5 },
-  { name: "Bulk", value: 12.75 },
-] as const;
+const FORM_FACTOR_EXPLANATION =
+  "Only domino sizes which are in your inventory are available to be selected. To build with another " +
+  "domino size, add some dominoes in that size to your inventory (its Size column).\n\n" +
+  "Once created, the domino size is fixed for the field " +
+  "(at least for now).";
 
 const CUSTOM = "Custom";
 
-const PRESET_OPTIONS = [...SPACING_PRESETS.map((p) => p.name), CUSTOM];
 // dominoSpacing is a float; compare with a tolerance rather than for equality.
-
 const SPACING_EPS = 1e-6;
 
-/** The preset matching a spacing, or "Custom" when none does. */
-const presetFor = (spacing: number) =>
-  SPACING_PRESETS.find((p) => Math.abs(p.value - spacing) < SPACING_EPS)?.name ??
-  CUSTOM;
+/** The template matching a spacing, or "Custom" when none does. */
+const presetFor = (presets: readonly SpacingPreset[], spacing: number) =>
+  presets.find((p) => Math.abs(p.value - spacing) < SPACING_EPS)?.name ?? CUSTOM;
 
 /**
  * Property controls for a domino field. Reached only through
  * fieldElementDefinition.editor. Every control previews live on the canvas.
  *
- * A field is described by domino counts and domino spacing.
+ * A field is described by its form factor (which kind of domino it is made of),
+ * its domino counts and its domino spacing. Labeled as "Domino Size".
+ *
+ * Unlike most editors this one reads the app store directly, for three things
+ * its `ddObject` cannot tell it: whether the dialog is creating the field (the
+ * only time its form factor can be chosen), the rectangle that was drawn, and
+ * which form factors the inventory has colors in. The store reaches this module
+ * through the type registry, so the two import each other — harmless, because
+ * the store is only read while rendering, never as the modules load.
  */
 export default function FieldElementEditor({
   ddObject,
   update,
 }: DDObjectEditorProps<FieldElementDDObject>) {
+  const creating = useStore((s) => s.creatingDDObjectId === ddObject.id);
+  const creationRegion = useStore((s) => s.creationRegion);
+  const inventoryEntries = useStore((s) => s.inventoryEntries);
+  const setNewElementFormFactor = useStore((s) => s.setNewElementFormFactor);
+
+  // Memoized: a selector returning this fresh Set would re-render forever.
+  const formFactorsWithColors = useMemo(
+    () => new Set(inventoryFormFactors(inventoryEntries)),
+    [inventoryEntries],
+  );
+
+  // The Template dropdown's choices belong to the form factor: a gap that suits
+  // a pro domino is wrong for a mini. They are UI presets, not layout geometry —
+  // they map a friendly name onto a `dominoSpacing` value and nothing more.
+  const { spacingPresets } = getFormFactor(ddObject.formFactor);
+  const presetOptions = useMemo(
+    () => [...spacingPresets.map((p) => p.name), CUSTOM],
+    [spacingPresets],
+  );
+
   // Every edit goes through normalizeField, so the store never holds a field
   // whose size and counts disagree.
   const set = (patch: Partial<FieldElementDDObject>) =>
@@ -50,6 +84,35 @@ export default function FieldElementEditor({
 
   return (
     <>
+      {/* Chosen only while creating. An existing field's colors belong to its
+          form factor's inventory entries, so changing it afterwards would leave
+          them meaning nothing — an edit shows the form factor as plain text. */}
+      {creating ? (
+        <SelectField
+          label="Domino Size"
+          value={ddObject.formFactor}
+          options={FORM_FACTOR_IDS}
+          labelOf={getFormFactorLabel}
+          // The field's own form factor stays choosable even if the inventory
+          // has since lost its colors, or the dropdown would show a blank.
+          isOptionDisabled={(id) =>
+            id !== ddObject.formFactor && !formFactorsWithColors.has(id)
+          }
+          explanation={FORM_FACTOR_EXPLANATION}
+          onChange={(formFactor) => {
+            // Remembered, so the next field drawn starts with the same one.
+            setNewElementFormFactor(formFactor);
+            update(
+              creationRegion
+                ? refitFieldFormFactor(ddObject, formFactor, creationRegion)
+                : normalizeField({ ...ddObject, formFactor }),
+            );
+          }}
+        />
+      ) : (
+        <ReadOnlyField label="Domino Size" value={getFormFactorLabel(ddObject.formFactor)} />
+      )}
+
       <NumberField
         label="Rows"
         value={ddObject.rows}
@@ -82,18 +145,22 @@ export default function FieldElementEditor({
         float
         onChange={(rowSpacing) => set({ rowSpacing })}
       />
-      {/* Selecting a preset writes its spacing; the selection is derived from
+      {/* Selecting a template writes its spacing; the selection is derived from
           the current spacing, so typing a value below flips this to match (or to
-          "Custom"). Choosing "Custom" is a no-op — it only ever displays. */}
-      <SelectField
-        label="Template"
-        value={presetFor(ddObject.dominoSpacing)}
-        options={PRESET_OPTIONS}
-        onChange={(name) => {
-          const preset = SPACING_PRESETS.find((p) => p.name === name);
-          if (preset) set({ dominoSpacing: preset.value });
-        }}
-      />
+          "Custom"). Choosing "Custom" is a no-op — it only ever displays. A form
+          factor with no templates gets no dropdown, since "Custom" alone would
+          offer nothing to choose. */}
+      {spacingPresets.length > 0 && (
+        <SelectField
+          label="Template"
+          value={presetFor(spacingPresets, ddObject.dominoSpacing)}
+          options={presetOptions}
+          onChange={(name) => {
+            const preset = spacingPresets.find((p) => p.name === name);
+            if (preset) set({ dominoSpacing: preset.value });
+          }}
+        />
+      )}
       <NumberField
         label="Domino spacing"
         value={ddObject.dominoSpacing}
@@ -101,8 +168,6 @@ export default function FieldElementEditor({
         float
         onChange={(dominoSpacing) => set({ dominoSpacing })}
       />
-
-
     </>
   );
 }

@@ -1,4 +1,9 @@
-import type { InventoryEntry, InventoryEntryId } from "../../../domino-inventory/object-model";
+import {
+  colorableInventoryEntries,
+  type InventoryEntry,
+  type InventoryEntryId,
+} from "../../../domino-inventory/object-model";
+import type { FormFactorId } from "../../../form-factors/registry";
 
 /**
  * Which inventory colours a mapping run is allowed to choose from.
@@ -39,15 +44,19 @@ export function isImageMapColorPicked(
  * hands the result to the metric's prepare(). Working it out in one place is
  * what stops a greyed-out button and an empty run disagreeing about why.
  *
+ * It starts from the colours usable on the element at all — active, and in its
+ * `formFactor` (colorableInventoryEntries) — and only then applies the user's
+ * Use Colors choice, so a run over a Lion field can only ever pick Lion colours.
  * `active` is filtered here as well as inside every metric's prepare(), so a
  * palette that looks non-empty here can never come out empty there.
  */
 export function imageMapPaletteEntries(
   entries: readonly InventoryEntry[],
+  formFactor: FormFactorId,
   scope: ImageMapColorScope,
   excluded: ImageMapExcludedColorIds,
 ): InventoryEntry[] {
-  return entries.filter(
-    (entry) => entry.active && (scope === "all" || isImageMapColorPicked(excluded, entry.id)),
+  return colorableInventoryEntries(entries, formFactor).filter(
+    (entry) => scope === "all" || isImageMapColorPicked(excluded, entry.id),
   );
 }

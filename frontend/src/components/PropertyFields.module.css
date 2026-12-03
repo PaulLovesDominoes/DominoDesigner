@@ -140,6 +140,34 @@
 }
 
 /*
+ * SelectField's "why are some of these greyed out" button. A plain round "?"
+ * rather than an icon, matching the one the image map panel puts beside its
+ * count: at this size a glyph would be indistinguishable from the punctuation,
+ * and this is the shape people already read as "explain this".
+ */
+.helpButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+
+.helpButton:hover {
+  background: var(--color-chrome-2);
+  color: var(--color-text);
+}
+
+/*
  * A tick box. `accent-color` recolors the native control's checked fill without
  * having to rebuild it out of a hidden input and a styled box, which is the only
  * other way to get it off the browser's default blue.

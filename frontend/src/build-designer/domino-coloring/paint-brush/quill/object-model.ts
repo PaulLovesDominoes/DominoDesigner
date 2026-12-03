@@ -15,7 +15,7 @@ import QuillBrushPreview from "./preview";
  * scaled-up pencil: dragging along the nib's own direction leaves a hairline,
  * dragging across it leaves a broad mark, and that contrast is the same whether
  * the nib is small or large. A little wider than a domino's 7.5mm thin
- * dimension (see measurements.ts) so a hairline stroke reliably takes the row it
+ * dimension (see form-factors/registry.ts) so a hairline stroke reliably takes the row it
  * passes through rather than threading between two.
  *
  * It is also why this brush's sizes start higher than the pencil's: a length

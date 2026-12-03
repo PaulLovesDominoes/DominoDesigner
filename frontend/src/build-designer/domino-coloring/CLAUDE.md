@@ -77,7 +77,11 @@ hit. Four deliberate things:
   over the same spot misses. It returns a zeroed record rather than `null` so neither per-domino
   loop needs a branch, and it is **imperative on purpose**: it builds a fresh object, so using it as
   a `useStore` selector is the `useShallow` trap. Subscribe to
-  `dominoExpanded`/`dominoColoringId`/`ddObjects[id]` and call it.
+  `dominoExpanded`/`dominoColoringId`/`ddObjects[id]` and call it. The tool reads it through
+  `resolveDominoHalfExtents` (same file), which adds half the element's own domino size — every
+  hit test, and the mode outline, takes one per-side half-extent rather than adding a size by hand.
+  **There is no single domino size**: it comes from the element's form factor
+  (`getDominoSize(ddObject)`), so a Mini field and a K-Plank field are hit-tested at their own sizes.
 - **Growth is per-instance, never a geometry rebuild** — a scale in the fill's `instanceMatrix`
   plus a centre shift, and the vec3 `aScale` on the outline. Rebuilding either geometry would
   remount the `InstancedMesh` on every toggle. The centre shift is what makes asymmetric growth
@@ -202,7 +206,10 @@ mode gives it two further states, dropping the specials and carets and either do
 picking a mapping palette (see `image-map/CLAUDE.md`'s *Which colours a run may use*).
 
 **A swatch is anything the panel offers as a click target**, and the abstraction is the point:
-`Hide` and `Unassigned` sit above one swatch per **active** inventory entry, and everything
+`Hide` and `Unassigned` sit above one swatch per inventory entry **usable on the element** —
+active, and in the element's form factor (`colorableInventoryEntries`, which the shortcut keys and
+an image-mapping palette also read, so no route can offer a colour the element cannot be built
+in) — and everything
 downstream — the selected swatch, the apply, the menus, the highlight — is keyed by
 `DominoSwatchId` so none of it branches on which kind it holds. Only three things distinguish the
 specials: no hover tip, labels naming keys rather than typeable shortcuts, and `Unhide` in Hide's

@@ -94,8 +94,9 @@ under `src/` is shared.
 | `help/`, `icons/` | the help topic system and the hand-drawn icon set |
 | `structure-designer/` | the second design surface, deliberately independent of the rest |
 
-`utils/` holds the small helpers both designers use — `measurements.ts`, `platform.ts`,
-`RightDragGesture.tsx` and the colour, CSV, download and unit helpers.
+`utils/` holds the small helpers both designers use — `platform.ts`, `RightDragGesture.tsx` and
+the colour, CSV, download and unit helpers. `form-factors/` is the registry of domino form factors
+(pro, mini, plank and so on) and their measurements, read by the inventory and both designers.
 
 ## Domain conventions
 
@@ -115,7 +116,14 @@ These are load-bearing for correctness and are easy to get backwards:
 - A domino's measurements come from its **form factor** (`src/form-factors/`), and every
   domino-producing element has exactly one. In the Build Designer, ask the element through the
   registry's `getDominoSize(ddObject)` rather than assuming any one size; never hard-code one.
-  (See the global code-style rule on not restating constants in comments/docs.)
+  (See the global code-style rule on not restating constants in comments/docs.) **Names:** the
+  code and the design document say `formFactor` for *which kind* of domino, and keep "size" for its
+  measurements in mm; on screen the same thing is called "Size" (the inventory) or "Domino Size"
+  (a field's dialog), because "form factor" means nothing to most builders.
+- **An inventory color belongs to one form factor, and an element is colored only from its own.**
+  `colorableInventoryEntries` (`domino-inventory/object-model.ts`) is the one filter every
+  coloring route reads. An element's form factor is chosen when it is created and cannot be
+  changed afterwards, since its colors would then mean nothing.
 
 ## Architecture
 

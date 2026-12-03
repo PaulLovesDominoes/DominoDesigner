@@ -1,6 +1,7 @@
 import { useStore } from "../../store";
 import { useDominoSelectionStore } from "./selectionStore";
 import { canPasteDominoColors } from "./rowColPaste";
+import { getDominoFormFactor } from "../object-types/registry";
 import type { ClipboardItem, CutCopyHandler, PasteHandler } from "../../clipboard/object-model";
 
 /** Is there a domino selection to act on right now? */
@@ -41,9 +42,17 @@ export function makeDominoColorClipboardHandlers(): {
       if (!hasSelection()) return false;
       const s = useStore.getState();
       const ddObject = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
+      if (!ddObject) return false;
+      // The copied colours are inventory entries of the source's form factor,
+      // which mean nothing on an element of another one — a pro red is not a
+      // Lion red. Refused outright rather than translated: Paste is simply
+      // unavailable, the same as for an element that cannot take colours.
+      if (getDominoFormFactor(item.sourceDDObject) !== getDominoFormFactor(ddObject)) {
+        return false;
+      }
       // Capability, not type: any element declaring a row/col mapping can
       // receive this, whatever kind of element produced it.
-      return !!ddObject && canPasteDominoColors(ddObject);
+      return canPasteDominoColors(ddObject);
     },
     paste: (item: ClipboardItem) => {
       if (item.type !== "dominoColors") return;

@@ -76,7 +76,7 @@ This chooses how "closest color" is decided. Different answers suit different pi
 
 -  **Greyscale** uses only the black, white and grey dominoes in your inventory, matching each patch of the picture on lightness alone.
 
-Only colors marked **active** in your inventory are ever used, and you can narrow that further by choosing colors for image mapping.
+Only colors marked **active** in your inventory, and in the element's form factor (the inventory's **Size**), are ever used, and you can narrow that further by choosing colors for image mapping.
 
 ## Choosing Colors to Use for Image Mapping
 

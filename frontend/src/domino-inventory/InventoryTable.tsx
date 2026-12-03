@@ -9,10 +9,15 @@ import {
   SelectCell,
   TextCell,
 } from "./TableCells";
+import { FORM_FACTOR_IDS } from "../form-factors/registry";
 import {
   BRAND_OPTIONS,
   FINISH_OPTIONS,
   MATERIAL_OPTIONS,
+  brandLabel,
+  finishLabel,
+  formFactorLabel,
+  materialLabel,
   sortInventoryEntries,
   type InventoryEntry,
   type InventoryEntryId,
@@ -92,8 +97,18 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
       </td>
       <td>
         <SelectCell
+          value={entry.formFactor}
+          options={FORM_FACTOR_IDS}
+          labelOf={formFactorLabel}
+          disabled={disabled}
+          onChange={(formFactor) => patch({ formFactor })}
+        />
+      </td>
+      <td>
+        <SelectCell
           value={entry.material}
           options={MATERIAL_OPTIONS}
+          labelOf={materialLabel}
           disabled={disabled}
           onChange={(material) => patch({ material })}
         />
@@ -102,6 +117,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         <SelectCell
           value={entry.finish}
           options={FINISH_OPTIONS}
+          labelOf={finishLabel}
           disabled={disabled}
           onChange={(finish) => patch({ finish })}
         />
@@ -110,6 +126,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         <SelectCell
           value={entry.brand}
           options={BRAND_OPTIONS}
+          labelOf={brandLabel}
           disabled={disabled}
           onChange={(brand) => patch({ brand })}
         />
@@ -166,6 +183,7 @@ export default function InventoryTable() {
           <col className={styles.colAvailable} />
           <col className={styles.colColorName} />
           <col className={styles.colColor} />
+          <col className={styles.colSize} />
           <col className={styles.colMaterial} />
           <col className={styles.colFinish} />
           <col className={styles.colBrand} />
@@ -186,6 +204,7 @@ export default function InventoryTable() {
             <SortableHeader column="available" label="Available" {...headerProps} />
             <SortableHeader column="colorName" label="Color Name" {...headerProps} />
             <SortableHeader column="color" label="Color" {...headerProps} />
+            <SortableHeader column="formFactor" label="Size" {...headerProps} />
             <SortableHeader column="material" label="Material" {...headerProps} />
             <SortableHeader column="finish" label="Finish" {...headerProps} />
             <SortableHeader column="brand" label="Brand" {...headerProps} />

@@ -6,7 +6,14 @@ import {
   UNASSIGNED_SWATCH_ID,
   type DominoSwatchId,
 } from "../dominoes/swatches";
-import type { InventoryEntry } from "../../domino-inventory/object-model";
+import {
+  brandLabel,
+  colorableInventoryEntries,
+  finishLabel,
+  materialLabel,
+  type InventoryEntry,
+} from "../../domino-inventory/object-model";
+import type { FormFactorId } from "../../form-factors/registry";
 
 /**
  * How a swatch is drawn, for DominoColorPanel. The two special swatches and the
@@ -41,7 +48,9 @@ const HIDE_HATCH =
 const UNASSIGNED_COLOR = rgbBytesToHex(DEFAULT_DOMINO_COLOR);
 
 /**
- * Hide and Unassigned first, then one swatch per active inventory entry.
+ * Hide and Unassigned first, then one swatch per inventory entry usable on the
+ * element — active, and in the element's `formFactor` (see
+ * colorableInventoryEntries).
  *
  * The specials' shortcutLabels name the *keys* that apply them, which the
  * shortcut-typing buffer can never match — it only ever compares against
@@ -57,17 +66,19 @@ const UNASSIGNED_COLOR = rgbBytesToHex(DEFAULT_DOMINO_COLOR);
  */
 export function dominoSwatches(
   entries: InventoryEntry[],
+  formFactor: FormFactorId,
   includeSpecials = true,
 ): DominoSwatch[] {
-  const inventorySwatches = entries
-    .filter((e) => e.active)
+  const inventorySwatches = colorableInventoryEntries(entries, formFactor)
     .map((e) => ({
       id: e.id,
       name: e.colorName,
       shortcutLabel: e.shortcut,
       background: e.color,
       textColor: readableTextColor(e.color),
-      tip: `${e.colorName} — ${e.material}, ${e.finish}, ${e.brand}`,
+      tip:
+        `${e.colorName} — ${materialLabel(e.material)}, ${finishLabel(e.finish)}, ` +
+        brandLabel(e.brand),
       canUnhide: false,
     }));
   if (!includeSpecials) return inventorySwatches;

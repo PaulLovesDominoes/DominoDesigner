@@ -5,42 +5,101 @@
  * rest of the store — reseeded fresh on every load, never persisted.
  */
 
-export type InventoryMaterial = "Wood" | "Plastic" | "Other";
-export const MATERIAL_OPTIONS: InventoryMaterial[] = ["Plastic", "Wood", "Other"];
+import {
+  DEFAULT_FORM_FACTOR_ID,
+  FORM_FACTOR_IDS,
+  getFormFactorLabel,
+  type FormFactorId,
+} from "../form-factors/registry";
+
+// ---- Material, finish and brand ----
+//
+// Each is stored as a `dd:` id — the form the design document format writes —
+// and shown through a table of display names. The tables are in the order the
+// dropdowns list them. A `dd:` id says Domino Designer defines what the value
+// means; a different prefix is left free for values a user defines later.
+
+export const MATERIAL_LABELS = {
+  "dd:plastic": "Plastic",
+  "dd:wood": "Wood",
+  "dd:other": "Other",
+} as const;
+export type InventoryMaterial = keyof typeof MATERIAL_LABELS;
+export const MATERIAL_OPTIONS = Object.keys(MATERIAL_LABELS) as InventoryMaterial[];
 
 // Named `finish` (not `type`) — `type` is reserved for DDObject discriminants
 // elsewhere in this codebase. The UI column header reads "Finish" too.
-export type InventoryFinish = "Standard" | "Clear" | "Translucent" | "Metallic" | "Storm" | "Other";
-export const FINISH_OPTIONS: InventoryFinish[] = [
-  "Standard",
-  "Clear",
-  "Translucent",
-  "Metallic",
-  "Storm",
-  "Other",
-];
+export const FINISH_LABELS = {
+  "dd:standard": "Standard",
+  "dd:clear": "Clear",
+  "dd:translucent": "Translucent",
+  "dd:metallic": "Metallic",
+  "dd:storm": "Storm",
+  "dd:other": "Other",
+} as const;
+export type InventoryFinish = keyof typeof FINISH_LABELS;
+export const FINISH_OPTIONS = Object.keys(FINISH_LABELS) as InventoryFinish[];
 
-export type InventoryBrand =
-  | "H5"
-  | "Lamping"
-  | "Don"
-  | "Bulk"
-  | "Greyhound"
-  | "Lion"
-  | "Dragon"
-  | "Centennial"
-  | "Other";
-export const BRAND_OPTIONS: InventoryBrand[] = [
-  "H5",
-  "Lamping",
-  "Don",
-  "Bulk",
-  "Greyhound",
-  "Lion",
-  "Dragon",
-  "Centennial",
-  "Other",
-];
+export const BRAND_LABELS = {
+  "dd:h5": "H5",
+  "dd:lamping": "Lamping",
+  "dd:don": "Don",
+  "dd:bulk": "Bulk",
+  "dd:greyhound": "Greyhound",
+  "dd:lion": "Lion",
+  "dd:dragon": "Dragon",
+  "dd:centennial": "Centennial",
+  "dd:other": "Other",
+} as const;
+export type InventoryBrand = keyof typeof BRAND_LABELS;
+export const BRAND_OPTIONS = Object.keys(BRAND_LABELS) as InventoryBrand[];
+
+export const materialLabel = (id: InventoryMaterial): string => MATERIAL_LABELS[id];
+export const finishLabel = (id: InventoryFinish): string => FINISH_LABELS[id];
+export const brandLabel = (id: InventoryBrand): string => BRAND_LABELS[id];
+/** A form factor's display name — the inventory's Size column. Its list lives in form-factors/. */
+export const formFactorLabel = (id: FormFactorId): string => getFormFactorLabel(id);
+
+/**
+ * The inventory colours that can be used on an element made of `formFactor`
+ * dominoes: the active ones in that form factor. This is the one answer every
+ * colouring route reads — the swatch panel, the shortcut keys, and an image
+ * mapping run's palette — so none of them can offer a colour the element could
+ * not really be built in.
+ */
+export function colorableInventoryEntries(
+  entries: readonly InventoryEntry[],
+  formFactor: FormFactorId,
+): InventoryEntry[] {
+  return entries.filter((e) => e.active && e.formFactor === formFactor);
+}
+
+/**
+ * The form factors the inventory has at least one active colour in, in the
+ * registry's order. An element can only be coloured from its own form factor's
+ * entries, so these are the sizes worth making an element in; a field's Size
+ * dropdown offers the rest greyed out.
+ */
+export function inventoryFormFactors(entries: readonly InventoryEntry[]): FormFactorId[] {
+  const present = new Set(entries.filter((e) => e.active).map((e) => e.formFactor));
+  return FORM_FACTOR_IDS.filter((id) => present.has(id));
+}
+
+/**
+ * The form factor a new element starts with: `preferred` (the one last chosen)
+ * if the inventory still has colours in it, otherwise the first that it does —
+ * so a new field is never made in a size it could not be coloured in. Falls
+ * back to the default form factor only for an inventory with no active colours
+ * at all, where every size is equally uncolourable.
+ */
+export function startingFormFactor(
+  preferred: FormFactorId,
+  entries: readonly InventoryEntry[],
+): FormFactorId {
+  const available = inventoryFormFactors(entries);
+  if (available.includes(preferred)) return preferred;
+  return available[0] ?? DEFAULT_FORM_FACTOR_ID;
+}
 
 export type InventoryEntryId = `INV-${number}`;
 
@@ -58,6 +117,11 @@ export interface InventoryEntry {
   colorName: string;
   /** "#rrggbb", lowercase — the same shape ColorField already speaks. */
   color: string;
+  /**
+   * Which kind of domino this is, shown as the Size column. A color belongs to
+   * one form factor, so the same color in two sizes is two entries.
+   */
+  formFactor: FormFactorId;
   material: InventoryMaterial;
   finish: InventoryFinish;
   brand: InventoryBrand;
@@ -73,6 +137,7 @@ export type InventorySortColumn =
   | "active"
   | "colorName"
   | "color"
+  | "formFactor"
   | "material"
   | "finish"
   | "brand"
@@ -90,7 +155,7 @@ export type InventorySortColumn =
  */
 export function modeDefault<T extends string>(
   entries: readonly InventoryEntry[],
-  field: "material" | "finish" | "brand",
+  field: "formFactor" | "material" | "finish" | "brand",
   options: readonly T[],
 ): T {
   const counts = new Map<T, number>();
@@ -142,9 +207,10 @@ export function createSeedInventory(): InventoryEntry[] {
     active: true,
     colorName,
     color,
-    material: "Plastic",
-    finish: "Standard",
-    brand: "Other",
+    formFactor: DEFAULT_FORM_FACTOR_ID,
+    material: "dd:plastic",
+    finish: "dd:standard",
+    brand: "dd:other",
     available: 100,
     shortcut,
     notes: "Initial default color",
@@ -250,11 +316,18 @@ export function compareInventoryEntries(
     case "available":
       return a.available - b.available;
     case "colorName":
-    case "material":
-    case "finish":
-    case "brand":
     case "shortcut":
       return a[column].localeCompare(b[column]);
+    // These four sort by what the user sees, not by their stored ids, which
+    // order differently ("dd:h5" against "H5").
+    case "formFactor":
+      return formFactorLabel(a.formFactor).localeCompare(formFactorLabel(b.formFactor));
+    case "material":
+      return materialLabel(a.material).localeCompare(materialLabel(b.material));
+    case "finish":
+      return finishLabel(a.finish).localeCompare(finishLabel(b.finish));
+    case "brand":
+      return brandLabel(a.brand).localeCompare(brandLabel(b.brand));
   }
 }
 

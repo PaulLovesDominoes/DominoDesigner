@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
-import { type Position } from "../../utils/measurements";
+import type { Position } from "../../types";
 import type { DominoSize } from "../../form-factors/base";
 import { DEFAULT_FORM_FACTOR_ID, getFormFactorSize } from "../../form-factors/registry";
 import type { DDObjectId } from "../object-types/base";

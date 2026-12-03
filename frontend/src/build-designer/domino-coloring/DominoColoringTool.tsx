@@ -5,7 +5,12 @@ import { EdgesGeometry, PlaneGeometry, type Object3D, type Scene, type Raycaster
 
 import { useStore } from "../../store";
 import { isAddModifier } from "../../utils/platform";
-import { getDDObjectBounds, getSnapShapePoint } from "../object-types/registry";
+import {
+  getDDObjectBounds,
+  getDominoFormFactor,
+  getSnapShapePoint,
+} from "../object-types/registry";
+import { colorableInventoryEntries } from "../../domino-inventory/object-model";
 import type { DDObjectId } from "../object-types/base";
 import type { Bounds } from "../../types";
 import { useDominoDataStore } from "../dominoes/store";
@@ -227,6 +232,21 @@ function rectFromIndices(
     minY: Math.min(a.minY, b.minY),
     maxY: Math.max(a.maxY, b.maxY),
   };
+}
+
+/**
+ * The inventory colours the shortcut keys may pick for the element being
+ * coloured: active, and in its form factor. Read from the store at the moment of
+ * the keypress, like everything else in the keyboard handler. The swatch panel
+ * offers the same set through dominoSwatches, so a key can never pick a colour
+ * the panel does not show.
+ */
+function colorableEntriesNow() {
+  const s = useStore.getState();
+  const edited = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
+  return edited
+    ? colorableInventoryEntries(s.inventoryEntries, getDominoFormFactor(edited))
+    : [];
 }
 
 /**
@@ -825,8 +845,8 @@ export default function DominoColoringTool() {
         // disambiguates e.g. "B" from "B1"/"B2" when both are valid prefixes.
         const st = useStore.getState();
         if (st.dominoColorShortcut) {
-          const exact = st.inventoryEntries.find(
-            (en) => en.active && en.shortcut.toUpperCase() === st.dominoColorShortcut,
+          const exact = colorableEntriesNow().find(
+            (en) => en.shortcut.toUpperCase() === st.dominoColorShortcut,
           );
           if (exact) pickSwatchFromKeyboard(exact.id);
           st.setDominoColorShortcut("");
@@ -838,8 +858,9 @@ export default function DominoColoringTool() {
 
       if (e.key.length === 1 && /[a-zA-Z0-9]/.test(e.key)) {
         const st = useStore.getState();
+        const colorable = colorableEntriesNow();
         const matchesFor = (buffer: string) =>
-          st.inventoryEntries.filter((en) => en.active && en.shortcut.toUpperCase().startsWith(buffer));
+          colorable.filter((en) => en.shortcut.toUpperCase().startsWith(buffer));
 
         let next = (st.dominoColorShortcut + e.key).toUpperCase();
         let matches = matchesFor(next);

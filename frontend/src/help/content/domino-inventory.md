@@ -17,8 +17,10 @@ Each row is one kind of domino you own.
 - **Available** — how many you have
 - **Color Name** — what you call it
 - **Color** — the swatch itself; click it to open the color picker
+- **Size** — which kind of domino it is: Pro, Centennial, Lion, K-Plank, Plank, Mini or Micro.
+  Each size has its own measurements. A color belongs to one size, so if you own red dominoes in
+  two sizes, that is two rows.
 - **Material / Finish / Brand** — what the dominoes are
-    -  Note:  There may be changes to these columns in the future, specifically, "Brand" may be replaced with "Dimensions" - because that's what really matters to this program.
 - **Shortcut** — up to 3 characters for picking this color from the keyboard. See below.
 - **Notes** — anything you want to remember about them
 
@@ -79,7 +81,8 @@ commit.
 
 You do not have to write the file yourself from scratch. Only the name and the count are required,
 column headings are matched loosely, and a row with no color value at all comes in grey and
-switched off, ready for you to pick its color in the app.
+switched off, ready for you to pick its color in the app. A file with no **Size** column, such as
+one saved before sizes existed, brings every color in as Pro.
 
 ## Counts are not enforced
 

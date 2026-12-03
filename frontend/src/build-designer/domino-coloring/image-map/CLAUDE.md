@@ -163,8 +163,9 @@ Select All/None, a third sidebar sibling between `ImageMapPanel` and `DominoColo
   `ImageMapPanel`, which greys Map Colors out on an empty palette, and `startColorMapping`, which
   hands the result to `prepare`. The same one-answer-both-consumers-read idiom as
   `dominoes/expansion.ts`, and for the same reason: a greyed-out button and an empty run must not
-  disagree about why. It filters `active` too, so a palette that looks non-empty there can never
-  come out empty inside `prepare`.
+  disagree about why. It starts from `colorableInventoryEntries` — active, and in the element's
+  form factor — so a palette that looks non-empty there can never come out empty inside
+  `prepare`, and a run over a Lion field can only pick Lion colours.
 - **Membership is stored as the colours turned *off*.** An empty record means "every colour", which
   needs no initialisation — the slice cannot read `inventoryEntries` while building its own initial
   state — and a colour added to the inventory later starts out included. The positive set would need

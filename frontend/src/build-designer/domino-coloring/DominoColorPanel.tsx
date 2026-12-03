@@ -3,7 +3,12 @@ import { RiArrowDownSLine } from "@remixicon/react";
 
 import { useStore } from "@/store";
 import type { DominoSwatchId } from "@/build-designer/dominoes/swatches";
-import type { InventoryEntryId } from "@/domino-inventory/object-model";
+import {
+  colorableInventoryEntries,
+  type InventoryEntryId,
+} from "@/domino-inventory/object-model";
+import { DEFAULT_FORM_FACTOR_ID } from "@/form-factors/registry";
+import { getDominoFormFactor } from "@/build-designer/object-types/registry";
 import { isImageMapColorPicked } from "./image-map/palette";
 import FloatingTip from "@/components/FloatingTip";
 import DominoSwatchMenu from "./DominoSwatchMenu";
@@ -47,6 +52,12 @@ import styles from "./DominoColorPanel.module.css";
 export default function DominoColorPanel() {
   const dominoColoringId = useStore((s) => s.dominoColoringId);
   const inventoryEntries = useStore((s) => s.inventoryEntries);
+  // Which colours the panel offers depends on the edited element's form factor.
+  // A string, so safe to return straight from a selector.
+  const formFactor = useStore((s) => {
+    const edited = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
+    return edited ? getDominoFormFactor(edited) : DEFAULT_FORM_FACTOR_ID;
+  });
   const dominoSelectedSwatchId = useStore((s) => s.dominoSelectedSwatchId);
   const dominoColorShortcut = useStore((s) => s.dominoColorShortcut);
   const pickDominoSwatch = useStore((s) => s.pickDominoSwatch);
@@ -69,8 +80,8 @@ export default function DominoColorPanel() {
   // No Hide or Unassigned swatch while image mapping is on, which is also what
   // makes every swatch below an inventory entry in both of those states.
   const swatches = useMemo(
-    () => dominoSwatches(inventoryEntries, !imageMapActive),
-    [inventoryEntries, imageMapActive],
+    () => dominoSwatches(inventoryEntries, formFactor, !imageMapActive),
+    [inventoryEntries, formFactor, imageMapActive],
   );
 
   // Which swatch is hovered, and where it sits on screen. The tip is rendered
@@ -84,8 +95,8 @@ export default function DominoColorPanel() {
   // light up here however the buffer reads.
   const shortcutCandidates: Set<DominoSwatchId> | null = dominoColorShortcut
     ? new Set(
-        inventoryEntries
-          .filter((e) => e.active && e.shortcut.toUpperCase().startsWith(dominoColorShortcut))
+        colorableInventoryEntries(inventoryEntries, formFactor)
+          .filter((e) => e.shortcut.toUpperCase().startsWith(dominoColorShortcut))
           .map((e) => e.id as DominoSwatchId),
       )
     : null;

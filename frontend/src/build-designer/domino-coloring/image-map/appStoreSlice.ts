@@ -2,6 +2,10 @@ import type { StateCreator } from "zustand";
 
 import type { AppState } from "../../../store";
 import type { DDObjectId } from "../../object-types/base";
+// A value import. Safe for the same reason object-model.ts below is: that module
+// already value-imports the registry, so it is in this slice's runtime
+// dependencies either way.
+import { getDominoFormFactor } from "../../object-types/registry";
 import { pushUndoEdit } from "../../history/appStoreSlice";
 import { useDominoDataStore } from "../../dominoes/store";
 import { useDominoSelectionStore } from "../../dominoes/selectionStore";
@@ -649,6 +653,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
       // three chosen colours dither as three rather than as the whole inventory.
       const palette = imageMapPaletteEntries(
         s.inventoryEntries,
+        getDominoFormFactor(ddObject),
         s.imageMapColorScope,
         s.imageMapExcludedColorIds,
       );

@@ -1,5 +1,5 @@
-import { DOMINO_SIZE } from "../../../utils/measurements";
 import {
+  DOMINO_SIZE,
   GRID_MARGIN_MM,
   LAYER_COUNT,
   MAX_JUNCTION_POINTS,

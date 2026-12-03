@@ -1,6 +1,6 @@
 /**
  * Display-unit conversion for numeric property fields. Kept separate from
- * measurements.ts (the domino's own physical size) — this is purely about how a
+ * form-factors/ (the domino's own physical size) — this is purely about how a
  * value the user typed gets converted to/from the millimetres every DDObject
  * stores internally.
  */

@@ -53,6 +53,11 @@
   width: 110px;
 }
 
+/* The form factor column, headed "Size". Wide enough for "Centennial". */
+.colSize {
+  width: 120px;
+}
+
 .colMaterial {
   width: 90px;
 }

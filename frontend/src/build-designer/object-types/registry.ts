@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 
 import type {
   AnyDDObjectTypeDefinition,
+  DDObjectCreationContext,
   DDObjectEditorProps,
   DDObjectId,
   DDObjectModellerProps,
@@ -10,7 +11,11 @@ import type {
 } from "./base";
 import type { Bounds } from "../../types";
 import type { DominoSize } from "../../form-factors/base";
-import { DEFAULT_FORM_FACTOR_ID, getFormFactorSize } from "../../form-factors/registry";
+import {
+  DEFAULT_FORM_FACTOR_ID,
+  getFormFactorSize,
+  type FormFactorId,
+} from "../../form-factors/registry";
 import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import { buildPlaneDefinition, type BuildPlaneDDObject } from "./buildPlane/object-model";
@@ -88,18 +93,25 @@ export const isDominoColorable = (ddObject: DDObject): boolean =>
   DD_OBJECT_TYPES[ddObject.type].dominoColorable === true;
 
 /**
- * How big this DDObject's dominoes are. Falls back to the default form factor's
- * size for a type that declares no `dominoSize`, so every caller gets a real
- * answer and none has to branch. The definitions hand back the registry's own
- * size objects, so the result is a stable reference two calls can be compared
- * by. Cast as per getDDObjectBounds.
+ * Which form factor this DDObject's dominoes are. Falls back to the default
+ * form factor for a type that declares no `dominoFormFactor`, so every caller
+ * gets a real answer and none has to branch. Cast as per getDDObjectBounds.
  */
-export const getDominoSize = (ddObject: DDObject): DominoSize => {
-  const fn = DD_OBJECT_TYPES[ddObject.type].dominoSize as
-    | ((ddObject: DDObject) => DominoSize)
+export const getDominoFormFactor = (ddObject: DDObject): FormFactorId => {
+  const fn = DD_OBJECT_TYPES[ddObject.type].dominoFormFactor as
+    | ((ddObject: DDObject) => FormFactorId)
     | undefined;
-  return fn?.(ddObject) ?? getFormFactorSize(DEFAULT_FORM_FACTOR_ID);
+  return fn?.(ddObject) ?? DEFAULT_FORM_FACTOR_ID;
 };
+
+/**
+ * How big this DDObject's dominoes are, from its form factor. The result is the
+ * form factor registry's own size object, so it is a stable reference two calls
+ * can be compared by — which is what lets the domino modeller use it as a memo
+ * dependency.
+ */
+export const getDominoSize = (ddObject: DDObject): DominoSize =>
+  getFormFactorSize(getDominoFormFactor(ddObject));
 
 /**
  * How far this DDObject's dominoes grow while domino coloring mode's Expand
@@ -237,9 +249,10 @@ export const applyDDObjectBounds = (
 export const getDDObjectCreateFromRegion = (
   type: DDObjectType,
   region: Bounds,
+  context: DDObjectCreationContext,
 ): Partial<DDObject> | undefined => {
   const createFromRegion = DD_OBJECT_TYPES[type].createFromRegion as
-    | ((region: Bounds) => Partial<DDObject> | undefined)
+    | ((region: Bounds, context: DDObjectCreationContext) => Partial<DDObject> | undefined)
     | undefined;
-  return createFromRegion?.(region);
+  return createFromRegion?.(region, context);
 };

@@ -1,10 +1,19 @@
 import { csvRow, LINE_END, parseCsv, UTF8_BOM } from "../utils/csv";
+import {
+  DEFAULT_FORM_FACTOR_ID,
+  FORM_FACTOR_IDS,
+  type FormFactorId,
+} from "../form-factors/registry";
 import { generateInventoryShortcut } from "./shortcuts";
 import {
   BRAND_OPTIONS,
   FINISH_OPTIONS,
   MATERIAL_OPTIONS,
   NEW_ENTRY_COLOR,
+  brandLabel,
+  finishLabel,
+  formFactorLabel,
+  materialLabel,
   nextInventoryNumberFor,
   type InventoryBrand,
   type InventoryEntry,
@@ -36,6 +45,7 @@ type InventoryCsvField =
   | "available"
   | "colorName"
   | "color"
+  | "formFactor"
   | "material"
   | "finish"
   | "brand"
@@ -76,6 +86,9 @@ const COLUMNS: ColumnSpec[] = [
   // in as DEFAULT_UPLOAD_COLOR, to be set with the app's own colour picker and
   // exported later.
   { field: "color", header: "color", aliases: ["colorvalue", "rgbcolor"], required: false },
+  // Optional, so every file written before sizes existed still loads — its
+  // rows simply come in as the default form factor.
+  { field: "formFactor", header: "size", aliases: ["formfactor"], required: false },
   { field: "material", header: "material", aliases: [], required: false },
   { field: "finish", header: "finish", aliases: [], required: false },
   { field: "brand", header: "brand", aliases: ["manufacturer","man","mfg"], required: false },
@@ -83,12 +96,23 @@ const COLUMNS: ColumnSpec[] = [
   { field: "notes", header: "notes", aliases: [], required: false },
 ];
 
-// Defaults for the optional columns, from the upload spec. Material and finish
+// Defaults for a blank cell in the optional columns, from the upload spec. They
 // differ from what the New button gives a hand-added row (which copies whatever
 // is most common already) because an uploaded file has no such context to read.
-const DEFAULT_MATERIAL: InventoryMaterial = "Plastic";
-const DEFAULT_FINISH: InventoryFinish = "Standard";
-const DEFAULT_BRAND: InventoryBrand = "Other";
+const DEFAULT_FORM_FACTOR: FormFactorId = DEFAULT_FORM_FACTOR_ID;
+const DEFAULT_MATERIAL: InventoryMaterial = "dd:plastic";
+const DEFAULT_FINISH: InventoryFinish = "dd:standard";
+const DEFAULT_BRAND: InventoryBrand = "dd:other";
+
+// What a value matching nothing becomes. Material, finish and brand each have an
+// "Other", which lets a builder's own vocabulary ("Bakelite", "Satin") come
+// through as data rather than costing them the whole row. Size has no "Other",
+// since a domino of unknown measurements cannot be laid out, so an unknown size
+// falls back to the default and says so.
+const UNKNOWN_FORM_FACTOR: FormFactorId = DEFAULT_FORM_FACTOR_ID;
+const UNKNOWN_MATERIAL: InventoryMaterial = "dd:other";
+const UNKNOWN_FINISH: InventoryFinish = "dd:other";
+const UNKNOWN_BRAND: InventoryBrand = "dd:other";
 
 /**
  * What a colour with no usable value becomes.
@@ -118,6 +142,10 @@ const MAX_NOTES_LENGTH = 100;
  *
  * `entries` is written in the order given — the screen passes the order the
  * table is currently sorted in, so the file matches what the user is looking at.
+ *
+ * Size, material, finish and brand are written as their display names ("Pro",
+ * "Plastic") rather than the `dd:` ids the app stores, since this file is for
+ * people to read and edit. Reading accepts either.
  */
 export function encodeInventoryCsv(entries: readonly InventoryEntry[]): string {
   const lines = [csvRow(COLUMNS.map((column) => column.header))];
@@ -132,6 +160,14 @@ export function encodeInventoryCsv(entries: readonly InventoryEntry[]): string {
               return entry.active ? "true" : "false";
             case "available":
               return String(entry.available);
+            case "formFactor":
+              return formFactorLabel(entry.formFactor);
+            case "material":
+              return materialLabel(entry.material);
+            case "finish":
+              return finishLabel(entry.finish);
+            case "brand":
+              return brandLabel(entry.brand);
             default:
               return entry[column.field];
           }
@@ -191,6 +227,7 @@ interface ParsedRow {
   colorWasDefaulted: boolean;
   available: number;
   active: boolean;
+  formFactor: FormFactorId;
   material: InventoryMaterial;
   finish: InventoryFinish;
   brand: InventoryBrand;
@@ -211,15 +248,19 @@ interface ParsedRow {
  * written is adjusted and named in `repairs`.
  *
  * `existingEntries` is the inventory being replaced, read only to work out
- * which ids carry over.
+ * which ids carry over. `nextInventoryNumber` is the store's counter as it
+ * stands, and new numbers are issued from no lower than it — not from the
+ * highest number among `existingEntries`, which misses a colour deleted since
+ * that may still be painted on dominoes (see the slice's counter).
  */
 export function parseInventoryCsv(
   text: string,
   existingEntries: readonly InventoryEntry[],
+  nextInventoryNumber: number,
 ): InventoryImport {
   const empty = (fatal: string): InventoryImport => ({
     entries: [],
-    nextInventoryNumber: nextInventoryNumberFor(existingEntries),
+    nextInventoryNumber,
     preservedCount: 0,
     newCount: 0,
     defaultedColorCount: 0,
@@ -332,9 +373,38 @@ export function parseInventoryCsv(
       // defaulted colour comes in switched off whatever the file said, and is
       // switched back on by hand once its colour has been set.
       active: colorWasDefaulted ? false : parseActive(cellFor("active"), repair),
-      material: parseOption(cellFor("material"), MATERIAL_OPTIONS, DEFAULT_MATERIAL, "material", repair),
-      finish: parseOption(cellFor("finish"), FINISH_OPTIONS, DEFAULT_FINISH, "finish", repair),
-      brand: parseOption(cellFor("brand"), BRAND_OPTIONS, DEFAULT_BRAND, "brand", repair),
+      formFactor: parseOption(cellFor("formFactor"), {
+        options: FORM_FACTOR_IDS,
+        labelOf: formFactorLabel,
+        blank: DEFAULT_FORM_FACTOR,
+        unknown: UNKNOWN_FORM_FACTOR,
+        fieldLabel: "size",
+        repair,
+      }),
+      material: parseOption(cellFor("material"), {
+        options: MATERIAL_OPTIONS,
+        labelOf: materialLabel,
+        blank: DEFAULT_MATERIAL,
+        unknown: UNKNOWN_MATERIAL,
+        fieldLabel: "material",
+        repair,
+      }),
+      finish: parseOption(cellFor("finish"), {
+        options: FINISH_OPTIONS,
+        labelOf: finishLabel,
+        blank: DEFAULT_FINISH,
+        unknown: UNKNOWN_FINISH,
+        fieldLabel: "finish",
+        repair,
+      }),
+      brand: parseOption(cellFor("brand"), {
+        options: BRAND_OPTIONS,
+        labelOf: brandLabel,
+        blank: DEFAULT_BRAND,
+        unknown: UNKNOWN_BRAND,
+        fieldLabel: "brand",
+        repair,
+      }),
       shortcut,
       notes,
       explicitNumericId: parseExplicitId(cellFor("id"), repair),
@@ -349,7 +419,7 @@ export function parseInventoryCsv(
     };
   }
 
-  const numericIds = resolveIds(parsedRows, existingEntries);
+  const numericIds = resolveIds(parsedRows, existingEntries, nextInventoryNumber);
   const shortcuts = resolveShortcuts(parsedRows, repairs);
 
   const existingNumericIds = new Set(existingEntries.map((entry) => entry.numericId));
@@ -363,6 +433,7 @@ export function parseInventoryCsv(
       active: parsed.active,
       colorName: parsed.colorName,
       color: parsed.color,
+      formFactor: parsed.formFactor,
       material: parsed.material,
       finish: parsed.finish,
       brand: parsed.brand,
@@ -374,11 +445,11 @@ export function parseInventoryCsv(
 
   return {
     entries,
-    // One past the highest number in play on *either* side. A colour dropped by
-    // this upload may still be referenced by dominoes on the build plane and by
-    // dominoes/colorMemory.ts, so its number must never be handed to a
-    // different colour later.
-    nextInventoryNumber: nextInventoryNumberFor([...existingEntries, ...entries]),
+    // Never lower than the counter was, and past every number arriving. A colour
+    // dropped by this upload, or deleted before it, may still be referenced by
+    // dominoes on the build plane and by dominoes/colorMemory.ts, so its number
+    // must never be handed to a different colour later.
+    nextInventoryNumber: Math.max(nextInventoryNumber, nextInventoryNumberFor(entries)),
     preservedCount,
     newCount: entries.length - preservedCount,
     defaultedColorCount: parsedRows.filter((parsed) => parsed.colorWasDefaulted).length,
@@ -411,6 +482,7 @@ export function parseInventoryCsv(
 function resolveIds(
   parsedRows: readonly ParsedRow[],
   existingEntries: readonly InventoryEntry[],
+  nextInventoryNumber: number,
 ): number[] {
   const numericIds: (number | undefined)[] = parsedRows.map(() => undefined);
   const claimed = new Set<number>();
@@ -453,10 +525,11 @@ function resolveIds(
   // row queue up for whichever old entry happens to be that placeholder shade.
   matchPass((parsed) => (parsed.colorWasDefaulted ? "" : parsed.color), byColor);
 
-  // Pass 4 — new numbers, from above everything the old inventory used as well
-  // as everything claimed here, for the reason nextInventoryNumber gives.
+  // Pass 4 — new numbers, from no lower than the store's counter and above
+  // everything claimed here, for the reason parseInventoryCsv's
+  // nextInventoryNumber gives.
   let next = Math.max(
-    nextInventoryNumberFor(existingEntries),
+    nextInventoryNumber,
     ...[...claimed].map((numericId) => numericId + 1),
   );
   return numericIds.map((numericId) => numericId ?? next++);
@@ -555,51 +628,73 @@ function parseActive(raw: string, repair: (message: string) => void): boolean {
   return true;
 }
 
+/** How parseOption reads one dropdown column. */
+interface OptionColumn<T extends string> {
+  /** The stored ids, e.g. `"dd:plastic"`. */
+  options: readonly T[];
+  /** What the user sees for each, e.g. `"Plastic"`. */
+  labelOf: (option: T) => string;
+  /** What a blank cell becomes. */
+  blank: T;
+  /** What a value matching nothing, or more than one option, becomes. */
+  unknown: T;
+  /** How messages name the column, e.g. "size". */
+  fieldLabel: string;
+  repair: (message: string) => void;
+}
+
 /**
- * One of a dropdown's options, matched without regard to case, and by the start
- * of the word as well as the whole of it — so "Lamp" finds "Lamping" and "Trans"
- * finds "Translucent". People abbreviate in their own spreadsheets, and a column
- * of shortened brand names is otherwise a column of "Other".
+ * Lower case with spaces, underscores and hyphens removed, so "K-Plank",
+ * "k plank" and "KPLANK" all compare equal.
+ */
+const collapseOptionText = (text: string) => text.toLowerCase().replace(/[\s_-]+/g, "");
+
+/**
+ * One of a dropdown's options, from either its display name ("Plastic") or its
+ * stored id ("dd:plastic", or "plastic" without the authority prefix) — a file
+ * this app wrote carries names, and one assembled from a design document might
+ * carry ids. Matched without regard to case, spaces or hyphens, and by the start
+ * of the display name as well as the whole of it — so "Lamp" finds "Lamping" and
+ * "Trans" finds "Translucent". People abbreviate in their own spreadsheets, and a
+ * column of shortened brand names is otherwise a column of "Other".
  *
- * A whole-word match is tried first and wins outright. That matters only if some
+ * A whole match is tried first and wins outright. That matters only if some
  * option ever becomes the start of another ("Standard" beside a later "Standard
  * Plus"), which no list does today — but by then the value written in every
  * existing file would suddenly be ambiguous, and it should keep meaning what it
  * has always meant.
  *
  * A start that fits more than one option is *not* guessed at. "S" is the start
- * of both Standard and Storm, and "L" of both Lamping and Lion, so choosing one
- * would quietly mislabel half an inventory; those become "Other" and say what
- * they were torn between. A value matching nothing becomes "Other" too — which
- * every one of the three lists carries, and is what lets a builder's own
- * vocabulary ("Bakelite", "Satin") come through as data rather than costing them
- * the whole row.
+ * of both Standard and Storm, "L" of both Lamping and Lion, and "Mi" of both Mini
+ * and Micro, so choosing one would quietly mislabel half an inventory; those
+ * become the column's `unknown` value and say what they were torn between, as
+ * does a value matching nothing at all.
  */
-function parseOption<T extends string>(
-  raw: string,
-  options: readonly T[],
-  fallback: T,
-  fieldLabel: string,
-  repair: (message: string) => void,
-): T {
+function parseOption<T extends string>(raw: string, column: OptionColumn<T>): T {
+  const { options, labelOf, blank, unknown, fieldLabel, repair } = column;
   const written = raw.trim();
-  if (written === "") return fallback;
-  const wanted = written.toLowerCase();
+  if (written === "") return blank;
+  const wanted = collapseOptionText(written);
 
-  const whole = options.find((option) => option.toLowerCase() === wanted);
+  const whole = options.find((option) =>
+    [labelOf(option), option, option.replace(/^[a-z]+:/, "")].some(
+      (candidate) => collapseOptionText(candidate) === wanted,
+    ),
+  );
   if (whole) return whole;
 
-  const started = options.filter((option) => option.toLowerCase().startsWith(wanted));
+  const started = options.filter((option) =>
+    collapseOptionText(labelOf(option)).startsWith(wanted),
+  );
   if (started.length === 1) return started[0];
 
-  const other = options.find((option) => option === "Other") ?? fallback;
   repair(
     started.length > 1
       ? `${fieldLabel} "${truncateForMessage(written)}" could be ` +
-          `${orList(started)}, used ${other}`
-      : `${fieldLabel} "${truncateForMessage(written)}" is not known, used ${other}`,
+          `${orList(started.map(labelOf))}, used ${labelOf(unknown)}`
+      : `${fieldLabel} "${truncateForMessage(written)}" is not known, used ${labelOf(unknown)}`,
   );
-  return other;
+  return unknown;
 }
 
 /** "Standard or Storm"; "Don, Dragon or Other" — for naming what a value could have been. */

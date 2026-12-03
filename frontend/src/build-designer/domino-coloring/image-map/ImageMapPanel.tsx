@@ -6,6 +6,8 @@ import ConfirmDialog from "../../../components/ConfirmDialog";
 import { COLOR_DISTANCE_LIST, type ColorDistanceId } from "../color-distance/registry";
 import { DITHER_LIST, type DitherId } from "../dither/registry";
 import { useDominoDataStore } from "../../dominoes/store";
+import { getDominoFormFactor } from "../../object-types/registry";
+import { DEFAULT_FORM_FACTOR_ID } from "../../../form-factors/registry";
 import { makeDominoUnderImageTest } from "./coverage";
 import { imageMapPaletteEntries } from "./palette";
 import { PATCH_SAMPLE_LIST, type PatchSampleId } from "./patch-sample/registry";
@@ -66,8 +68,12 @@ export default function ImageMapPanel() {
   const imageMapColorScope = useStore((s) => s.imageMapColorScope);
   const imageMapExcludedColorIds = useStore((s) => s.imageMapExcludedColorIds);
   const paletteIsEmpty =
-    imageMapPaletteEntries(inventoryEntries, imageMapColorScope, imageMapExcludedColorIds)
-      .length === 0;
+    imageMapPaletteEntries(
+      inventoryEntries,
+      ddObject ? getDominoFormFactor(ddObject) : DEFAULT_FORM_FACTOR_ID,
+      imageMapColorScope,
+      imageMapExcludedColorIds,
+    ).length === 0;
   const [explaining, setExplaining] = useState(false);
 
   const setImageMapActive = useStore((s) => s.setImageMapActive);

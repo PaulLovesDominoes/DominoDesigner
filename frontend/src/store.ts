@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
-import type { CameraApi, ScreenId, ToolId } from "./types";
+import type { Bounds, CameraApi, ScreenId, ToolId } from "./types";
+import { DEFAULT_FORM_FACTOR_ID, type FormFactorId } from "./form-factors/registry";
 import {
   createDDObject,
   isDominoColorable,
@@ -139,6 +140,16 @@ export interface AppState
   /** Arm placement of `type` — the only way into the "newElement" tool. */
   startNewElement: (type: DDObjectType) => void;
 
+  /**
+   * The form factor last chosen for a new element, which the next one starts
+   * with — so a run of wooden fields doesn't mean choosing Lion every time. View
+   * state, not part of any element. CreateByRegionTool passes it through
+   * domino-inventory/object-model.ts's startingFormFactor, which swaps it for
+   * one the inventory has colors in if it has none left.
+   */
+  newElementFormFactor: FormFactorId;
+  setNewElementFormFactor: (formFactor: FormFactorId) => void;
+
   // The DDObject the user has selected for direct manipulation on the canvas /
   // in the hierarchy (null = nothing selected). Distinct from `activeTool`,
   // which is the drawing tool. The root BuildPlane is never selectable.
@@ -178,8 +189,9 @@ export interface AppState
   nextDDObjectNumber: number;
   // Mint a DDObject of `type` under the root, apply `patch`, and open its
   // properties in creating mode. Registry-driven, so any element tool uses it
-  // unchanged — the store stays free of per-type creation logic.
-  createElement: (type: DDObjectType, patch: Partial<DDObject>) => void;
+  // unchanged — the store stays free of per-type creation logic. `region` is
+  // the rectangle drawn to make it, kept as creationRegion below.
+  createElement: (type: DDObjectType, patch: Partial<DDObject>, region: Bounds) => void;
   // The single write path for property editors: shallow-merge into a DDObject.
   updateDDObject: (id: DDObjectId, patch: Partial<DDObject>) => void;
   // Delete a DDObject and its descendants. The root plane cannot be deleted.
@@ -192,6 +204,12 @@ export interface AppState
   // Set when the open dialog is a *creation* rather than an edit. Cancelling a
   // creation deletes the DDObject outright; cancelling an edit rolls it back.
   creatingDDObjectId: DDObjectId | null;
+  // The rectangle drawn to make the element being created, for as long as its
+  // creation dialog is open (null otherwise). An editor that refits the element
+  // to a different choice — a field changing form factor — fits to this, not to
+  // the element's current box, which has already been snapped to the first
+  // choice's grid.
+  creationRegion: Bounds | null;
   // Values as of the moment the dialog opened. Edits are written straight into
   // `ddObjects` so the canvas previews them live, so this is the only record of
   // what to put back if the user cancels.
@@ -230,6 +248,9 @@ export const useStore = create<AppState>()((set, get, api) => ({
 
   newElementType: null,
   startNewElement: (newElementType) => set({ activeTool: "newElement", newElementType }),
+
+  newElementFormFactor: DEFAULT_FORM_FACTOR_ID,
+  setNewElementFormFactor: (newElementFormFactor) => set({ newElementFormFactor }),
 
   selectedDDObjectId: null,
   selectDDObject: (selectedDDObjectId) => set({ selectedDDObjectId }),
@@ -395,7 +416,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   },
 
   ...createInitialDDObjects(),
-  createElement: (type, patch) =>
+  createElement: (type, patch, region) =>
     set((s) => {
       const id = `DDO-${s.nextDDObjectNumber}`;
       const element = { ...createDDObject(type, id), ...patch } as DDObject;
@@ -412,6 +433,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         editingDDObjectId: id,
         editingSnapshot: element,
         creatingDDObjectId: id,
+        creationRegion: region,
         // A fresh creation shouldn't leave a previous selection highlighted.
         selectedDDObjectId: null,
       };
@@ -455,6 +477,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   editingDDObjectId: null,
   editingSnapshot: null,
   creatingDDObjectId: null,
+  creationRegion: null,
   openProperties: (id) =>
     set((s) => ({ editingDDObjectId: id, editingSnapshot: s.ddObjects[id] ?? null })),
   saveProperties: () =>
@@ -463,6 +486,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         editingDDObjectId: null,
         editingSnapshot: null,
         creatingDDObjectId: null,
+        creationRegion: null,
         // Finishing a creation ends the tool's placement mode. A plain edit
         // leaves whatever tool is active alone.
         ...(s.creatingDDObjectId
@@ -521,6 +545,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         return {
           ...(result?.patch ?? {}),
           creatingDDObjectId: null,
+          creationRegion: null,
           activeTool: "select" as ToolId,
           newElementType: null,
         };

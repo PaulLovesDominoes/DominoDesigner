@@ -1,5 +1,11 @@
 export type ScreenId = "dominoInventory" | "buildDesigner" | "structureDesigner";
 
+/** A point on the build plane, in mm, measured from the plane's lower-left origin. */
+export interface Position {
+  x: number;
+  y: number;
+}
+
 /**
  * An axis-aligned rectangle on the build plane, in mm, measured from the plane's
  * lower-left origin.

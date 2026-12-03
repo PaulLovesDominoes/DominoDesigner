@@ -6,6 +6,14 @@ hierarchy. It is **generic on purpose** — fields today, walls/towers/lines lat
 nothing about grids, rows or spacing. The parent element decides where its dominoes go; the
 subsystem stores them (`object-model.ts`/`store.ts`) and draws them (`modeller.tsx`).
 
+**Every domino is drawn at its element's own size**, from the element's form factor
+(`getDominoSize(ddObject)`; the measurements live in `src/form-factors/`). One element is one form
+factor, so the size is per element, never per domino. `modeller.tsx` builds its box and outline
+geometry per size and caches the edges by the size object itself, which is safe because sizes are
+the form factor registry's own objects — every field of one form factor hands in the same one.
+`footprint.ts`'s `halfExtentsOf` is the one place a size and an element's room are combined into
+the half-extents that the image map, the build plans and domino coloring's hit tests all read.
+
 `object-model.ts` defines `DominoData`, a **Structure of Arrays**: one flat typed array per
 attribute (`positions` stride 3, `orientations` and `colorIds` stride 1), plus
 `count`/`capacity`. That shape exists because it is what an `InstancedMesh` consumes and because

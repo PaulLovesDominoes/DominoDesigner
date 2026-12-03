@@ -4,6 +4,7 @@ import { useShallow } from "zustand/shallow";
 
 import { useStore } from "@/store";
 import { getDDObjectBounds, getDDObjectCreateFromRegion } from "@/build-designer/object-types/registry";
+import { startingFormFactor } from "@/domino-inventory/object-model";
 
 // Just above the build plane, and the preview just above that, so neither
 // z-fights the surface it sits on.
@@ -135,7 +136,12 @@ export default function CreateByRegionTool() {
     startRef.current = null;
     setCurrent(null);
 
-    const patch = getDDObjectCreateFromRegion(elementType, rect);
+    // Read at the moment of creation rather than subscribed to: neither the
+    // inventory nor the remembered form factor changes during a drag.
+    const { newElementFormFactor, inventoryEntries } = useStore.getState();
+    const patch = getDDObjectCreateFromRegion(elementType, rect, {
+      formFactor: startingFormFactor(newElementFormFactor, inventoryEntries),
+    });
     // A region the type considers too small/invalid is discarded like a
     // cancelled drag: nothing is created and placement mode stays active.
     if (!patch) {
@@ -143,7 +149,7 @@ export default function CreateByRegionTool() {
       return;
     }
 
-    createElement(elementType, patch);
+    createElement(elementType, patch, rect);
   };
 
   const preview = startRef.current && current

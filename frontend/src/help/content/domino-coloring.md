@@ -24,7 +24,10 @@ To leave domino coloring mode:
 
 ## The sidebar of color swatches
 
-The sidebar shows all active domino colors from your inventory.
+The sidebar shows all active domino colors from your inventory in the element's form factor — the
+inventory's **Size** column. A Lion field only offers your Lion colors, because those are the
+dominoes it will be built from. The same goes for the shortcut keys, and for pasting: a pattern
+copied from one form factor cannot be pasted onto an element of another.
 
 Note that each color swatch also contains a pop-up menu of options for selecting dominoes by color. See below for more information.
 

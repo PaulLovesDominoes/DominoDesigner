@@ -4,7 +4,7 @@ import type { RemixiconComponentType } from "@remixicon/react";
 import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import type { Bounds } from "../../types";
-import type { DominoSize } from "../../form-factors/base";
+import type { FormFactorId } from "../../form-factors/registry";
 
 /** System-generated unique id for a DDObject in the hierarchy, e.g. "DDO-1". */
 export type DDObjectId = string;
@@ -64,6 +64,17 @@ export interface DominoExpansion {
 }
 
 /**
+ * What the app has decided for a new element before its type builds it — passed
+ * to `createFromRegion`. Today that is only the form factor: a domino-producing
+ * type has to know it before it can work out how many dominoes fit the region,
+ * and the store remembers the one last chosen (see store.ts's
+ * newElementFormFactor). A type with no dominoes ignores it.
+ */
+export interface DDObjectCreationContext {
+  formFactor: FormFactorId;
+}
+
+/**
  * The contract every DDObject-type module implements. Registering a type is a
  * matter of exporting one of these; the store and the sidebar hierarchy drive
  * everything off the registry's accessors rather than per-type branching, so
@@ -111,14 +122,15 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   dominoColorable?: boolean;
   /**
-   * For domino-producing types only: how big this instance's dominoes are, which
-   * follows from its form factor (`form-factors/`). Every domino in one element
-   * is the same size — no element mixes form factors — so this is one answer
-   * per element rather than per domino. Generic code asks this rather than
-   * assuming any one size, through the registry's `getDominoSize`; a type that
-   * omits it draws dominoes of the default form factor.
+   * For domino-producing types only: which form factor (`form-factors/`) this
+   * instance's dominoes are. No element mixes form factors, so this is one
+   * answer per element rather than per domino. Generic code reads it through
+   * the registry rather than assuming pro: `getDominoSize` for how big the
+   * dominoes are, and `getDominoFormFactor` for which inventory colors can be
+   * used on them — an inventory color belongs to one form factor. A type that
+   * omits it gets the default form factor.
    */
-  dominoSize?(ddObject: T): DominoSize;
+  dominoFormFactor?(ddObject: T): FormFactorId;
   /**
    * For domino-producing types only: how far to grow each domino's *drawn*
    * footprint while domino coloring mode's Expand toggle is on, so tightly-spaced
@@ -271,8 +283,10 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * this type. Returns the creation patch (merged over create()'s defaults),
    * or undefined if the region is too small/invalid — the placement tool
    * discards drags like that rather than creating a degenerate DDObject.
+   * `context` carries the choices the app makes for every new element; a type
+   * reads what applies to it.
    */
-  createFromRegion?(region: Bounds): Partial<T> | undefined;
+  createFromRegion?(region: Bounds, context: DDObjectCreationContext): Partial<T> | undefined;
 }
 
 /**

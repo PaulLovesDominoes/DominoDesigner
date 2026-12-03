@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ChangeEvent } from "react";
 
+import ConfirmDialog from "./ConfirmDialog";
 import { Steppers } from "./Steppers";
 import styles from "./PropertyFields.module.css";
 import wrap from "./Steppers.module.css";
@@ -419,18 +420,33 @@ export function CheckboxField({
  * holds no draft: `value` is the currently-selected option, driven entirely by
  * the caller, so a value that changes underneath us (or a selection derived from
  * some other field) is reflected without extra wiring.
+ *
+ * Three optional extras, for options that are stored as ids:
+ * - `labelOf` shows each option by a display name rather than its stored value.
+ * - `isOptionDisabled` greys an option out. It stays listed, so the user can see
+ *   it exists, but cannot be chosen.
+ * - `explanation` adds a small round "?" after the pull-down that opens the text
+ *   in an acknowledge-only ConfirmDialog — for saying why some options are
+ *   greyed out, which a disabled option cannot say for itself.
  */
-export function SelectField({
+export function SelectField<T extends string = string>({
   label,
   value,
   options,
   onChange,
+  labelOf = (option) => option,
+  isOptionDisabled,
+  explanation,
 }: FieldProps & {
-  value: string;
-  options: readonly string[];
-  onChange: (value: string) => void;
+  value: T;
+  options: readonly T[];
+  onChange: (value: T) => void;
+  labelOf?: (option: T) => string;
+  isOptionDisabled?: (option: T) => boolean;
+  explanation?: string;
 }) {
   const id = useId();
+  const [explaining, setExplaining] = useState(false);
 
   return (
     <div className={styles.field}>
@@ -440,15 +456,33 @@ export function SelectField({
           id={id}
           className={styles.select}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(e.target.value as T)}
         >
           {options.map((o) => (
-            <option key={o} value={o}>
-              {o}
+            <option key={o} value={o} disabled={isOptionDisabled?.(o) ?? false}>
+              {labelOf(o)}
             </option>
           ))}
         </select>
+        {explanation && (
+          <button
+            type="button"
+            className={styles.helpButton}
+            onClick={() => setExplaining(true)}
+            title="More information"
+            aria-label={`About ${label}`}
+          >
+            ?
+          </button>
+        )}
       </div>
+      {explaining && explanation && (
+        <ConfirmDialog
+          message={explanation}
+          cancelLabel="Close"
+          onCancel={() => setExplaining(false)}
+        />
+      )}
     </div>
   );
 }

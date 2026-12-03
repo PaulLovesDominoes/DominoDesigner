@@ -75,14 +75,21 @@ export function NumberCell({
   );
 }
 
+/**
+ * A dropdown over stored ids, showing each one's display name. The inventory
+ * stores `dd:` ids (`"dd:plastic"`) while the user reads names (`"Plastic"`),
+ * so `labelOf` translates on the way out and the `<option>` values stay ids.
+ */
 export function SelectCell<T extends string>({
   value,
   options,
+  labelOf,
   onChange,
   disabled = false,
 }: {
   value: T;
   options: readonly T[];
+  labelOf: (option: T) => string;
   onChange: (value: T) => void;
   disabled?: boolean;
 }) {
@@ -95,7 +102,7 @@ export function SelectCell<T extends string>({
     >
       {options.map((o) => (
         <option key={o} value={o}>
-          {o}
+          {labelOf(o)}
         </option>
       ))}
     </select>

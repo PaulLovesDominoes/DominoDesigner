@@ -7,6 +7,26 @@
  * unit is one millimetre.
  */
 
+import { getFormFactorSize, type FormFactorId } from "../form-factors/registry";
+
+/**
+ * The one form factor this screen designs with. Three-dimensional structures of
+ * the kind it builds are made from pro dominoes, so it is fixed rather than a
+ * choice — and named, so that if a structure ever needs another form factor it
+ * becomes a property in one place rather than a search through every file that
+ * measures a domino. A structure's eventual JSON should record it, so an element
+ * made from the structure knows its form factor from the start.
+ */
+export const STRUCTURE_FORM_FACTOR: FormFactorId = "dd:pro";
+
+/**
+ * A domino's measurements on this screen: those of STRUCTURE_FORM_FACTOR, read
+ * from the form factor registry, which is shared data rather than Build Designer
+ * code. Every orientation, junction spacing and layer height here is worked out
+ * from these, never written as a number.
+ */
+export const DOMINO_SIZE = getFormFactorSize(STRUCTURE_FORM_FACTOR);
+
 /** The build plane's footprint. Its origin is its lower-left corner, at (0, 0). */
 export const STRUCTURE_PLANE_WIDTH_MM = 1500;
 export const STRUCTURE_PLANE_HEIGHT_MM = 1500;
@@ -29,8 +49,12 @@ export const STRUCTURE_PLANE_COLOR = "#dde3ec";
  *
  * How the definitions are turned into a height per layer is
  * operation-types/layerDefinition/layers.ts.
+ *
+ * One domino's width — the height of a course of dominoes laid on their side —
+ * and derived from DOMINO_SIZE rather than written as a number, so it follows
+ * the form factor this screen is built for.
  */
-export const DEFAULT_LAYER_HEIGHT_MM = 24;
+export const DEFAULT_LAYER_HEIGHT_MM = DOMINO_SIZE.width;
 
 /** The layers a structure may be built over, lowest first. */
 export const MIN_LAYER = 1;

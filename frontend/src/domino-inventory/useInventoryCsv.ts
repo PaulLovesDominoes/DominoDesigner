@@ -61,8 +61,8 @@ export function useInventoryCsv() {
       return;
     }
 
-    const existing = useStore.getState().inventoryEntries;
-    const result = parseInventoryCsv(text, existing);
+    const { inventoryEntries: existing, nextInventoryNumber } = useStore.getState();
+    const result = parseInventoryCsv(text, existing, nextInventoryNumber);
 
     if (result.fatal) {
       setPrompt(acknowledge(`${result.fatal}\n\nNothing has been changed.`));
