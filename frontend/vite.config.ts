@@ -2,6 +2,10 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
 
+// The one place the app's version is written down. Read here rather than in
+// src/ so only the version string reaches the bundle, not the whole manifest.
+import packageJson from "./package.json";
+
 // Built assets are served from the root of a site — Firebase Hosting when
 // published, server/main.py when run locally — so the default base ("/") is
 // correct. dist/ is what both of them serve.
@@ -66,6 +70,13 @@ export default defineConfig({
   // definitions for the editor to check them against.
   resolve: {
     alias: { "@": "/src" },
+  },
+  // Stamps package.json's version into the code as a literal string wherever
+  // __APP_VERSION__ appears — both for `npm run dev` and in a build — so
+  // changing the version is one edit to package.json and nothing else. Read
+  // through src/version.ts; declared for TypeScript in src/vite-env.d.ts.
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   build: {
     outDir: "dist",

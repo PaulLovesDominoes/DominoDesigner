@@ -1,0 +1,21 @@
+/* Lines spaced apart rather than run together, since ConfirmDialog's message
+   keeps newlines but this content is laid out as separate blocks. */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  white-space: normal;
+}
+
+.title {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.link {
+  color: var(--color-accent);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

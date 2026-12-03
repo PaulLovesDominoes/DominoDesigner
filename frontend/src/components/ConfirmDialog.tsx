@@ -1,9 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import styles from "./ConfirmDialog.module.css";
 
 interface Props {
-  message: string;
+  /**
+   * What the dialog says. Usually a plain string; it may be richer content
+   * (the About box's links) — in which case pass `label` too, since screen
+   * readers announce the dialog by a text name and only a string can be one.
+   */
+  message: ReactNode;
+  /** The dialog's spoken name, when `message` is not plain text. */
+  label?: string;
   /**
    * Label for the destructive/affirmative action. Leave it out — along with
    * onConfirm — for a dialog that only has something to say; see below.
@@ -41,6 +48,7 @@ interface Props {
  */
 export default function ConfirmDialog({
   message,
+  label,
   confirmLabel,
   cancelLabel,
   onConfirm,
@@ -72,7 +80,7 @@ export default function ConfirmDialog({
         className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
         role="alertdialog"
         aria-modal="true"
-        aria-label={message}
+        aria-label={typeof message === "string" ? message : label}
       >
         <div className={styles.message}>{message}</div>
         <div className={styles.footer}>

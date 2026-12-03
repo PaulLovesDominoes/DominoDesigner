@@ -71,6 +71,14 @@ load-bearing:
 A live deploy labels its release with the commit it was built from, so the Firebase console's
 release list lines up with git history and a rollback is one click.
 
+### Version
+
+The app's version is the `version` field of `frontend/package.json`, and that is the only place it
+is written. `vite.config.ts` stamps it into the code as `__APP_VERSION__` (in `npm run dev` and in a
+build alike), read through `src/version.ts`; the hamburger menu's About box shows it. Changing the
+version is one edit to package.json (plus the two matching lines in package-lock.json). The app is
+on the 0.x path for now.
+
 ## Where things are documented
 
 This file covers what is shared across the app. Each feature folder carries its own CLAUDE.md,
@@ -308,7 +316,9 @@ Deliberate decisions **not** derivable from the code, which a fresh session coul
   it. Note it reports the bounding box of domino **centres**; half-extent and expansion padding are
   the caller's job.
 - **There is one generic modal, `components/ConfirmDialog.tsx`**, raised by ModeHintBar's Cancel,
-  the image menu's replace warning, and image mapping's two explanations. It is owned by whoever
+  the image menu's replace warning, image mapping's two explanations, the (?) beside a
+  `SelectField`, and the About box. Its message is usually a string but may be richer content
+  (the About box's links), in which case it takes a `label` to be announced by. It is owned by whoever
   raises it (local state, mounted inline) rather than by the store — unlike `PropertiesDialog`
   there is no shared editing session behind it, just a question and two callbacks. It is a *true*
   modal, unlike the properties dialog: its scrim dims the canvas too, and it swallows every keydown

@@ -1,6 +1,9 @@
+import { useState } from "react";
+
 import { useStore } from "../store";
 import { STRUCTURE_DESIGNER_ENABLED } from "../structure-designer/enabled";
 import type { ScreenId } from "../types";
+import AboutDialog from "./AboutDialog";
 import styles from "./HamburgerMenu.module.css";
 
 interface MenuItem {
@@ -31,28 +34,48 @@ export default function HamburgerMenu() {
   const screen = useStore((s) => s.screen);
   const setScreen = useStore((s) => s.setScreen);
   const closeMenu = useStore((s) => s.closeMenu);
-
-  if (!menuOpen) return null;
+  // Local rather than in the store: nothing else needs to know the About box
+  // is open. It is rendered outside the `menuOpen` check below, because
+  // choosing About closes the menu and the box has to outlive it.
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   return (
     <>
-      <div className={styles.backdrop} onClick={closeMenu} />
-      <nav className={styles.menu}>
-        {MENU_ITEMS.filter((item) => item.enabled !== false).map((item) => (
-          <button
-            key={item.id}
-            className={
-              item.id === screen ? `${styles.item} ${styles.active}` : styles.item
-            }
-            onClick={() => {
-              setScreen(item.id);
-              closeMenu();
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      {menuOpen && (
+        <>
+          <div className={styles.backdrop} onClick={closeMenu} />
+          <nav className={styles.menu}>
+            {MENU_ITEMS.filter((item) => item.enabled !== false).map((item) => (
+              <button
+                key={item.id}
+                className={
+                  item.id === screen ? `${styles.item} ${styles.active}` : styles.item
+                }
+                onClick={() => {
+                  setScreen(item.id);
+                  closeMenu();
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+            {/* Not a screen, so not in MENU_ITEMS: it opens a box over whatever
+                screen is showing rather than switching to one. The rule sets it
+                apart from the screens above. */}
+            <hr className={styles.separator} />
+            <button
+              className={styles.item}
+              onClick={() => {
+                setAboutOpen(true);
+                closeMenu();
+              }}
+            >
+              About
+            </button>
+          </nav>
+        </>
+      )}
+      {aboutOpen && <AboutDialog onClose={() => setAboutOpen(false)} />}
     </>
   );
 }
