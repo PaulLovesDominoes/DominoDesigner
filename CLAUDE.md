@@ -68,8 +68,9 @@ load-bearing:
 - **There are no rewrites**, because screens are a store registry rather than URLs. The site is one
   page and every other path is a genuine 404.
 
-A live deploy labels its release with the commit it was built from, so the Firebase console's
-release list lines up with git history and a rollback is one click.
+A live deploy labels its release with the app's version and the commit it was built from
+(`v<version> <short hash>`), so the Firebase console's release list lines up with both and a
+rollback is one click.
 
 ### Version
 

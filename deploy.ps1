@@ -37,7 +37,15 @@ if ($Mode -eq "live") {
     git status --short
     exit 1
   }
-  $releaseMessage = git log -1 --pretty=format:"%h %s"
+  # Labelled with the app's version as well as the commit, so the release list
+  # says which version each entry is: "v<version> <short hash>". The commit's
+  # subject is left out to keep the label short; the hash finds it in git.
+  # The version is read from frontend/package.json, the one place it is
+  # written (see CLAUDE.md's Version section). -Encoding UTF8 because Windows
+  # PowerShell otherwise reads a file with no byte-order mark as ANSI.
+  $version = (Get-Content -Path "frontend/package.json" -Raw -Encoding UTF8 | ConvertFrom-Json).version
+  $commit = git log -1 --pretty=format:"%h"
+  $releaseMessage = "v$version $commit"
 }
 
 # Held as an array and spread into the command below with @, so that leaving
