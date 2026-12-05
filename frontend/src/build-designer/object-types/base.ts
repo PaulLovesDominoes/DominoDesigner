@@ -97,6 +97,57 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
   /** Editor for this type's properties, rendered in the properties dialog. */
   editor: ComponentType<DDObjectEditorProps<T>>;
   /**
+   * How an element of this type is written into a saved design's JSON structure
+   * and read back out (notes/Build Model Format.md §4.3, §8). Required: an
+   * element whose type couldn't be saved would silently vanish from every
+   * saved design.
+   *
+   * A type handles only its own **property fields** — everything but the id,
+   * `type`, `typeVersion` and `name`, which the shared reader and writer
+   * (build-model/file/) handle for every element alike.
+   *
+   * **The property fields' names, and what their values mean, are part of the
+   * file format**, so changing them means raising `typeVersion`:
+   * - **the minor number** (1.0 -> 1.1) when fields are only *added*.
+   *   `readPropertyFields` must then still accept the older minor versions,
+   *   giving the missing fields their defaults;
+   * - **the major number** (1.1 -> 2.0) for anything else — a field renamed,
+   *   removed, or given a new meaning — together with an
+   *   `upgradePropertyFields` step from the old major.
+   * A file with a newer version than the type's, even only a newer minor, is
+   * refused: reading it would drop the fields this app doesn't know about the
+   * next time the design is saved.
+   */
+  elementStorage: {
+    /** The current version of this type's property fields, "major.minor". */
+    typeVersion: string;
+    /**
+     * This element's property fields, as the JSON structure holds them: plain
+     * JSON values only (hex colors without their "#", see readPropertyFields.ts).
+     */
+    writePropertyFields(ddObject: T): Record<string, unknown>;
+    /**
+     * Builds an element from its property fields, checking every value with the
+     * helpers in build-model/file/readPropertyFields.ts, which throw a
+     * BuildFileError naming the element. Reads exactly what was saved: it must
+     * not re-derive or "fix" anything, or a load would not give back the design
+     * that was saved.
+     */
+    readPropertyFields(
+      propertyFields: Readonly<Record<string, unknown>>,
+      common: { id: DDObjectId; name: string },
+    ): T;
+    /**
+     * Turns the property fields of major version `fromMajorVersion` into those
+     * of the next major version. Called once per major version a file is behind.
+     * Absent until the type first changes major version.
+     */
+    upgradePropertyFields?(
+      propertyFields: Record<string, unknown>,
+      fromMajorVersion: number,
+    ): Record<string, unknown>;
+  };
+  /**
    * Optional three.js scene-building for this type, drawn inside the designer's
    * <Canvas>. Types with no visual representation omit it, and Scene.tsx skips
    * them.

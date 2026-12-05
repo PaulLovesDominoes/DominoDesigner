@@ -4,10 +4,18 @@ import type { Bounds, Position } from "../../../types";
 import type { DominoSize } from "../../../form-factors/base";
 import {
   DEFAULT_FORM_FACTOR_ID,
+  FORM_FACTOR_IDS,
   getFormFactor,
   getFormFactorSize,
   type FormFactorId,
 } from "../../../form-factors/registry";
+import {
+  readCount,
+  readNumber,
+  readOneOf,
+  readPosition,
+  readWholeNumber,
+} from "../../build-model/file/readPropertyFields";
 import type { DDObjectBase, DDObjectTypeDefinition } from "../base";
 import FieldElementEditor from "./editor";
 import FieldElementModeller from "./modeller";
@@ -424,6 +432,45 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
     }),
 
   editor: FieldElementEditor,
+  elementStorage: {
+    typeVersion: "1.0",
+    writePropertyFields: (field) => ({
+      formFactor: field.formFactor,
+      rows: field.rows,
+      dominoesPerRow: field.dominoesPerRow,
+      rowSpacing: field.rowSpacing,
+      dominoSpacing: field.dominoSpacing,
+      width: field.width,
+      height: field.height,
+      position: { x: field.position.x, y: field.position.y },
+      anchorX: field.anchorX,
+      anchorY: field.anchorY,
+      originRow: field.originRow,
+      originDomino: field.originDomino,
+    }),
+    // Read exactly as saved. In particular normalizeField is NOT applied: it
+    // re-hugs the box to the grid, and after a handle-drag the box is
+    // legitimately up to a pitch away from the dominoes (see "The field's
+    // anchor model" in the root CLAUDE.md), so it would move a saved field.
+    readPropertyFields: (propertyFields, { id, name }) => ({
+      id,
+      type: "fieldElement",
+      name,
+      formFactor: readOneOf(propertyFields, "formFactor", FORM_FACTOR_IDS, id),
+      rows: readCount(propertyFields, "rows", id),
+      dominoesPerRow: readCount(propertyFields, "dominoesPerRow", id),
+      rowSpacing: readNumber(propertyFields, "rowSpacing", id),
+      dominoSpacing: readNumber(propertyFields, "dominoSpacing", id),
+      width: readNumber(propertyFields, "width", id),
+      height: readNumber(propertyFields, "height", id),
+      position: readPosition(propertyFields, "position", id),
+      anchorX: readNumber(propertyFields, "anchorX", id),
+      anchorY: readNumber(propertyFields, "anchorY", id),
+      // Negative once an edge has shrunk past the anchor, so not counts.
+      originRow: readWholeNumber(propertyFields, "originRow", id),
+      originDomino: readWholeNumber(propertyFields, "originDomino", id),
+    }),
+  },
   modeller: FieldElementModeller,
   dominoColorable: true,
   dominoFormFactor: (field) => field.formFactor,

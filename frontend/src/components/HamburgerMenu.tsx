@@ -5,8 +5,13 @@ import {
   createEmptyBuildModel,
   type BuildModel,
 } from "../build-designer/build-model/object-model";
-import { getDominoColorStorage } from "../build-designer/object-types/registry";
-import type { DominoColorsByCell } from "../build-designer/dominoes/colorMemory";
+import { BuildFileError } from "../build-designer/build-model/file/buildModelJson";
+import { writeBuildModelJson } from "../build-designer/build-model/file/writeBuildModelJson";
+import {
+  readBuildModelJson,
+  toInventoryNumbers,
+} from "../build-designer/build-model/file/readBuildModelJson";
+import { hexForJson } from "../build-designer/build-model/file/readPropertyFields";
 import { STRUCTURE_DESIGNER_ENABLED } from "../structure-designer/enabled";
 import type { ScreenId } from "../types";
 import AboutDialog from "./AboutDialog";
@@ -36,55 +41,57 @@ const MENU_ITEMS: MenuItem[] = [
 ];
 
 /**
- * TEMPORARY, for the dev Reload item only, until Reload goes through a real
- * file instead. Sends every element's colors out as color runs and back in,
- * the way saving and loading a file will — so a Reload exercises each type's
- * `dominoColorStorage`, and follows the saving rule that colors remembered
- * for dominoes cut off by a shrink are dropped.
+ * TEMPORARY, for the dev Reload item only, until step 7's Export and Import
+ * replace it. Sends the design on screen through real JSON text and back — the
+ * way saving and opening a file will, short of the file itself — and loads the
+ * result, or leaves the design untouched if reading it fails.
  *
- * It also checks, on the console, the two promises the runs make: reading the
- * rebuilt map gives the same runs again, and every color it holds matches the
- * original's.
+ * Palette numbers are matched to the inventory the trivial way: each to the
+ * same inventory number, provided that entry still has the same hex and form
+ * factor. Step 7 replaces this with the real matching rule (spec §11).
+ *
+ * Logs the JSON structure (expandable in the browser's developer tools), its
+ * size, any palette numbers that didn't match, and any BuildFileError.
  */
-function passColorsThroughRuns(design: BuildModel): BuildModel {
-  const dominoColors: BuildModel["dominoColors"] = {};
-  for (const [id, original] of Object.entries(design.dominoColors)) {
-    const storage = getDominoColorStorage(design.ddObjects[id]);
-    if (!storage) {
-      dominoColors[id] = original;
-      continue;
+function reloadThroughJson(
+  readBuildModel: () => BuildModel,
+  loadBuildModel: (buildModel: BuildModel) => void,
+) {
+  const { inventoryEntries } = useStore.getState();
+  const written = writeBuildModelJson(readBuildModel(), inventoryEntries);
+  const text = JSON.stringify(written);
+  console.info(
+    `Build model JSON: ${new TextEncoder().encode(text).length} bytes before compression`,
+    written,
+  );
+
+  try {
+    const read = readBuildModelJson(JSON.parse(text));
+
+    const inventoryByNumber = new Map(inventoryEntries.map((entry) => [entry.numericId, entry]));
+    const paletteToInventory = new Map<number, number>();
+    const unmatched: number[] = [];
+    for (const [paletteNumber, paletteEntry] of read.palette) {
+      const inventoryEntry = inventoryByNumber.get(paletteNumber);
+      if (
+        inventoryEntry &&
+        hexForJson(inventoryEntry.color) === paletteEntry.hex &&
+        inventoryEntry.formFactor === paletteEntry.formFactor
+      ) {
+        paletteToInventory.set(paletteNumber, paletteNumber);
+      } else {
+        unmatched.push(paletteNumber);
+      }
+    }
+    if (unmatched.length > 0) {
+      console.warn("Palette numbers with no matching inventory color (loaded as unassigned):", unmatched);
     }
 
-    // A run written as text, e.g. "0:-3 7,7,12" — copied out, since the arrays
-    // readColorRuns hands over are refilled for the next run.
-    const describeRun = (dimensionsIndex: Int32Array, colors: Uint32Array, count: number) =>
-      `${dimensionsIndex.join(":")} ${colors.subarray(0, count).join(",")}`;
-
-    const rebuilt: DominoColorsByCell = new Map();
-    const runsRead: string[] = [];
-    storage.readColorRuns(original, (dimensionsIndex, colors, count) => {
-      runsRead.push(describeRun(dimensionsIndex, colors, count));
-      storage.writeColorRun(rebuilt, dimensionsIndex, colors, count);
-    });
-
-    const runsReadAgain: string[] = [];
-    storage.readColorRuns(rebuilt, (dimensionsIndex, colors, count) => {
-      runsReadAgain.push(describeRun(dimensionsIndex, colors, count));
-    });
-    const runsDiffer = runsRead.some((run, i) => run !== runsReadAgain[i]);
-    const colorsDiffer = [...rebuilt].some(([cellId, colorId]) => original.get(cellId) !== colorId);
-    if (runsDiffer || runsRead.length !== runsReadAgain.length || colorsDiffer) {
-      console.error(`${id}: color runs did not survive a round trip`, { runsRead, runsReadAgain });
-    }
-    console.info(
-      `${id}: ${runsRead.length} runs [${storage.dimensionNames.join(", ")}], ` +
-        `${rebuilt.size} of ${original.size} remembered colors kept. ` +
-        `Runs start at ${runsRead.map((run) => run.split(" ")[0]).join("  ")}`,
-    );
-
-    dominoColors[id] = rebuilt;
+    loadBuildModel(toInventoryNumbers(read, paletteToInventory));
+  } catch (error) {
+    if (!(error instanceof BuildFileError)) throw error;
+    console.error(`BuildFileError: ${error.message}`);
   }
-  return { ...design, dominoColors };
 }
 
 export default function HamburgerMenu() {
@@ -136,16 +143,16 @@ export default function HamburgerMenu() {
                 commands exist (opening a file, a list of saved designs). Only
                 `npm run dev` sets import.meta.env.DEV, so a production build —
                 and so the deployed site — leaves these out entirely. Reload
-                reads the design out and loads it straight back in, its colors
-                sent through color runs on the way: everything a saved file
-                would keep should survive it, and nothing about the view. */}
+                reads the design out and loads it straight back in, through
+                real JSON text on the way: everything a saved file would keep
+                should survive it, and nothing about the view. */}
             {import.meta.env.DEV && (
               <>
                 <hr className={styles.separator} />
                 <button
                   className={styles.item}
                   onClick={() => {
-                    loadBuildModel(passColorsThroughRuns(readBuildModel()));
+                    reloadThroughJson(readBuildModel, loadBuildModel);
                     closeMenu();
                   }}
                 >

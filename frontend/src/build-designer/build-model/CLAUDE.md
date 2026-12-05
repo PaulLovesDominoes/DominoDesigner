@@ -69,13 +69,43 @@ modeller's rebuild restores from it through `restoreDominoColors`, exactly as af
 the same reason `readBuildModel` reads color memory rather than the live domino arrays — memory
 exists whether or not the Build Designer is on screen.
 
+## The JSON structure
+
+`file/` turns a `BuildModel` into the JSON structure the spec describes — the object
+`JSON.stringify` makes a file's text from — and back. Turning that object into an actual file
+(text, gzip, download and upload) belongs beside it, in the same folder.
+
+- **`writeBuildModelJson(buildModel, inventoryEntries)`** writes palette numbers that are the
+  inventory's numbers at that moment, with a palette recording what each meant.
+- **`readBuildModelJson(json)`** checks everything — a file may come from anyone — and throws a
+  `BuildFileError` with a message meant for the user. It returns a `BuildModelInPaletteNumbers`:
+  the design with its colors still in the *file's* palette numbers.
+- **`toInventoryNumbers(read, paletteToInventory)`** then turns those into inventory numbers,
+  given a table saying which becomes which. Deciding that table is matching the palette against
+  the inventory (spec §11), which is deliberately not done here. The in-between type names its
+  colors differently from `BuildModel`'s, so it can't be loaded by mistake.
+
+**Each element type owns its property fields** — everything but the id, `type`, `typeVersion` and
+`name` — through its required `elementStorage` (`object-types/base.ts`), using the checking helpers
+in `file/readPropertyFields.ts`. `typeVersion` is "major.minor", with the same rules as the file's
+`schemaVersion`: anything newer is refused, an older minor reads as it is (a minor change only
+adds fields, and the type supplies their defaults), and an older major goes through the type's
+`upgradePropertyFields`. A type's `readPropertyFields` reads exactly what was saved and never
+re-derives anything.
+
+`file/buildModelJson.ts` imports nothing but types, and `readPropertyFields.ts` only that file, so
+element types can import the helpers without making a loading-order cycle through the registry.
+Keep it that way.
+
 ## Testing
 
 `npm run dev` adds two items to the hamburger menu, absent from any production build:
 **Reload design (dev)** reads the design and loads it straight back in, and **New design (dev)**
-loads an empty one. On the way, Reload sends every element's colors out as color runs and back in
-(`passColorsThroughRuns` in `components/HamburgerMenu.tsx`, temporary until Reload goes through a
-real file), logging each element's runs to the console and an error if they don't survive the
-round trip. Everything a saved file keeps should survive a reload; nothing about the view should.
-That includes the saving rule that **colors remembered for dominoes cut off by a shrink are
-dropped**: grow the element again after a reload and those dominoes come back unassigned.
+loads an empty one. On the way, Reload writes the design as JSON text and reads it back
+(`reloadThroughJson` in `components/HamburgerMenu.tsx`, temporary until step 7's Export and Import),
+matching each palette number to the same inventory number. It logs the JSON structure and its size
+to the console, and a `BuildFileError` if reading fails, in which case the design on screen is left
+alone. Everything a saved file keeps should survive a reload; nothing about the view should. That
+includes the saving rules that **colors remembered for dominoes cut off by a shrink are dropped**
+and that **a hidden domino keeps no color underneath**: after a reload, regrown dominoes and
+unhidden ones come back unassigned.

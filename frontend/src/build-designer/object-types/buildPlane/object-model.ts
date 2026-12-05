@@ -1,7 +1,14 @@
 import { RiSquareFill } from "@remixicon/react";
 
 import type { DDObjectBase, DDObjectId, DDObjectTypeDefinition } from "../base";
-import { fromMm, roundDisplay, toMm, type LengthUnit } from "../../../utils/units";
+import { fromMm, roundDisplay, toMm, UNIT_OPTIONS, type LengthUnit } from "../../../utils/units";
+import {
+  hexForJson,
+  readHexColor,
+  readIdList,
+  readNumber,
+  readOneOf,
+} from "../../build-model/file/readPropertyFields";
 import BuildPlaneEditor from "./editor";
 import BuildPlaneModeller from "./modeller";
 
@@ -84,6 +91,32 @@ export const buildPlaneDefinition: DDObjectTypeDefinition<BuildPlaneDDObject> = 
     children: [],
   }),
   editor: BuildPlaneEditor,
+  elementStorage: {
+    typeVersion: "1.0",
+    writePropertyFields: (plane) => ({
+      width: plane.width,
+      height: plane.height,
+      displayWidth: plane.displayWidth,
+      displayHeight: plane.displayHeight,
+      displayUnit: plane.displayUnit,
+      color: hexForJson(plane.color),
+      children: [...plane.children],
+    }),
+    readPropertyFields: (propertyFields, { id, name }) => ({
+      id,
+      type: "buildPlane",
+      name,
+      width: readNumber(propertyFields, "width", id),
+      height: readNumber(propertyFields, "height", id),
+      displayWidth: readNumber(propertyFields, "displayWidth", id),
+      displayHeight: readNumber(propertyFields, "displayHeight", id),
+      displayUnit: readOneOf(propertyFields, "displayUnit", UNIT_OPTIONS, id),
+      color: readHexColor(propertyFields, "color", id),
+      // Only the ids' form is checked here; the shared reader checks that each
+      // one names an element in the file.
+      children: readIdList(propertyFields, "children", id),
+    }),
+  },
   modeller: BuildPlaneModeller,
   // Origin is the plane's lower-left corner, so it sits at 0,0 by definition.
   bounds: ({ width, height }) => ({ x: 0, y: 0, width, height }),

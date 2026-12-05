@@ -22,13 +22,22 @@ npm install
 npm run dev      # Vite dev server with hot reload, http://localhost:5173
 npm run build    # tsc --noEmit && vite build  -> frontend/dist
 npm run preview  # serve the built dist locally
+npm test         # run the unit tests once
+npm run test:watch  # rerun them on every save
 ```
 
-`npm run build` type-checks before bundling, so it is the single command that catches everything.
-For a faster check without bundling, `npx tsc --noEmit`.
+`npm run build` type-checks before bundling, test files included, so it is the single command that
+catches every type error. For a faster check without bundling, `npx tsc --noEmit`.
 
-**There is no test framework and no linter configured** — no vitest/jest, no eslint. Do not invent
-commands for them. Verification is `npm run build` plus exercising the app in the dev server.
+**Unit tests use Vitest**, configured in the `test` section of `vite.config.ts`, so tests see the
+same `@/` alias and `__APP_VERSION__` as the app. A test sits beside the code it covers as
+`name.test.ts` and imports `describe`/`it`/`expect` from `"vitest"` explicitly (no globals). Tests
+run in plain Node with no browser, so they suit logic rather than components. `src/testSetup.ts`
+loads the store before every test file, because the store and the element registry import each
+other and only the app's own loading order works — see its comment.
+
+**There is no linter configured** — no eslint. Do not invent a command for one. Verification is
+`npm run build`, `npm test`, and exercising the app in the dev server.
 
 ### Never edit a source file through the shell
 

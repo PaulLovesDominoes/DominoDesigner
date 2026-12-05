@@ -1,3 +1,6 @@
+/// <reference types="vitest/config" />
+// (That line tells TypeScript about the `test` section at the bottom, which
+// Vitest reads from this same file.)
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
@@ -93,5 +96,20 @@ export default defineConfig({
     // public. `"hidden"` would emit the maps without the comment pointing at
     // them, and is the choice to make if that ever stops being true.
     sourcemap: true,
+  },
+  // Vitest, the test runner (`npm test`), reads this file too, so tests see the
+  // code exactly as the app does — the same `@/` alias, __APP_VERSION__ and
+  // TypeScript handling — with nothing configured twice.
+  //
+  // Tests run in plain Node with no browser, since what they cover is pure
+  // logic. Testing React components would need a simulated browser
+  // (environment "jsdom"), which can be set per test file when the first one
+  // arrives rather than slowing every test down now.
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    // Loads the store before any test does, in the app's own order — see the
+    // file for the loading-order cycle that makes this necessary.
+    setupFiles: ["src/testSetup.ts"],
   },
 });

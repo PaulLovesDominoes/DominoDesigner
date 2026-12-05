@@ -50,6 +50,18 @@ export const getDDObjectDefaultName = (type: DDObjectType) =>
 export const createDDObject = (type: DDObjectType, id: DDObjectId): DDObject =>
   DD_OBJECT_TYPES[type].create(id) as DDObject;
 
+/** Whether `name` is a registered type — used to refuse a type a file names but this app lacks. */
+export const isDDObjectType = (name: string): name is DDObjectType =>
+  Object.prototype.hasOwnProperty.call(DD_OBJECT_TYPES, name);
+
+/**
+ * How elements of this type are written to and read from a saved design's JSON
+ * structure. See `elementStorage`'s contract in base.ts. Cast as per
+ * getDDObjectEditor.
+ */
+export const getElementStorage = (type: DDObjectType) =>
+  DD_OBJECT_TYPES[type].elementStorage as DDObjectTypeDefinition<DDObject>["elementStorage"];
+
 /**
  * The property editor to render for a DDObject of this type. The cast undoes
  * the registry's type erasure (see AnyDDObjectTypeDefinition); callers pass the
