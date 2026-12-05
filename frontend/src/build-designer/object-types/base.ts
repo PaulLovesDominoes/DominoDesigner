@@ -2,6 +2,10 @@ import type { ComponentType } from "react";
 import type { RemixiconComponentType } from "@remixicon/react";
 
 import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
+import type {
+  DominoColorsByCell,
+  ReadonlyDominoColorsByCell,
+} from "../dominoes/colorMemory";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import type { Bounds } from "../../types";
 import type { FormFactorId } from "../../form-factors/registry";
@@ -158,16 +162,87 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * *relative to its anchor* — the live 0-based row/col minus the persisted
    * `originRow`/`originDomino`, which count how many rows, and dominoes in a
    * row, currently sit before that anchor — precisely so that a resize from any edge doesn't
-   * change a pre-existing domino's id. Both go negative when those edges
-   * shrink past the anchor, hence the bias its encoding adds. The *decode*
+   * change a pre-existing domino's id. The anchor-relative values go negative
+   * when the bottom or left edge grows outward past the anchor, hence the bias
+   * its encoding adds. The *decode*
    * from `flatIndex` to the live `(row, col)` depends on the current
    * `dominoesPerRow`; the anchor-relative meaning laid over it never does.
    * A future spiral/rings type must uphold the same contract for its own
    * scheme.
    * Types with no cell-id function simply don't get color preservation
    * across a regenerate — today that's every type except fieldElement.
+   *
+   * A cell id is the type's *private* packing of the domino's dimensions index
+   * (see `dominoColorStorage` below) into one number, for use as a Map key.
+   * Nothing outside the type ever unpacks one: elsewhere a cell id is only ever
+   * a key of a `DominoColorsByCell` map, handed back to this type.
    */
   dominoCellId?(ddObject: T, flatIndex: number): number;
+  /**
+   * For domino-producing types: how this type's colors are written to and
+   * read from a saved design. A saved file names each domino by its
+   * **dimensions index** — one integer per dimension, e.g. `43:-3` for a field
+   * (row 43, domino -3), counted from the element's anchor (spec §5.2) — and
+   * stores colors as **runs**: a starting dimensions index, then the colors of
+   * consecutive dominoes along the last dimension (spec §5.3).
+   *
+   * The type produces and consumes whole runs, so its cell-id packing never
+   * leaves it and nothing here involves a flat index.
+   *
+   * Contract:
+   * - **Every current domino is in exactly one run** of `readColorRuns`. Only
+   *   current dominoes: colors color memory still remembers for dominoes cut
+   *   off by a shrink are not saved.
+   * - **A run's colors go along the last dimension**, one per domino.
+   * - **`visit` must not keep the arrays it is handed.** `readColorRuns` makes
+   *   one `dimensionsIndex` and one `colors` array per call and refills them for
+   *   every run (`count` says how much of `colors` this run uses), so nothing is
+   *   allocated per run or per domino. A caller copies whatever it keeps.
+   * - **Reading and writing agree**: writing a type's runs into an empty map
+   *   and reading them back gives the same runs.
+   * - **`writeColorRun` deletes the entry for a 0** rather than storing it,
+   *   since the map holds painted dominoes only. Deleting rather than skipping
+   *   keeps a write correct into a map that already holds colors.
+   * - **The dimension names, and what the values mean, are part of the file
+   *   format.** Changing either breaks every file already saved unless the
+   *   type's `typeVersion` is raised with an upgrade (spec §8).
+   *
+   * Colors are this app's in-memory color ids (inventory numbers, hidden flag
+   * included, 0 for unassigned); turning them into a file's palette numbers is
+   * the file code's job.
+   *
+   * The map is passed in rather than looked up, because a DDObject is plain
+   * data with no link to color memory, and because the map in question is not
+   * always color memory's own: a save reads a `BuildModel`'s copy, and a
+   * load fills a fresh map before it goes into memory.
+   *
+   * A type declaring this must also declare `dominoCellId`, since the keys of
+   * the maps it reads and writes are its cell ids.
+   */
+  dominoColorStorage?: {
+    /** The dimensions' names, as a file writes them, e.g. ["row", "domino"]. */
+    dimensionNames: readonly string[];
+    /**
+     * Calls `visit` once per run of this instance's current dominoes, each
+     * domino's color read from `colorByCell` (0 where it has no entry).
+     */
+    readColorRuns(
+      ddObject: T,
+      colorByCell: ReadonlyDominoColorsByCell,
+      visit: (dimensionsIndex: Int32Array, colors: Uint32Array, count: number) => void,
+    ): void;
+    /**
+     * Writes the first `count` of `colors` into `colorByCell`, for consecutive
+     * dominoes along the last dimension starting at `dimensionsIndex`.
+     */
+    writeColorRun(
+      ddObject: T,
+      colorByCell: DominoColorsByCell,
+      dimensionsIndex: ArrayLike<number>,
+      colors: ArrayLike<number>,
+      count: number,
+    ): void;
+  };
   /**
    * For domino-producing types: where `flatIndex` sits in this instance's own
    * row/column-like ordering, and (`dominoIndexAt`) the inverse. Together they

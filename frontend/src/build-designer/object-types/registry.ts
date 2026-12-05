@@ -6,9 +6,14 @@ import type {
   DDObjectEditorProps,
   DDObjectId,
   DDObjectModellerProps,
+  DDObjectTypeDefinition,
   DominoExpansion,
   DominoRowCol,
 } from "./base";
+import type {
+  DominoColorsByCell,
+  ReadonlyDominoColorsByCell,
+} from "../dominoes/colorMemory";
 import type { Bounds } from "../../types";
 import type { DominoSize } from "../../form-factors/base";
 import {
@@ -139,6 +144,42 @@ export const getDominoCellId = (
     | ((ddObject: DDObject, flatIndex: number) => number)
     | undefined;
   return fn ? (flatIndex: number) => fn(ddObject, flatIndex) : undefined;
+};
+
+/**
+ * How this DDObject's colors are written to and read from a saved design —
+ * its dimension names and its color runs — or undefined if its type declares
+ * no `dominoColorStorage` (it has no colors to save). Bound to this instance,
+ * so callers pass only the map and the run. See `dominoColorStorage`'s
+ * contract in base.ts. Cast as per getDDObjectBounds.
+ */
+export const getDominoColorStorage = (
+  ddObject: DDObject,
+):
+  | {
+      dimensionNames: readonly string[];
+      readColorRuns(
+        colorByCell: ReadonlyDominoColorsByCell,
+        visit: (dimensionsIndex: Int32Array, colors: Uint32Array, count: number) => void,
+      ): void;
+      writeColorRun(
+        colorByCell: DominoColorsByCell,
+        dimensionsIndex: ArrayLike<number>,
+        colors: ArrayLike<number>,
+        count: number,
+      ): void;
+    }
+  | undefined => {
+  const storage = DD_OBJECT_TYPES[ddObject.type].dominoColorStorage as
+    | DDObjectTypeDefinition<DDObject>["dominoColorStorage"]
+    | undefined;
+  if (!storage) return undefined;
+  return {
+    dimensionNames: storage.dimensionNames,
+    readColorRuns: (colorByCell, visit) => storage.readColorRuns(ddObject, colorByCell, visit),
+    writeColorRun: (colorByCell, dimensionsIndex, colors, count) =>
+      storage.writeColorRun(ddObject, colorByCell, dimensionsIndex, colors, count),
+  };
 };
 
 /**

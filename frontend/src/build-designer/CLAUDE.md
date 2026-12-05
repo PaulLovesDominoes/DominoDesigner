@@ -14,6 +14,7 @@ and its slices, the DDObject contract, the clipboard, the platform seam, code st
 | `toolbar/` | the toolbar, `ToolButton`, the New Element menu, and `toolConfig.ts`'s list of build tools |
 | `sidebar/` | the sidebar, the element list (`DDObjectsPanel`) and each element's menu |
 | `object-types/` | the DDObject types, their registry, and `ddObjectOps.ts`'s hierarchy operations |
+| `build-model/` | the design itself as a slice, and reading or loading a whole design — its own `CLAUDE.md` |
 | `history/` | the undo/redo slice — see *Undo/redo* |
 | `dominoes/` | the per-domino data — its own `CLAUDE.md` |
 | `domino-coloring/` | domino coloring mode and everything only it uses — its own `CLAUDE.md` |

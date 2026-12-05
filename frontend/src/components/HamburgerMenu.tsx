@@ -1,6 +1,12 @@
 import { useState } from "react";
 
 import { useStore } from "../store";
+import {
+  createEmptyBuildModel,
+  type BuildModel,
+} from "../build-designer/build-model/object-model";
+import { getDominoColorStorage } from "../build-designer/object-types/registry";
+import type { DominoColorsByCell } from "../build-designer/dominoes/colorMemory";
 import { STRUCTURE_DESIGNER_ENABLED } from "../structure-designer/enabled";
 import type { ScreenId } from "../types";
 import AboutDialog from "./AboutDialog";
@@ -29,11 +35,65 @@ const MENU_ITEMS: MenuItem[] = [
   },
 ];
 
+/**
+ * TEMPORARY, for the dev Reload item only, until Reload goes through a real
+ * file instead. Sends every element's colors out as color runs and back in,
+ * the way saving and loading a file will — so a Reload exercises each type's
+ * `dominoColorStorage`, and follows the saving rule that colors remembered
+ * for dominoes cut off by a shrink are dropped.
+ *
+ * It also checks, on the console, the two promises the runs make: reading the
+ * rebuilt map gives the same runs again, and every color it holds matches the
+ * original's.
+ */
+function passColorsThroughRuns(design: BuildModel): BuildModel {
+  const dominoColors: BuildModel["dominoColors"] = {};
+  for (const [id, original] of Object.entries(design.dominoColors)) {
+    const storage = getDominoColorStorage(design.ddObjects[id]);
+    if (!storage) {
+      dominoColors[id] = original;
+      continue;
+    }
+
+    // A run written as text, e.g. "0:-3 7,7,12" — copied out, since the arrays
+    // readColorRuns hands over are refilled for the next run.
+    const describeRun = (dimensionsIndex: Int32Array, colors: Uint32Array, count: number) =>
+      `${dimensionsIndex.join(":")} ${colors.subarray(0, count).join(",")}`;
+
+    const rebuilt: DominoColorsByCell = new Map();
+    const runsRead: string[] = [];
+    storage.readColorRuns(original, (dimensionsIndex, colors, count) => {
+      runsRead.push(describeRun(dimensionsIndex, colors, count));
+      storage.writeColorRun(rebuilt, dimensionsIndex, colors, count);
+    });
+
+    const runsReadAgain: string[] = [];
+    storage.readColorRuns(rebuilt, (dimensionsIndex, colors, count) => {
+      runsReadAgain.push(describeRun(dimensionsIndex, colors, count));
+    });
+    const runsDiffer = runsRead.some((run, i) => run !== runsReadAgain[i]);
+    const colorsDiffer = [...rebuilt].some(([cellId, colorId]) => original.get(cellId) !== colorId);
+    if (runsDiffer || runsRead.length !== runsReadAgain.length || colorsDiffer) {
+      console.error(`${id}: color runs did not survive a round trip`, { runsRead, runsReadAgain });
+    }
+    console.info(
+      `${id}: ${runsRead.length} runs [${storage.dimensionNames.join(", ")}], ` +
+        `${rebuilt.size} of ${original.size} remembered colors kept. ` +
+        `Runs start at ${runsRead.map((run) => run.split(" ")[0]).join("  ")}`,
+    );
+
+    dominoColors[id] = rebuilt;
+  }
+  return { ...design, dominoColors };
+}
+
 export default function HamburgerMenu() {
   const menuOpen = useStore((s) => s.menuOpen);
   const screen = useStore((s) => s.screen);
   const setScreen = useStore((s) => s.setScreen);
   const closeMenu = useStore((s) => s.closeMenu);
+  const readBuildModel = useStore((s) => s.readBuildModel);
+  const loadBuildModel = useStore((s) => s.loadBuildModel);
   // Local rather than in the store: nothing else needs to know the About box
   // is open. It is rendered outside the `menuOpen` check below, because
   // choosing About closes the menu and the box has to outlive it.
@@ -72,6 +132,36 @@ export default function HamburgerMenu() {
             >
               About
             </button>
+            {/* Test hooks for reading and loading a whole design, until real
+                commands exist (opening a file, a list of saved designs). Only
+                `npm run dev` sets import.meta.env.DEV, so a production build —
+                and so the deployed site — leaves these out entirely. Reload
+                reads the design out and loads it straight back in, its colors
+                sent through color runs on the way: everything a saved file
+                would keep should survive it, and nothing about the view. */}
+            {import.meta.env.DEV && (
+              <>
+                <hr className={styles.separator} />
+                <button
+                  className={styles.item}
+                  onClick={() => {
+                    loadBuildModel(passColorsThroughRuns(readBuildModel()));
+                    closeMenu();
+                  }}
+                >
+                  Reload design (dev)
+                </button>
+                <button
+                  className={styles.item}
+                  onClick={() => {
+                    loadBuildModel(createEmptyBuildModel());
+                    closeMenu();
+                  }}
+                >
+                  New design (dev)
+                </button>
+              </>
+            )}
           </nav>
         </>
       )}

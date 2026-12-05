@@ -235,9 +235,26 @@ const signedFitCount = (span: number, pitch: number, spacing: number) =>
     ? fitCount(span, pitch, spacing)
     : -Math.max(0, Math.ceil((-span) / pitch));
 
-/** See dominoCellId below. */
+/**
+ * A field's cell id packs its dimensions index — the row and the domino within
+ * the row, both counted from the anchor — into one number for use as a Map key.
+ * Both values go negative once the left or bottom edge is grown outward past
+ * the anchor (the rows and dominoes added there sit before it), so CELL_ID_BIAS
+ * is added to keep each one positive before they are combined.
+ * This packing is the field's private business: nothing outside this module
+ * ever unpacks a cell id.
+ */
 const CELL_ID_BIAS = 1_000_000;
 const CELL_ID_MULT = 2 * CELL_ID_BIAS + 1;
+
+/**
+ * The one place a field's cell id is computed, from its anchor-relative row and
+ * domino. dominoCellId and the color-storage functions below all go through
+ * this, so the cell ids color memory holds and the ones a load writes can never
+ * disagree.
+ */
+const packFieldCellId = (row: number, domino: number) =>
+  (row + CELL_ID_BIAS) * CELL_ID_MULT + (domino + CELL_ID_BIAS);
 
 /**
  * A field's dominoes are laid out row-major from the grid origin — see
@@ -443,16 +460,44 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // the originDomino and originRow values to allow for adding / removing dominoes or rows
   // along the lower/left boundaries).
   //
-  // Since originDomino and originRow can be negative, a large CELL_ID_BIAS is added to ensure
-  // that the domino ID itself is always positive.
+  // Subtracting originRow/originDomino turns the live row and column into the
+  // dimensions index: both are zero at the anchor's domino, whatever the field's
+  // current size. packFieldCellId (above) does the packing.
   dominoCellId: (field, flatIndex) => {
     const { row, col } = rowColOf(field, flatIndex);
+    return packFieldCellId(row - field.originRow, col - field.originDomino);
+  },
 
-    // the encoded values should equal zero when the row from the current layout
-    // represents the original 0,0 position of the original layout.
-    const encRow = row - field.originRow + CELL_ID_BIAS;
-    const encCol = col - field.originDomino + CELL_ID_BIAS;
-    return encRow * CELL_ID_MULT + encCol;
+  // A field's color runs are its rows, from the bottom row up, each running
+  // left to right along the "domino" dimension — so a field writes one run per
+  // row. Only the current rows and dominoes are visited; colors color memory
+  // still remembers for dominoes cut off by a shrink are deliberately not saved.
+  dominoColorStorage: {
+    dimensionNames: ["row", "domino"],
+    readColorRuns: (field, colorByCell, visit) => {
+      // One pair of arrays for the whole walk, refilled for every row.
+      const dimensionsIndex = new Int32Array(2);
+      const colors = new Uint32Array(field.dominoesPerRow);
+      const firstDomino = -field.originDomino;
+      for (let liveRow = 0; liveRow < field.rows; liveRow++) {
+        const row = liveRow - field.originRow;
+        for (let k = 0; k < field.dominoesPerRow; k++) {
+          colors[k] = colorByCell.get(packFieldCellId(row, firstDomino + k)) ?? 0;
+        }
+        dimensionsIndex[0] = row;
+        dimensionsIndex[1] = firstDomino;
+        visit(dimensionsIndex, colors, field.dominoesPerRow);
+      }
+    },
+    writeColorRun: (_field, colorByCell, dimensionsIndex, colors, count) => {
+      const row = dimensionsIndex[0];
+      const firstDomino = dimensionsIndex[1];
+      for (let k = 0; k < count; k++) {
+        const cellId = packFieldCellId(row, firstDomino + k);
+        if (colors[k] === 0) colorByCell.delete(cellId);
+        else colorByCell.set(cellId, colors[k]);
+      }
+    },
   },
 
   // The field's row/column-like mapping, used to carry a pattern of colors from

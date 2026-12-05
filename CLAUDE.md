@@ -93,6 +93,7 @@ under `src/` is shared.
 | Folder | Covers |
 |---|---|
 | `build-designer/` | the Build Designer screen — its canvas, toolbar, sidebar, selection and placement tools, and undo/redo |
+| `build-designer/build-model/` | what a design *is* (as opposed to view state), reading a whole design out and loading one in |
 | `build-designer/domino-coloring/` | domino coloring mode and the swatch panel — the mode entered by double-clicking an element |
 | `build-designer/domino-coloring/image-map/` | laying a picture over an element and mapping its colours |
 | `build-designer/domino-coloring/color-distance/`, `…/dither/` | the two registries a mapping run composes |
@@ -126,7 +127,7 @@ These are load-bearing for correctness and are easy to get backwards:
   domino-producing element has exactly one. In the Build Designer, ask the element through the
   registry's `getDominoSize(ddObject)` rather than assuming any one size; never hard-code one.
   (See the global code-style rule on not restating constants in comments/docs.) **Names:** the
-  code and the design document say `formFactor` for *which kind* of domino, and keep "size" for its
+  code and the build model format say `formFactor` for *which kind* of domino, and keep "size" for its
   measurements in mm; on screen the same thing is called "Size" (the inventory) or "Domino Size"
   (a field's dialog), because "form factor" means nothing to most builders.
 - **An inventory color belongs to one form factor, and an element is colored only from its own.**
@@ -184,11 +185,12 @@ generalise that into "a big feature may have a store".)
 
 `store.ts` grew past a thousand lines holding every feature's state inline, so a feature's members
 live in an `appStoreSlice.ts` under that feature's own folder while remaining part of the one
-`AppState`. Seven exist today (paths under `frontend/src/`; `…/` is
+`AppState`. Eight exist today (paths under `frontend/src/`; `…/` is
 `build-designer/domino-coloring/`):
 
 | Slice | Holds |
 |---|---|
+| `build-designer/build-model/appStoreSlice.ts` | the design itself — its description and DDObject hierarchy — with the actions that change the hierarchy, and reading or loading a whole design |
 | `domino-inventory/appStoreSlice.ts` | the inventory catalog, its selection and its sort |
 | `build-designer/history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-coloring undo barrier |
 | `build-designer/dominoes/appStoreSlice.ts` | the selected swatch and the shortcut buffer, every domino-colour write (including a paint stroke's), select-by-swatch, the Expand toggle, and domino coloring mode's cancel snapshot |
@@ -197,12 +199,18 @@ live in an `appStoreSlice.ts` under that feature's own folder while remaining pa
 | `…/image-map/appStoreSlice.ts` | the picture laid over each element, the two image sub-modes' view state, the chosen sampler, metric and dither, which colours a run may pick from and which dominoes it may colour, and the run itself |
 | `build-designer/build-plan/appStoreSlice.ts` | which plan's options dialog is open and for which element, and each plan's remembered settings |
 
-What's left in `store.ts` is the state that isn't any one feature's: screen/menu/help, the DDObject
-hierarchy and its actions, domino coloring mode, the properties dialog, and the camera bridge.
+What's left in `store.ts` is the state that isn't any one feature's: screen/menu/help, selection,
+domino coloring mode, the properties dialog, and the camera bridge.
+
+**Document state and view state.** The design itself is the build-model slice plus the domino
+colors in `build-designer/dominoes/colorMemory.ts`; everything else in the store is view state —
+how the design is being looked at. View state may refer to the design by element id, never the
+reverse, and loading a design resets all view state except a short named list. See
+`build-designer/build-model/CLAUDE.md`.
 
 - **`build-designer/object-types/ddObjectOps.ts`** holds the pure hierarchy operations
   (`applyRemoveDDObject`, `applyInsertDDObjects`, `collectSubtree`, `ddObjectsEqual`) that both
-  `store.ts`'s recording actions and history's `undo`/`redo` need. A neutral module is what lets
+  the build-model slice's recording actions and history's `undo`/`redo` need. A neutral module is what lets
   history avoid a value import from `store.ts`, and it makes the raw/public split structural: a
   module that cannot reach an action cannot accidentally record one (see the re-entrancy note under
   *Undo/redo* in `build-designer/CLAUDE.md`).

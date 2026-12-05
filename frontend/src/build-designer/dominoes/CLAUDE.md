@@ -94,10 +94,11 @@ scratch). Without it, every regenerate would silently wipe every domino back to 
 depend on the parent's current physical size**. This is the load-bearing contract: a domino with
 cell id `X` must refer to the same logical domino (e.g. the same `(row, col)`) no matter how many
 rows/columns the parent currently has, or memory recorded at one size becomes meaningless — or
-worse, silently wrong — when looked up at another size. `fieldElement` encodes `(row, col)`
-*relative to its anchor* — `(row - originRow + CELL_ID_BIAS) * CELL_ID_MULT + (col - originDomino +
-CELL_ID_BIAS)`, the bias being there because `originRow`/`originDomino` go negative once those edges
-shrink past the anchor (see *The field's anchor model*). Only the *decode* from `flatIndex` to the
+worse, silently wrong — when looked up at another size. `fieldElement` packs `(row, col)`
+*relative to its anchor* — the live row and column minus `originRow`/`originDomino` — into one
+number (`packFieldCellId`, private to the field). Those anchor-relative values go negative once the
+bottom or left edge grows outward past the anchor, which is why its packing adds a bias (see *The
+field's anchor model*). Only the *decode* from `flatIndex` to the
 live `(row, col)` depends on the field's current `dominoesPerRow`; the anchor-relative meaning
 laid over it never does, which is what makes an id survive a resize. A future spiral/rings type
 must uphold the same contract for whatever coordinate scheme it uses — `restoreDominoColors`
@@ -108,6 +109,29 @@ indices before they're overwritten). Cells that merely fall outside the currentl
 (a shrink) are never deleted from `colorByCell` — which is also why a shrink followed by a later
 grow, even in a wholly separate gesture or session, restores the old colors rather than
 defaulting new cells to unpainted: nothing here scopes memory to a single "UndoEdit," by design.
+
+**Three names for one domino, which are easy to confuse:**
+
+| Name | Example | Changes on a resize? | Used for |
+|---|---|---|---|
+| **flat index** | `4812` | yes | its position in the live arrays here: drawing, selection, undo, the clipboard, image mapping |
+| **cell id** | an opaque number | no | the key of `colorByCell` — the type's private packing of the dimensions index |
+| **dimensions index** | `43:-3` | no | naming the domino in a saved file (spec §5.2), one value per dimension, counted from the anchor |
+
+`colorMemory.ts` names the map's shape `DominoColorsByCell`, and its comment is the agreement every
+user of the map keeps. **A cell id never leaves its element type**: code that saves or loads
+colors goes through the type's `dominoColorStorage` (`object-types/base.ts`), which reads a map
+out as *color runs* — a starting dimensions index plus the colors of consecutive dominoes, one
+run per row for a field — and writes runs back in. Only an element's current dominoes are read,
+so the colors remembered for dominoes cut off by a shrink are not saved. Reading from color memory
+rather than the live arrays makes saving depend on the rule below that every color write goes
+through `commitDominoColors` or undo/redo: a write that skipped the sync would be left out of the
+next save.
+
+**Color memory is also where a whole design's colors are read from and loaded into**
+(`build-model/appStoreSlice.ts`). It is the one record of them that exists whether or not the
+Build Designer is on screen, and loading needs no route of its own: it writes the memory, and each
+modeller's rebuild restores from it exactly as after a resize.
 
 `colorByCell` has a second writer besides `restoreDominoColors`'s regenerate-time absorb/restore:
 `syncDominoColorMemory`, called from the three places that mutate a live `colorIds` array

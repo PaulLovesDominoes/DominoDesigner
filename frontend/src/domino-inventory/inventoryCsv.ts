@@ -652,7 +652,7 @@ const collapseOptionText = (text: string) => text.toLowerCase().replace(/[\s_-]+
 /**
  * One of a dropdown's options, from either its display name ("Plastic") or its
  * stored id ("dd:plastic", or "plastic" without the authority prefix) — a file
- * this app wrote carries names, and one assembled from a design document might
+ * this app wrote carries names, and one assembled from a saved design might
  * carry ids. Matched without regard to case, spaces or hyphens, and by the start
  * of the display name as well as the whole of it — so "Lamp" finds "Lamping" and
  * "Trans" finds "Translucent". People abbreviate in their own spreadsheets, and a

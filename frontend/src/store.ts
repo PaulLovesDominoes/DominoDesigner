@@ -3,14 +3,16 @@ import { create } from "zustand";
 import type { Bounds, CameraApi, ScreenId, ToolId } from "./types";
 import { DEFAULT_FORM_FACTOR_ID, type FormFactorId } from "./form-factors/registry";
 import {
-  createDDObject,
   isDominoColorable,
   type DDObject,
   type DDObjectType,
 } from "./build-designer/object-types/registry";
 import type { DDObjectId } from "./build-designer/object-types/base";
-import type { BuildPlaneDDObject } from "./build-designer/object-types/buildPlane/object-model";
 import { useDominoSelectionStore } from "./build-designer/dominoes/selectionStore";
+import {
+  createBuildModelSlice,
+  type BuildModelSlice,
+} from "./build-designer/build-model/appStoreSlice";
 import {
   createDominoColorSlice,
   type DominoColorSlice,
@@ -44,19 +46,6 @@ import {
 import { applyRemoveDDObject, ddObjectsEqual } from "./build-designer/object-types/ddObjectOps";
 
 /**
- * Seed a fresh project's DDObject hierarchy: a single root BuildPlane (DDO-1)
- * with no children. This is the "new project" initialization seam.
- */
-function createInitialDDObjects() {
-  const root = createDDObject("buildPlane", "DDO-1");
-  return {
-    ddObjects: { [root.id]: root } as Record<DDObjectId, DDObject>,
-    rootId: root.id,
-    nextDDObjectNumber: 2,
-  };
-}
-
-/**
  * Whether `id` is referenced by any UndoEdit still on the undo or redo
  * stack — i.e., whether some future undo/redo could still bring a deleted
  * DDObject back (a "delete" op whose subtree includes it), independent of
@@ -85,9 +74,18 @@ export function isDDObjectInUndoHistory(id: DDObjectId): boolean {
  * The app store's state. Exported because slice modules type their own
  * StateCreator against it — see domino-inventory/appStoreSlice.ts, which holds
  * the inventory members that used to sit at the bottom of this interface.
+ *
+ * **Document state and view state.** The design itself — its description and
+ * element hierarchy — is the build-model slice
+ * (build-designer/build-model/appStoreSlice.ts), plus the domino colors in
+ * dominoes/colorMemory.ts. Everything else here is view state: how the design
+ * is being looked at. View state may refer to the design by element id, never
+ * the reverse, and loading a design resets all of it except the short list
+ * that slice's KEPT_ACROSS_DESIGN_LOAD names.
  */
 export interface AppState
-  extends InventorySlice,
+  extends BuildModelSlice,
+    InventorySlice,
     HistorySlice,
     DominoColorSlice,
     ShapeSelectSlice,
@@ -181,21 +179,9 @@ export interface AppState
   // The selected swatch, the shortcut buffer and the four colour writes come
   // from DominoColorSlice (dominoes/appStoreSlice.ts).
 
-  // The build's DDObject hierarchy, indexed by DDObject id. `rootId` is the
-  // BuildPlane; each DDObject with children lists their ids in `children`.
-  ddObjects: Record<DDObjectId, DDObject>;
-  rootId: DDObjectId;
-  // Next counter value for minting "DDO-#" ids.
-  nextDDObjectNumber: number;
-  // Mint a DDObject of `type` under the root, apply `patch`, and open its
-  // properties in creating mode. Registry-driven, so any element tool uses it
-  // unchanged — the store stays free of per-type creation logic. `region` is
-  // the rectangle drawn to make it, kept as creationRegion below.
-  createElement: (type: DDObjectType, patch: Partial<DDObject>, region: Bounds) => void;
-  // The single write path for property editors: shallow-merge into a DDObject.
-  updateDDObject: (id: DDObjectId, patch: Partial<DDObject>) => void;
-  // Delete a DDObject and its descendants. The root plane cannot be deleted.
-  removeDDObject: (id: DDObjectId) => void;
+  // The DDObject hierarchy (ddObjects/rootId/nextDDObjectNumber) and its
+  // actions (createElement/updateDDObject/removeDDObject) come from
+  // BuildModelSlice (build-designer/build-model/appStoreSlice.ts).
 
   // undoStack/redoStack/undo/redo/recordTransform come from HistorySlice.
 
@@ -415,65 +401,6 @@ export const useStore = create<AppState>()((set, get, api) => ({
     get().exitDominoColoring();
   },
 
-  ...createInitialDDObjects(),
-  createElement: (type, patch, region) =>
-    set((s) => {
-      const id = `DDO-${s.nextDDObjectNumber}`;
-      const element = { ...createDDObject(type, id), ...patch } as DDObject;
-      const root = s.ddObjects[s.rootId] as BuildPlaneDDObject;
-      return {
-        nextDDObjectNumber: s.nextDDObjectNumber + 1,
-        ddObjects: {
-          ...s.ddObjects,
-          [id]: element,
-          [root.id]: { ...root, children: [...root.children, id] },
-        },
-        // Open the dialog straight away, flagged as a creation so Cancel
-        // discards the DDObject rather than rolling its properties back.
-        editingDDObjectId: id,
-        editingSnapshot: element,
-        creatingDDObjectId: id,
-        creationRegion: region,
-        // A fresh creation shouldn't leave a previous selection highlighted.
-        selectedDDObjectId: null,
-      };
-    }),
-
-  updateDDObject: (id, patch) =>
-    set((s) => {
-      const ddObject = s.ddObjects[id];
-      if (!ddObject) return {};
-      return {
-        ddObjects: { ...s.ddObjects, [id]: { ...ddObject, ...patch } as DDObject },
-      };
-    }),
-
-  removeDDObject: (id) =>
-    set((s) => {
-      const result = applyRemoveDDObject(
-        s.ddObjects,
-        s.rootId,
-        s.editingDDObjectId,
-        s.selectedDDObjectId,
-        s.dominoColoringId,
-        id,
-      );
-      // The build plane is the hierarchy's root; there is nowhere to put its
-      // children, so it is undeletable (the row menu greys the entry out too).
-      // undefined also covers an id that's already gone — nothing to record.
-      if (!result) return {};
-      return {
-        ...result.patch,
-        ...pushUndoEdit(s.undoStack, {
-          kind: "delete",
-          subtree: result.subtree,
-          parentId: result.parentId,
-          index: result.index,
-        }),
-      };
-    }),
-
-
   editingDDObjectId: null,
   editingSnapshot: null,
   creatingDDObjectId: null,
@@ -583,6 +510,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   // They receive the same (set, get, api) triple create() hands this
   // initializer, so a slice's `set`/`get` see the whole AppState, not just
   // their own members.
+  ...createBuildModelSlice(set, get, api),
   ...createInventorySlice(set, get, api),
   ...createHistorySlice(set, get, api),
   ...createDominoColorSlice(set, get, api),

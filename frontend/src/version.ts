@@ -9,6 +9,6 @@
  * Domino Designer is on the 0.x path: the first number stays 0 while the app is
  * still finding its shape, and the second goes up with each release worth
  * telling people about. A saved design will record this as the software that
- * wrote it (see notes/Design Document Format.md, `description.software`).
+ * wrote it (see notes/Build Model Format.md, `description.software`).
  */
 export const APP_VERSION: string = __APP_VERSION__;

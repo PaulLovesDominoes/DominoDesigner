@@ -3,16 +3,16 @@ import type { DDObjectId } from "./base";
 import type { ToolId } from "../../types";
 
 /**
- * Pure operations over the DDObject hierarchy, factored out of store.ts so both
- * the recording actions (store.ts's removeDDObject) and the history slice's
- * undo/redo can share them without importing each other.
+ * Pure operations over the DDObject hierarchy, kept apart from the store so both
+ * the recording actions (build-model/appStoreSlice.ts's removeDDObject) and
+ * the history slice's undo/redo can share them without importing each other.
  *
  * Everything here takes its inputs explicitly and touches no store. That is the
  * point rather than an accident: applying history must never itself record a new
  * operation, or inverting a `create` would push a `delete` and corrupt the
  * stacks. Keeping the raw halves in a module that *cannot reach an action* makes
  * that a structural property instead of a convention someone has to remember —
- * see store.ts's removeDDObject (the recording wrapper) versus history's
+ * see the build-model slice's removeDDObject (the recording wrapper) versus history's
  * undo()/redo(), which call these directly.
  */
 

@@ -18,15 +18,37 @@ import type { DominoData } from "./object-model";
  * `dominoCellId` (object-types/base.ts) — see that doc comment for the
  * stability contract a cell id must uphold.
  */
+
+/**
+ * One element's domino colors, keyed by cell id. This shape is shared by
+ * everything that reads or writes an element's colors — this module, the
+ * build model (`BuildModel.dominoColors`), and each element type's
+ * `dominoColorStorage` — and every one of them keeps the same agreement:
+ *
+ * - **Shape:** cell id -> color id (an inventory number, with the hidden flag
+ *   on top). Only painted dominoes have an entry; a 0 is never stored.
+ * - **This module owns where the maps live and keeping them current:** one
+ *   per element, kept in step with every color write (`restoreDominoColors`,
+ *   `syncDominoColorMemory`).
+ * - **The element type owns what a key means.** A cell id is the type's
+ *   private packing of a domino's position (`dominoCellId`, and the dimensions
+ *   index behind it). Nothing else ever interprets a key — it only passes keys
+ *   back to the type that made them.
+ */
+export type DominoColorsByCell = Map<number, number>;
+/** The same map, for code that only reads it. */
+export type ReadonlyDominoColorsByCell = ReadonlyMap<number, number>;
+
 export interface DominoColorMemory {
   /**
-   * stable-cell-id -> colorId. Monotonically accumulates for the parent's
-   * whole life — entries are only ever added/updated, never deleted when a
-   * cell falls outside the currently-live range — so shrinking then growing
-   * back (whether in the same gesture or a separate, later one) restores
-   * colors with no "operation boundary" tracking needed.
+   * Accumulates for the parent's whole life — entries are only ever
+   * added/updated, never deleted when a cell falls outside the currently-live
+   * range — so shrinking then growing back (whether in the same gesture or a
+   * separate, later one) restores colors with no "operation boundary"
+   * tracking needed. (An explicit change back to 0 does delete, through
+   * syncDominoColorMemory.)
    */
-  colorByCell: Map<number, number>;
+  colorByCell: DominoColorsByCell;
   /**
    * The ddObject as it was the last time this parent's DominoData was
    * generated — needed to correctly decode that live data's flat indices

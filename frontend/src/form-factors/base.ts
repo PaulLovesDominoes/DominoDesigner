@@ -3,7 +3,7 @@
  * everything about a domino that follows from which kind it is: its measurements,
  * the spacing templates that suit it, and the spacing a new field of them starts
  * with. The user interface calls it the domino's "Size"; the code and the
- * design document format call it `formFactor`, and keep "size" for the
+ * build model format call it `formFactor`, and keep "size" for the
  * measurements alone.
  *
  * This folder sits at the top of `src/` rather than inside a designer because

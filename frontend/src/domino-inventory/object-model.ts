@@ -14,7 +14,7 @@ import {
 
 // ---- Material, finish and brand ----
 //
-// Each is stored as a `dd:` id — the form the design document format writes —
+// Each is stored as a `dd:` id — the form the build model format writes —
 // and shown through a table of display names. The tables are in the order the
 // dropdowns list them. A `dd:` id says Domino Designer defines what the value
 // means; a different prefix is left free for values a user defines later.
