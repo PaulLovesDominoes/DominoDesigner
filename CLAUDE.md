@@ -333,17 +333,21 @@ Deliberate decisions **not** derivable from the code, which a fresh session coul
   outline, which can use it precisely because it is decorative — nothing measures a drag against
   it. Note it reports the bounding box of domino **centres**; half-extent and expansion padding are
   the caller's job.
-- **There is one generic modal, `components/ConfirmDialog.tsx`**, raised by ModeHintBar's Cancel,
-  the image menu's replace warning, image mapping's two explanations, the (?) beside a
-  `SelectField`, and the About box. Its message is usually a string but may be richer content
-  (the About box's links), in which case it takes a `label` to be announced by. It is owned by whoever
-  raises it (local state, mounted inline) rather than by the store — unlike `PropertiesDialog`
-  there is no shared editing session behind it, just a question and two callbacks. It is a *true*
-  modal, unlike the properties dialog: its scrim dims the canvas too, and it swallows every keydown
-  in the capture phase so the window-level handlers behind it can't keep editing the thing being
-  asked about. **Omitting `confirmLabel`/`onConfirm` makes it acknowledge-only** — which is what
-  keeps it the single modal rather than there being a near-identical second component for telling
-  the user something.
+- **There is one modal shell, `components/ModalDialog.tsx`**, and every modal dialog is built on
+  it rather than with its own copy of what it does: its scrim dims the canvas too, it keeps every
+  keydown from the window-level handlers behind it (so they can't keep editing the thing being
+  asked about) while letting a key pressed inside it reach its own controls first, and Escape or a
+  scrim click dismisses it. It is owned by whoever raises it (local state, mounted inline) rather
+  than by the store — unlike `PropertiesDialog` there is no shared editing session behind it. Two
+  dialogs are built on it:
+  - **`ConfirmDialog`**, a question or a message: ModeHintBar's Cancel, the image menu's replace
+    warning, image mapping's two explanations, the (?) beside a `SelectField`, and the About box.
+    Its message may be richer than a string (the About box's links), in which case it takes a
+    `label` to be announced by. **Omitting `confirmLabel`/`onConfirm` makes it acknowledge-only**,
+    so there isn't a near-identical second component for telling the user something.
+  - **`WizardDialog`**, a task in steps, with step tabs and Back/Next/Cancel: the build import.
+
+  `build-plan/BuildPlanDialog.tsx` predates the shell and still has its own copy; see its CLAUDE.md.
 
 ## Code style
 

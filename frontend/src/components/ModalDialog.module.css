@@ -1,0 +1,102 @@
+/*
+ * Unlike PropertiesDialog's scrim, this one dims the canvas too: a modal dialog
+ * is genuinely modal, and there is no live preview underneath worth keeping
+ * bright. BuildDesignerScreen's canvasAreaRaised keys off editingDDObjectId, which
+ * is null whenever one of these is up, so nothing lifts above it.
+ *
+ * z-index 80/81 sits above every other layer in the app (the properties dialog
+ * tops out at 70) — a modal dialog is the last thing opened and must be the
+ * frontmost thing shown.
+ */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 80;
+}
+
+/*
+ * A column: title, header, body, footer. The body is the only part that
+ * shrinks, so a tall one scrolls inside the dialog rather than pushing the
+ * buttons off the screen.
+ */
+.dialog {
+  position: fixed;
+  z-index: 81;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  width: max(320px, 24vw);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 48px);
+  background: var(--color-chrome-2);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.wide {
+  width: max(480px, 36vw);
+}
+
+.extraWide {
+  width: max(720px, 60vw);
+}
+
+.title {
+  margin: 0;
+  padding: 14px 20px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* min-height: 0 is what lets a flex item shrink below its content's height. */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px;
+  color: var(--color-text);
+  overflow-y: auto;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.button {
+  padding: 8px 18px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--color-text-dim);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.primary:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  filter: brightness(1.08);
+}

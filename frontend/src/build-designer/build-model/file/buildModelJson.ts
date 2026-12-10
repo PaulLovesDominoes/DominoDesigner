@@ -37,6 +37,12 @@ export const BUILT_IN_TYPE_PREFIX = "dd:";
 
 /** One palette entry: what a color number meant when the design was saved (spec §4.5). */
 export interface BuildModelJsonPaletteEntry {
+  /**
+   * The inventory colour's GDCID (domino-inventory/object-model.ts), in its
+   * standard form. Always written; optional when read, since a file assembled
+   * by hand may not have one, and such a colour is matched by its colour alone.
+   */
+  gdcid?: string;
   name: string;
   /** Six lowercase hexadecimal digits, with no leading "#". */
   hex: string;
@@ -70,12 +76,23 @@ export interface BuildModelJsonElement {
   [propertyField: string]: unknown;
 }
 
+/**
+ * What a file holds (spec §4.1): a whole build, whose root element is its build
+ * plane, or a single element exported on its own, which is its root.
+ */
+export type BuildModelJsonKind = "build" | "element";
+
 export interface BuildModelJson {
   format: typeof BUILD_MODEL_FORMAT;
   schemaVersion: string;
-  kind: "build" | "element";
+  kind: BuildModelJsonKind;
   description: {
     id: string;
+    /**
+     * The document's name: a build's name, or the exported element's. The same
+     * as the root element's name, which the app keeps it in; copied here so a
+     * list of saved designs can show names without reading their elements.
+     */
     name: string;
     created: string;
     updated: string;
@@ -111,6 +128,8 @@ export class BuildFileError extends Error {
  * (readBuildModelJson.ts) turns one into a BuildModel.
  */
 export interface BuildModelInPaletteNumbers extends Omit<BuildModel, "dominoColors"> {
+  /** Whether the file held a whole build or a single element. */
+  kind: BuildModelJsonKind;
   ddObjects: Record<DDObjectId, DDObject>;
   /** As BuildModel's `dominoColors`, but each color is a palette number (hidden flag included). */
   dominoColorsInPaletteNumbers: Record<DDObjectId, ReadonlyDominoColorsByCell>;

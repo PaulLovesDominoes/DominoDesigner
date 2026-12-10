@@ -1,0 +1,55 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.intro {
+  margin: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-text-dim);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.count {
+  text-align: right;
+}
+
+.table th.count {
+  text-align: right;
+}
+
+.colorCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.details {
+  font-size: 12px;
+  color: var(--color-text-dim);
+}

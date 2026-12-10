@@ -169,6 +169,12 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   selectable?: boolean;
   /**
+   * Whether the properties dialog shows its Name field for this type. Defaults
+   * to true. The build plane sets it false: its name is the build's name, which
+   * is edited at the top of the sidebar instead.
+   */
+  nameEditedInPropertiesDialog?: boolean;
+  /**
    * Whether instances of this type expose a domino coloring mode (double-click on
    * the canvas or in the object hierarchy to select/arrange their dominoes).
    * Defaults to false. Most domino-producing types will eventually set this

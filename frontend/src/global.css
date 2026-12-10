@@ -1,6 +1,9 @@
 :root {
   --titlebar-height: 50px;
   --sidebar-width: 240px;
+  /* Shared by the Build Designer's ModeHintBar and the sidebar's build-name
+     strip beside it, which line up as one row. */
+  --mode-hint-bar-height: 40px;
 
   --color-chrome: #2b2f36;
   --color-chrome-2: #343941;

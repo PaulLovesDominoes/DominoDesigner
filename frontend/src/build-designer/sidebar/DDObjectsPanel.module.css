@@ -8,6 +8,11 @@
   min-height: 0;
 }
 
+.empty {
+  padding: 4px 6px;
+  color: var(--color-text-dim);
+}
+
 .row {
   display: flex;
   align-items: center;

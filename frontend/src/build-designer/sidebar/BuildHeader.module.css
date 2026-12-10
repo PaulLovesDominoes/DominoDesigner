@@ -1,0 +1,34 @@
+/*
+ * The same height and bottom rule as ModeHintBar beside it, so the two read as
+ * one strip across the top of the screen.
+ */
+.header {
+  height: var(--mode-hint-bar-height);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+
+.more:hover,
+.moreOpen {
+  background: var(--color-border);
+  color: var(--color-text);
+}

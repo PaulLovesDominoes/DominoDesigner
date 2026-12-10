@@ -42,12 +42,23 @@ The sidebar shows a list of all elements in your build.
 
 The build plane is the floor space of your build. It can hold multiple elements, such as multiple domino fields.
 
+The top line of the sidebar is your build's name. Click it to rename the build.
+
 You can edit the size of the build plane by:
 
-1. Hover over the "Build Plane" element in the sidebar
-2. Clicking on the three-dot menu that appears to the right
-3. Select "Properties"
-4. Specify the new size of the build plane
+1. Clicking on the three-dot menu to the right of the build's name, at the top of the sidebar
+2. Select "Properties"
+3. Specify the new size of the build plane
+
+## Export and import
+
+- **Export Build Design…** on the build's three-dot menu saves the whole build as a file
+- **Export Element…** on an element's three-dot menu saves just that element
+- **Import…** on the build's three-dot menu opens either kind of file, as does dragging the file
+  from your computer and dropping it on the sidebar. It walks you through three steps:
+    1. Replace the current build, or add the file's elements to it
+    2. Match the file's colors to the colors in your inventory
+    3. Import, adding any new colors to your inventory
 
 ## Add elements to your build
 

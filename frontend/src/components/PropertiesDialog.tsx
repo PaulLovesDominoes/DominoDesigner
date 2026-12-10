@@ -6,7 +6,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useStore } from "../store";
-import { getDDObjectEditor, getDDObjectIcon } from "../build-designer/object-types/registry";
+import {
+  getDDObjectEditor,
+  getDDObjectIcon,
+  isNameEditedInPropertiesDialog,
+} from "../build-designer/object-types/registry";
 import type { DDObject } from "../build-designer/object-types/registry";
 import type { DDObjectId } from "../build-designer/object-types/base";
 import { TextField } from "./PropertyFields";
@@ -141,12 +145,16 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
         </div>
 
         <div className={styles.body}>
-          {/* Every DDObject has a name, so the standard handler owns this one. */}
-          <TextField
-            label="Name"
-            value={ddObject.name}
-            onChange={(name) => update({ name })}
-          />
+          {/* Every DDObject has a name, so the standard handler owns this one —
+              unless its type has it edited elsewhere (the build plane's name is
+              the build's, edited at the top of the sidebar). */}
+          {isNameEditedInPropertiesDialog(ddObject) && (
+            <TextField
+              label="Name"
+              value={ddObject.name}
+              onChange={(name) => update({ name })}
+            />
+          )}
           <Editor ddObject={ddObject} update={update} />
         </div>
 

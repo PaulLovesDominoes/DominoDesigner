@@ -1,6 +1,7 @@
 import { RiSquareFill } from "@remixicon/react";
 
 import type { DDObjectBase, DDObjectId, DDObjectTypeDefinition } from "../base";
+import type { Bounds } from "../../../types";
 import { fromMm, roundDisplay, toMm, UNIT_OPTIONS, type LengthUnit } from "../../../utils/units";
 import {
   hexForJson,
@@ -74,14 +75,38 @@ export const withDisplayUnit = (
   displayHeight: roundDisplay(fromMm(ddObject.height, displayUnit), displayUnit),
 });
 
+/**
+ * Grows the plane, never shrinking it, until it holds `bounds` — the region
+ * that elements just added to the build occupy, in the plane's own mm. The
+ * plane's corner is fixed at 0,0, so only its far edges move. Returns the plane
+ * unchanged (the same object) when it already holds them.
+ *
+ * The typed display values are worked out again from the new size in mm, the
+ * same way withDisplayUnit does, since a grown size is not one the user typed.
+ */
+export function grownToHold(plane: BuildPlaneDDObject, bounds: Bounds): BuildPlaneDDObject {
+  const width = Math.max(plane.width, bounds.x + bounds.width);
+  const height = Math.max(plane.height, bounds.y + bounds.height);
+  if (width === plane.width && height === plane.height) return plane;
+  const grown = { ...plane, width, height };
+  return { ...grown, ...withDisplayUnit(grown, plane.displayUnit) };
+}
+
+/**
+ * The name a new build starts with, until the user gives it one. A build's name
+ * is its build plane's name: the plane is the root of the build's elements, so
+ * it stands for the build as a whole.
+ */
+export const DEFAULT_BUILD_NAME = "Untitled Build";
+
 export const buildPlaneDefinition: DDObjectTypeDefinition<BuildPlaneDDObject> = {
   type: "buildPlane",
   icon: RiSquareFill,
-  defaultName: "Build Plane",
+  defaultName: DEFAULT_BUILD_NAME,
   create: (id) => ({
     id,
     type: "buildPlane",
-    name: "Build Plane",
+    name: DEFAULT_BUILD_NAME,
     width: 1500,
     height: 1500,
     displayWidth: 1.5,
@@ -122,4 +147,7 @@ export const buildPlaneDefinition: DDObjectTypeDefinition<BuildPlaneDDObject> = 
   bounds: ({ width, height }) => ({ x: 0, y: 0, width, height }),
   // The plane is the world frame, not a movable object — never selectable.
   selectable: false,
+  // The plane's name is the build's name, edited at the top of the sidebar
+  // (BuildNameField) and nowhere else.
+  nameEditedInPropertiesDialog: false,
 };

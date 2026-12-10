@@ -1,0 +1,78 @@
+/* One height for every step, so the buttons stay put from one step to the next. */
+.wizard {
+  height: min(640px, calc(100vh - 48px));
+}
+
+/* The row of step tabs under the title. */
+.steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* A tab, with the arrow leading to it. */
+.stepItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepArrow {
+  color: var(--color-text-dim);
+  flex-shrink: 0;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.step:hover:not(:disabled) {
+  border-color: var(--color-border);
+}
+
+/* A step not reached yet. */
+.step:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.currentStep {
+  color: var(--color-text);
+  font-weight: 600;
+  background: var(--color-chrome);
+}
+
+/* The step's number, in a small round badge. */
+.stepNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  font-size: 12px;
+}
+
+.currentStep .stepNumber {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Back sits apart, on the left; Next and Cancel stay on the right. */
+.back {
+  margin-right: auto;
+}

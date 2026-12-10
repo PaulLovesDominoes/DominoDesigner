@@ -101,6 +101,10 @@ export const getDDObjectBounds = (ddObject: DDObject): Bounds | undefined => {
 export const isDDObjectSelectable = (ddObject: DDObject): boolean =>
   DD_OBJECT_TYPES[ddObject.type].selectable !== false;
 
+/** Whether the properties dialog shows its Name field for this DDObject's type. */
+export const isNameEditedInPropertiesDialog = (ddObject: DDObject): boolean =>
+  DD_OBJECT_TYPES[ddObject.type].nameEditedInPropertiesDialog !== false;
+
 /**
  * Whether this DDObject exposes a domino coloring mode (double-click to
  * select/arrange its dominoes). A type opts in with `dominoColorable: true`

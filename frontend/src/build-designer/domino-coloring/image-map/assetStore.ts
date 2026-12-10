@@ -2,6 +2,7 @@ import { create } from "zustand";
 import * as THREE from "three";
 
 import { useStore, isDDObjectInUndoHistory } from "../../../store";
+import { pickFile } from "../../../utils/pickFile";
 import type { DDObjectId } from "../../object-types/base";
 
 /**
@@ -106,35 +107,19 @@ export interface LoadedImage {
  * not to be a decodable image (a .png that isn't one, say — the picker's accept
  * list filters by name and type, and neither is a guarantee).
  *
- * There is no server involved: the FastAPI app only serves the built frontend,
- * so "uploading" here means reading the file into memory in this tab. It is not
- * persisted, and neither is anything else in this app.
+ * The picture is read into memory in this tab (see utils/pickFile.ts). It is
+ * not persisted, and neither is anything else in this app.
  */
-export function pickAndLoadImage(): Promise<LoadedImage | null> {
-  return new Promise((resolve, reject) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ACCEPTED_IMAGE_TYPES;
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
-      if (!file) {
-        resolve(null);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-      reader.onload = () => {
-        const src = String(reader.result);
-        decodeImage(src, file.name).then(resolve, reject);
-      };
-      reader.readAsDataURL(file);
-    });
-    // Chrome fires no event at all when the picker is dismissed in some
-    // versions, so a cancelled pick simply leaves this promise pending and the
-    // input to be garbage collected. Nothing is waiting on it but the caller's
-    // .then, which does nothing on null anyway.
-    input.click();
+export async function pickAndLoadImage(): Promise<LoadedImage | null> {
+  const file = await pickFile(ACCEPTED_IMAGE_TYPES);
+  if (!file) return null;
+  const src = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(file);
   });
+  return decodeImage(src, file.name);
 }
 
 /**

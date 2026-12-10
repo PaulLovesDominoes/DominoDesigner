@@ -10,6 +10,8 @@ import {
   FINISH_OPTIONS,
   BRAND_OPTIONS,
   NEW_ENTRY_COLOR,
+  newGdcid,
+  withDefaultGdcidChecked,
   type InventoryEntry,
   type InventoryEntryId,
   type InventorySortColumn,
@@ -59,6 +61,13 @@ export interface InventorySlice {
    * would recolour them.
    */
   replaceInventory: (entries: InventoryEntry[], nextNumber: number) => void;
+  /**
+   * Puts new colours at the top of the inventory, for the colours a design
+   * import adds. The entries arrive already numbered by the code that worked
+   * out what to add, which is why the counter value following them comes in
+   * beside them. Records no undo entry, like the rest of this slice.
+   */
+  addInventoryEntries: (entries: readonly InventoryEntry[], nextNumber: number) => void;
 
   // Row ids checked via the Select column, for bulk delete.
   inventorySelectedIds: Record<InventoryEntryId, true>;
@@ -96,6 +105,7 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
         const entry: InventoryEntry = {
           id,
           numericId,
+          gdcid: newGdcid(),
           active: true,
           colorName: "New Color",
           color: NEW_ENTRY_COLOR,
@@ -114,7 +124,11 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
       }),
     updateInventoryEntry: (id, patch) =>
       set((s) => ({
-        inventoryEntries: s.inventoryEntries.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+        // An edit that changes a default colour into something else also takes
+        // away its default GDCID (see isAlteredDefaultColor).
+        inventoryEntries: s.inventoryEntries.map((e) =>
+          e.id === id ? withDefaultGdcidChecked({ ...e, ...patch }) : e,
+        ),
       })),
     removeInventoryEntries: (ids) =>
       set((s) => {
@@ -130,6 +144,11 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
         nextInventoryNumber: nextNumber,
         // The checked ids named rows that no longer exist.
         inventorySelectedIds: {},
+      })),
+    addInventoryEntries: (entries, nextNumber) =>
+      set((s) => ({
+        inventoryEntries: [...entries, ...s.inventoryEntries],
+        nextInventoryNumber: Math.max(s.nextInventoryNumber, nextNumber),
       })),
 
     inventorySelectedIds: {},

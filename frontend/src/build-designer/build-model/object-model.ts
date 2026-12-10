@@ -4,9 +4,12 @@ import type { ReadonlyDominoColorsByCell } from "../dominoes/colorMemory";
 
 /**
  * Who and what a design is, as opposed to what is in it — the spec's
- * `description` (notes/Build Model Format.md, §4.2). The spec's `software`
- * member is deliberately absent: it records the program that *wrote* a file, so
- * it is stamped on at write time rather than carried around in the app.
+ * `description` (notes/Build Model Format.md, §4.2). Two of the spec's members
+ * are deliberately absent:
+ * - `software` records the program that *wrote* a file, so it is stamped on at
+ *   write time rather than carried around in the app;
+ * - `name` is the root element's name — for a build, its build plane's — so it
+ *   is held there, once, and copied into the file's description when written.
  */
 export interface DesignDescription {
   /**
@@ -14,8 +17,6 @@ export interface DesignDescription {
    * which is what lets a link or another document point at it.
    */
   id: string;
-  /** The name the user gave the design. */
-  name: string;
   /** When the design was first created, as an ISO-8601 date and time. */
   created: string;
   /**
@@ -67,9 +68,6 @@ export interface BuildModel {
   dominoColors: Record<DDObjectId, ReadonlyDominoColorsByCell>;
 }
 
-/** The name a new design starts with, until the user gives it one. */
-export const DEFAULT_DESIGN_NAME = "Untitled design";
-
 // The spec allows 10–12 characters; the longest is used, since the id is also
 // what keeps an unlisted share link from being guessed.
 const DESIGN_ID_LENGTH = 12;
@@ -115,7 +113,7 @@ export function nextDDObjectNumberFor(ddObjects: Record<DDObjectId, DDObject>): 
 /**
  * A brand-new, empty design: a single build plane (DDO-1) with nothing on it,
  * no colors, and a description with a fresh id. What the app starts with, and
- * what "new design" loads.
+ * what "new design" loads. The build's name is the plane's default name.
  */
 export function createEmptyBuildModel(): BuildModel {
   const root = createDDObject("buildPlane", "DDO-1");
@@ -123,7 +121,6 @@ export function createEmptyBuildModel(): BuildModel {
   return {
     description: {
       id: newDesignId(),
-      name: DEFAULT_DESIGN_NAME,
       created: now,
       updated: now,
       designer: { providedName: "" },

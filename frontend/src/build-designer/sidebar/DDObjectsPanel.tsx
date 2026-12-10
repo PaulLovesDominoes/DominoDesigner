@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from "react";
 import {
   RiArrowDownSLine,
   RiArrowRightSLine,
+  RiDownload2Line,
   RiMore2Fill,
 } from "@remixicon/react";
 
@@ -17,6 +18,8 @@ const INDENT = 14;
 interface RowProps {
   ddObjectId: DDObjectId;
   depth: number;
+  /** Export one element as a file (useBuildModelFile, hosted by the Sidebar). */
+  onExportElement: (ddObjectId: DDObjectId) => void;
 }
 
 /**
@@ -24,7 +27,7 @@ interface RowProps {
  * a hover-revealed actions button. DDObjects that can have children render a
  * folder-style expand/collapse chevron and recurse into them.
  */
-function ObjectRow({ ddObjectId, depth }: RowProps) {
+function ObjectRow({ ddObjectId, depth, onExportElement }: RowProps) {
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
   const selected = useStore((s) => s.selectedDDObjectId === ddObjectId);
   const selectDDObject = useStore((s) => s.selectDDObject);
@@ -104,26 +107,39 @@ function ObjectRow({ ddObjectId, depth }: RowProps) {
           ddObjectId={ddObjectId}
           anchor={menuAnchor}
           onClose={() => setMenuAnchor(null)}
+          extraCommands={[
+            { label: "Export Element…", icon: RiDownload2Line, onSelect: () => onExportElement(ddObjectId) },
+          ]}
         />
       )}
 
       {hasChildren &&
         expanded &&
         children.map((childId) => (
-          <ObjectRow key={childId} ddObjectId={childId} depth={depth + 1} />
+          <ObjectRow key={childId} ddObjectId={childId} depth={depth + 1} onExportElement={onExportElement} />
         ))}
     </>
   );
 }
 
 /**
- * The sidebar's DDObject hierarchy, traversed from the root BuildPlane down
- * through its children. Driven by the store, so it updates automatically as
+ * The sidebar's list of elements: the build plane's children, each with its
+ * own children beneath it. Driven by the store, so it updates automatically as
  * DDObjects are created.
+ *
+ * The build plane itself — the root of the hierarchy — has no row. It is the
+ * build as a whole, shown by BuildHeader above this list, whose ⋮ menu is the
+ * build plane's.
  */
-export default function DDObjectsPanel() {
-  const rootId = useStore((s) => s.rootId);
+export default function DDObjectsPanel({
+  onExportElement,
+}: {
+  /** Export one element as a file (useBuildModelFile, hosted by the Sidebar). */
+  onExportElement: (ddObjectId: DDObjectId) => void;
+}) {
+  const rootDDObject = useStore((s) => s.ddObjects[s.rootId]);
   const selectDDObject = useStore((s) => s.selectDDObject);
+  const topLevelDDObjectIds = rootDDObject && "children" in rootDDObject ? rootDDObject.children : [];
 
   return (
     <div
@@ -134,7 +150,14 @@ export default function DDObjectsPanel() {
         if (e.target === e.currentTarget) selectDDObject(null);
       }}
     >
-      <ObjectRow ddObjectId={rootId} depth={0} />
+      {topLevelDDObjectIds.length === 0 ? (
+        <span className={styles.empty}>No elements yet</span>
+      ) : (
+        // One row per element on the build plane, each recursing into its children.
+        topLevelDDObjectIds.map((ddObjectId) => (
+          <ObjectRow key={ddObjectId} ddObjectId={ddObjectId} depth={0} onExportElement={onExportElement} />
+        ))
+      )}
     </div>
   );
 }

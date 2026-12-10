@@ -1,0 +1,59 @@
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.paragraph {
+  margin: 0;
+}
+
+/* A radio button with its label and explanation beside it. */
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.choice input {
+  margin-top: 3px;
+}
+
+.choiceLabel {
+  display: block;
+  font-weight: 600;
+}
+
+.details {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-dim);
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comment input {
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* Parts the build's changes from the inventory's. */
+.divider {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.warning {
+  font-weight: 600;
+}

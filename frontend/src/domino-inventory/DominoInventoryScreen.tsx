@@ -63,7 +63,7 @@ export default function DominoInventoryScreen() {
           cancelLabel={prompt.cancelLabel}
           onConfirm={prompt.onConfirm}
           onCancel={dismissPrompt}
-          wide
+          width="wide"
         />
       )}
     </div>

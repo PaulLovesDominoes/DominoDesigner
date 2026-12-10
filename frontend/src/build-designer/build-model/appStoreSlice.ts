@@ -4,7 +4,7 @@ import type { AppState } from "../../store";
 import type { Bounds } from "../../types";
 import { createDDObject, type DDObject, type DDObjectType } from "../object-types/registry";
 import type { DDObjectId } from "../object-types/base";
-import type { BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
+import { DEFAULT_BUILD_NAME, type BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
 import { applyRemoveDDObject } from "../object-types/ddObjectOps";
 import { pushUndoEdit } from "../history/appStoreSlice";
 import { useDominoDataStore } from "../dominoes/store";
@@ -16,6 +16,7 @@ import {
   type DesignDescription,
   type BuildModel,
 } from "./object-model";
+import { mergeElements } from "./elementSubtree";
 
 /**
  * The design itself — its description and its element hierarchy — together
@@ -29,8 +30,24 @@ import {
  * at view state. See this folder's CLAUDE.md.
  */
 export interface BuildModelSlice {
-  /** The design's name, id and dates. Nothing edits it yet besides a load. */
+  /**
+   * The design's id, dates and designer. A load replaces it. The design's name
+   * is not here: it is the build plane's name (see renameBuild).
+   */
   designDescription: DesignDescription;
+  /**
+   * Gives the build a new name — the one at the top of the sidebar, which also
+   * names an exported file. A build's name is its build plane's name, so this
+   * renames the root DDObject. Surrounding spaces are dropped, and a name left
+   * empty becomes DEFAULT_BUILD_NAME, since a build must be called something.
+   *
+   * Recorded for undo, as a `properties` edit of the build plane. It has to be:
+   * undo stores whole DDObjects, so an unrecorded rename would be quietly put
+   * back by undoing an earlier resize of the plane, whose snapshot holds the
+   * old name. It leaves `updated` alone, which belongs to saving (step 9 of the
+   * save-and-share plan).
+   */
+  renameBuild: (name: string) => void;
 
   // The build's DDObject hierarchy, indexed by DDObject id. `rootId` is the
   // BuildPlane; each DDObject with children lists their ids in `children`.
@@ -68,6 +85,18 @@ export interface BuildModelSlice {
    * `design`'s color ids must already be this app's inventory numbers.
    */
   loadBuildModel: (design: BuildModel) => void;
+  /**
+   * Add the elements `topLevelIds` names from `incoming`, with everything
+   * beneath them and their colors, to the build on screen — the import
+   * wizard's "Add elements to current build". They get new ids, keep their
+   * positions, and the build plane grows to hold them (elementSubtree.ts's
+   * mergeElements).
+   *
+   * Unlike loadBuildModel this keeps the view as it is, and is undoable, as one
+   * `addElements` step. `incoming`'s color ids must already be this app's
+   * inventory numbers.
+   */
+  addElementsToBuild: (incoming: BuildModel, topLevelIds: readonly DDObjectId[]) => void;
 }
 
 /**
@@ -130,6 +159,20 @@ export const createBuildModelSlice: StateCreator<
     ddObjects: initialDesign.ddObjects,
     rootId: initialDesign.rootId,
     nextDDObjectNumber: nextDDObjectNumberFor(initialDesign.ddObjects),
+
+    renameBuild: (name) =>
+      set((s) => {
+        const planeBefore = s.ddObjects[s.rootId];
+        const newName = name.trim() || DEFAULT_BUILD_NAME;
+        // Nothing to record when the name is unchanged, as with a properties
+        // dialog saved with no edits.
+        if (!planeBefore || planeBefore.name === newName) return {};
+        const planeAfter = { ...planeBefore, name: newName };
+        return {
+          ddObjects: { ...s.ddObjects, [s.rootId]: planeAfter },
+          ...pushUndoEdit(s.undoStack, { kind: "properties", before: planeBefore, after: planeAfter }),
+        };
+      }),
 
     createElement: (type, patch, region) =>
       set((s) => {
@@ -273,6 +316,40 @@ export const createBuildModelSlice: StateCreator<
       // The new build plane may be a different size, so show all of it.
       // Optional-chained for the same reason enterDominoColoring's is: the
       // camera bridge only exists once the canvas has mounted.
+      get().cameraApi?.resetZoom();
+    },
+
+    addElementsToBuild: (incoming, topLevelIds) => {
+      const s = get();
+      const merged = mergeElements(
+        { ddObjects: s.ddObjects, rootId: s.rootId, nextDDObjectNumber: s.nextDDObjectNumber },
+        incoming,
+        topLevelIds,
+      );
+
+      // The colors go into color memory first, under the new ids, as in
+      // loadBuildModel: each new element's modeller then restores them when it
+      // first builds its dominoes. The ids are new to this session — the
+      // counter only ever goes up — so nothing is already stored under them.
+      const colorMemory = useDominoColorMemoryStore.getState();
+      for (const ddObject of merged.addedDDObjects) {
+        const colorByCell = merged.dominoColors[ddObject.id];
+        if (colorByCell) colorMemory.put(ddObject.id, { colorByCell: new Map(colorByCell), lastDDObject: ddObject });
+      }
+
+      set({
+        ddObjects: merged.ddObjects,
+        nextDDObjectNumber: merged.nextDDObjectNumber,
+        selectedDDObjectId: null,
+        ...pushUndoEdit(s.undoStack, {
+          kind: "addElements",
+          rootBefore: merged.rootBefore,
+          rootAfter: merged.rootAfter,
+          addedDDObjects: merged.addedDDObjects,
+        }),
+      });
+
+      // The build plane may have grown, so show all of it.
       get().cameraApi?.resetZoom();
     },
   };

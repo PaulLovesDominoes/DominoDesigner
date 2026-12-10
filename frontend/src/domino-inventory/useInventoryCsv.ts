@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { downloadTextFile } from "../utils/download";
+import { pickFile } from "../utils/pickFile";
 import { useStore } from "../store";
 import { encodeInventoryCsv, parseInventoryCsv, type InventoryImportProblem } from "./inventoryCsv";
 import { sortInventoryEntries } from "./object-model";
@@ -50,7 +51,9 @@ export function useInventoryCsv() {
   }, []);
 
   const uploadInventoryCsv = useCallback(async () => {
-    const file = await pickCsvFile();
+    // Both, because the picker filters by name on some systems and by declared
+    // type on others, and a .csv saved by a spreadsheet may carry either.
+    const file = await pickFile(".csv,text/csv");
     if (!file) return;
 
     let text: string;
@@ -165,30 +168,6 @@ function listProblems(
 
 const count = (n: number, singular: string, plural: string): string =>
   `${n} ${n === 1 ? singular : plural}`;
-
-/**
- * Asks for a CSV file, resolving to null if the picker is dismissed.
- *
- * The same detached-input trick image-map/assetStore.ts uses for pictures, and
- * with the same caveat: some browsers fire no event at all for a dismissed
- * picker, so a cancelled pick simply leaves this promise pending and the input
- * to be collected. Nothing is waiting on it but the caller, which stops on null
- * anyway.
- *
- * There is no server involved — the FastAPI app only serves the built frontend —
- * so "uploading" means reading the file into memory in this tab.
- */
-function pickCsvFile(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    // Both, because the picker filters by name on some systems and by declared
-    // type on others, and a .csv saved by a spreadsheet may carry either.
-    input.accept = ".csv,text/csv";
-    input.addEventListener("change", () => resolve(input.files?.[0] ?? null));
-    input.click();
-  });
-}
 
 /** Reads a picked file as UTF-8 text. Any byte-order mark is parseCsv's problem. */
 function readTextFile(file: File): Promise<string> {

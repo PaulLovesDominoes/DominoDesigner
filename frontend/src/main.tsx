@@ -7,6 +7,7 @@ import { initDominoSelectionPruning } from "./build-designer/dominoes/selectionS
 import { initDominoColorMemoryPruning } from "./build-designer/dominoes/colorMemory";
 import { initColorLookup } from "./domino-inventory/colorLookupStore";
 import { initImageMapPruning } from "./build-designer/domino-coloring/image-map/assetStore";
+import { initFileDropGuard } from "./utils/fileDrop";
 import "./global.css";
 
 // Must run before the first render: it is what frees an element's dominoes (and
@@ -19,6 +20,8 @@ initDominoSelectionPruning();
 initDominoColorMemoryPruning();
 initColorLookup();
 initImageMapPruning();
+// Keeps a file dropped in the wrong place from opening in the tab, over the app.
+initFileDropGuard();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

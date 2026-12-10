@@ -2,7 +2,9 @@
 
 `components/PropertiesDialog.tsx` is the standard handler for every DDObject type. It owns the
 dialog chrome, dragging, the shared Name field and the Save/Cancel semantics; the type-specific
-controls come from `getDDObjectEditor`, so adding a DDObject type never means editing it.
+controls come from `getDDObjectEditor`, so adding a DDObject type never means editing it. A type
+whose name is edited elsewhere opts out of the Name field with `nameEditedInPropertiesDialog:
+false` — the build plane, whose name is the build's.
 
 The three pieces relate like this: a type's **`editor.tsx`** is a plain set of rows built from
 the reusable controls in **`components/PropertyFields.tsx`** (`TextField`, `NumberField`,

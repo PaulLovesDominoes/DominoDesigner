@@ -101,6 +101,12 @@ export function startingFormFactor(
   return available[0] ?? DEFAULT_FORM_FACTOR_ID;
 }
 
+// The longest text each field holds: the table's cells stop typing there, and
+// a CSV or an imported design is cut to fit.
+export const MAX_COLOR_NAME_LENGTH = 20;
+export const MAX_SHORTCUT_LENGTH = 3;
+export const MAX_NOTES_LENGTH = 100;
+
 export type InventoryEntryId = `INV-${number}`;
 
 export interface InventoryEntry {
@@ -113,6 +119,14 @@ export interface InventoryEntry {
    * from the same source number, so the two can never drift.
    */
   numericId: number;
+  /**
+   * This colour's Global Domino Color ID — see "GDCID" below. Unlike `id` and
+   * `numericId`, which only mean something inside this one inventory, it goes
+   * wherever the colour goes (a CSV, a saved design, another builder's
+   * inventory), so a design can find the colour again whatever has changed
+   * about it since.
+   */
+  gdcid: string;
   active: boolean;
   colorName: string;
   /** "#rrggbb", lowercase — the same shape ColorField already speaks. */
@@ -127,9 +141,9 @@ export interface InventoryEntry {
   brand: InventoryBrand;
   /** Non-negative integer count of dominoes of this type on hand. */
   available: number;
-  /** Max 3 characters. */
+  /** At most MAX_SHORTCUT_LENGTH characters. */
   shortcut: string;
-  /** Max 100 characters. */
+  /** At most MAX_NOTES_LENGTH characters. */
   notes: string;
 }
 
@@ -184,26 +198,34 @@ export const NEW_ENTRY_COLOR = "#808080";
  * for exactly these 11 known names, never recomputed at runtime, so a general
  * derivation algorithm here would be premature abstraction. Shortcuts are the
  * first letter(s) of the name, extended where needed to avoid collisions.
+ *
+ * **Each row's GDCID is fixed for good.** These rows are rebuilt on every page
+ * load, so a GDCID made up afresh each time would stop every saved design
+ * matching plain Red after a reload. Never renumber or reuse one — saved designs
+ * and other builders' inventories hold them. They are plain numbers rather than
+ * names like "GDCred" on purpose, so nobody takes the pattern as an invitation
+ * to invent named GDCIDs of their own.
  */
-const SEED_ROWS: Array<[name: string, hex: string, shortcut: string]> = [
-  ["Black", "#1a1a1a", "1"],
-  ["White", "#f5f5f5", "9"],
-  ["Red", "#e80000", "R"],
-  ["Blue", "#1565c0", "B"],
-  ["Orange", "#ff790b", "O"],
-  ["Brown", "#7e4216", "W"],
-  ["Pink", "#ec6f9b", "K"],
-  ["Teal", "#009671", "T"],
-  ["Yellow", "#fbc02d", "Y"],
-  ["Purple", "#7b1fa2", "P"],
-  ["Green", "#029c0a", "G"],
+const SEED_ROWS: Array<[gdcid: string, name: string, hex: string, shortcut: string]> = [
+  ["GDC0", "Black", "#1a1a1a", "1"],
+  ["GDC1", "White", "#f5f5f5", "9"],
+  ["GDC2", "Red", "#e80000", "R"],
+  ["GDC3", "Blue", "#1565c0", "B"],
+  ["GDC4", "Orange", "#ff790b", "O"],
+  ["GDC5", "Brown", "#7e4216", "W"],
+  ["GDC6", "Pink", "#ec6f9b", "K"],
+  ["GDC7", "Teal", "#009671", "T"],
+  ["GDC8", "Yellow", "#fbc02d", "Y"],
+  ["GDC9", "Purple", "#7b1fa2", "P"],
+  ["GDC10", "Green", "#029c0a", "G"],
 ];
 
 /** Fresh seed inventory: called once from appStoreSlice.ts's initial state. */
 export function createSeedInventory(): InventoryEntry[] {
-  return SEED_ROWS.map(([colorName, color, shortcut], i) => ({
+  return SEED_ROWS.map(([gdcid, colorName, color, shortcut], i) => ({
     id: `INV-${i + 1}` as InventoryEntryId,
     numericId: i + 1,
+    gdcid,
     active: true,
     colorName,
     color,
@@ -215,6 +237,108 @@ export function createSeedInventory(): InventoryEntry[] {
     shortcut,
     notes: "Initial default color",
   }));
+}
+
+// ---- GDCID (Global Domino Color ID) ----
+//
+// One inventory row's kind of domino, wherever that row travels: renamed,
+// renumbered, written to a CSV and read back, or saved inside a design and
+// opened by another builder. Matching a design's colours against an inventory
+// tries it first (build-model/file/matchPalette.ts). It names a row, not a
+// product in some catalogue — a shared registry of real dominoes may come
+// later, and its ids would be GDCIDs too.
+//
+// Every GDCID is "GDC" followed by letters and digits, so one is easy to spot
+// in a file, and they are compared ignoring case. normalizeGdcid puts one into
+// a single standard form on the way in, so everything after that compares with
+// plain equality.
+
+const GDCID_PREFIX = "GDC";
+/**
+ * Random characters in a new GDCID. Long enough that ids made independently by
+ * every builder can share one future registry without two ever colliding; a
+ * handful fewer would start colliding once a few million colours existed.
+ */
+export const RANDOM_GDCID_LENGTH = 12;
+const GDCID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+/** Longest GDCID accepted from a file — far beyond any this app makes. */
+const MAX_GDCID_LENGTH = 40;
+const GDCID_PATTERN = /^gdc[0-9a-z]+$/i;
+
+/** A brand-new GDCID, for a colour that has never had one. */
+export function newGdcid(): string {
+  // Bytes from the browser's secure random source, each turned into one
+  // character. A byte at or above the largest multiple of the alphabet's
+  // length is thrown away and redrawn, so every character is equally likely.
+  const usableBelow = 256 - (256 % GDCID_ALPHABET.length);
+  let random = "";
+  while (random.length < RANDOM_GDCID_LENGTH) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(RANDOM_GDCID_LENGTH))) {
+      if (byte < usableBelow && random.length < RANDOM_GDCID_LENGTH) {
+        random += GDCID_ALPHABET[byte % GDCID_ALPHABET.length];
+      }
+    }
+  }
+  return GDCID_PREFIX + random;
+}
+
+/**
+ * A GDCID read from outside the app (a CSV, a design file) in its standard
+ * form — "GDC" in capitals and the rest in lower case — or null if it isn't
+ * one at all.
+ */
+export function normalizeGdcid(written: string): string | null {
+  const trimmed = written.trim();
+  if (trimmed.length > MAX_GDCID_LENGTH || !GDCID_PATTERN.test(trimmed)) return null;
+  return GDCID_PREFIX + trimmed.slice(GDCID_PREFIX.length).toLowerCase();
+}
+
+/** What a colour must still be to keep a default colour's GDCID. */
+export interface GdcidDefiningFields {
+  gdcid: string;
+  /** "#rrggbb", lowercase. */
+  color: string;
+  formFactor: string;
+  material: string;
+  finish: string;
+  brand: string;
+}
+
+let defaultColorsByGdcid: Map<string, InventoryEntry> | undefined;
+
+/**
+ * True when a colour carries one of the default colours' GDCIDs but is no
+ * longer exactly that default.
+ *
+ * A default GDCID is a promise that the colour is the default one, which is
+ * what lets any two builders' Reds match. So a colour that has been changed —
+ * its colour, size, material, finish or brand — must not go on claiming it.
+ * Its name, count, shortcut, notes and active switch are the builder's own
+ * business and don't count: renaming Red keeps it the default Red.
+ */
+export function isAlteredDefaultColor(fields: GdcidDefiningFields): boolean {
+  // Built on first use rather than when this module loads, so nothing here
+  // reads the form-factor registry during module loading.
+  defaultColorsByGdcid ??= new Map(createSeedInventory().map((entry) => [entry.gdcid, entry]));
+  const defaultColor = defaultColorsByGdcid.get(fields.gdcid);
+  if (!defaultColor) return false;
+  return (
+    fields.color !== defaultColor.color ||
+    fields.formFactor !== defaultColor.formFactor ||
+    fields.material !== defaultColor.material ||
+    fields.finish !== defaultColor.finish ||
+    fields.brand !== defaultColor.brand
+  );
+}
+
+/**
+ * The entry as it is, or with a new GDCID if it has been changed away from
+ * the default colour whose GDCID it carries (see isAlteredDefaultColor).
+ * Every route that can change or bring in an entry goes through this: an edit
+ * in the table, a CSV upload, and a colour added by importing a design.
+ */
+export function withDefaultGdcidChecked<T extends GdcidDefiningFields>(entry: T): T {
+  return isAlteredDefaultColor(entry) ? { ...entry, gdcid: newGdcid() } : entry;
 }
 
 /**

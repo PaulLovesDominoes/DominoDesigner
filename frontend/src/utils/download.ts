@@ -39,19 +39,30 @@ export function safeFileName(name: string): string {
 /**
  * Saves `text` as a file. Always returns null — unlike opening a tab, a download
  * is not something a browser refuses, since no new window is involved.
- *
- * Must be reached synchronously from the click that asked for it, for the same
- * reason `openPlanTab` must: a browser only trusts a download it can still tie
- * to a user gesture. The object URL is released on the same timer and for the
- * same reason — revoking it before the browser has finished reading the blob
- * gives an empty file.
  */
 export function downloadTextFile(
   text: string,
   fileName: string,
   mimeType: string,
 ): string | null {
-  const url = URL.createObjectURL(new Blob([text], { type: mimeType }));
+  return downloadFile(new Blob([text], { type: mimeType }), fileName);
+}
+
+/**
+ * Saves `blob` (an in-memory file's bytes) as a file. Always returns null, as
+ * downloadTextFile does.
+ *
+ * Call it from the click that asked for it, for the same reason `openPlanTab`
+ * must be: a browser only trusts a download it can still tie to a user gesture.
+ * "From the click" does not have to mean in the same instant — browsers allow a
+ * download for a few seconds after the click — but anything slow belongs before
+ * the click rather than between it and this call.
+ *
+ * The object URL is released on a timer because revoking it before the browser
+ * has finished reading the blob gives an empty file.
+ */
+export function downloadFile(blob: Blob, fileName: string): string | null {
+  const url = URL.createObjectURL(blob);
 
   const link = document.createElement("a");
   link.href = url;

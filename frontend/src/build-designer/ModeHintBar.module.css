@@ -3,8 +3,9 @@
      Done/Cancel/Help variant intrinsically taller than a plain-text variant,
      which grew/shrank the canvas as content changed underneath it — the exact
      thing this bar exists to prevent. A fixed height with align-items:center
-     keeps every variant (buttons or not) the same size. */
-  height: 40px;
+     keeps every variant (buttons or not) the same size. Shared with the
+     sidebar's BuildHeader, which sits beside this bar at the same height. */
+  height: var(--mode-hint-bar-height);
   flex: 0 0 auto;
   display: flex;
   align-items: center;

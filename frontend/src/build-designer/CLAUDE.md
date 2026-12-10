@@ -12,7 +12,7 @@ and its slices, the DDObject contract, the clipboard, the platform seam, code st
 | `ModeHintBar.tsx` | the strip saying what the armed tool does next; domino coloring mode's Done/Cancel/Help |
 | `canvas/` | everything drawn inside the three.js canvas — see *three.js / R3F boundary* |
 | `toolbar/` | the toolbar, `ToolButton`, the New Element menu, and `toolConfig.ts`'s list of build tools |
-| `sidebar/` | the sidebar, the element list (`DDObjectsPanel`) and each element's menu |
+| `sidebar/` | the sidebar: the build's name and ⋮ menu (`BuildHeader`), the element list (`DDObjectsPanel`) and each element's menu |
 | `object-types/` | the DDObject types, their registry, and `ddObjectOps.ts`'s hierarchy operations |
 | `build-model/` | the design itself as a slice, and reading or loading a whole design — its own `CLAUDE.md` |
 | `history/` | the undo/redo slice — see *Undo/redo* |
@@ -61,7 +61,8 @@ names no concrete type. It arms only for the Select tool with no dialog open, so
 ## Undo/redo
 
 `history/appStoreSlice.ts` holds a single unified `undoStack`/`redoStack` over a discriminated
-`Operation` union (`create` / `delete` / `transform` / `properties` / `dominoColors` / `imageMap`)
+`Operation` union (`create` / `delete` / `transform` / `properties` / `addElements` /
+`dominoColors` / `imageMap`)
 — one stack for every change, not a stack per subsystem. Two independent histories can't preserve
 true chronological ordering without rebuilding one timeline anyway. (`structure-designer/` keeps a
 history of its own, for a different reason: it edits a different document. See its own CLAUDE.md.)
@@ -80,7 +81,8 @@ continuously — once per keystroke in the dialog, once per pointermove frame du
 never itself a commit. The real commits are `saveProperties()` (covering both an edit session and
 a creation, branching on `creatingDDObjectId`, so a creation records the finished object as one
 `create` rather than a chain of edits) and `SelectionTool`'s `endDrag(false)` via `recordTransform`.
-`removeDDObject` is the exception, already atomic at both call sites, so it records directly. Both
+`removeDDObject` is the exception, already atomic at both call sites, so it records directly, and
+so are `renameBuild` and `addElementsToBuild` (an import adding elements), each one step. Both
 commit points diff before/after (`ddObjectsEqual`, a `JSON.stringify` comparison — cheap because it
 only runs at a commit) and push nothing when nothing changed. Cancel and Escape-mid-drag need no
 entries: nothing was pushed for a cancelled session, so there is nothing to invert.

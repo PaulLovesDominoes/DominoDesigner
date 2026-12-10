@@ -15,6 +15,12 @@ app's in-memory side of it.
 `nextDDObjectNumber` lives in the slice too, but is not part of the document: the spec has no
 counters, so a load works it out afresh from the ids present.
 
+**A build's name is its build plane's name** — the root DDObject's `name` — and is held nowhere
+else; `DesignDescription` has no name. `renameBuild` writes it and records a `properties` undo
+entry, which it must: undo stores whole DDObjects, so an unrecorded rename would be put back by
+undoing an earlier resize of the plane. The file's `description.name` is a copy, written from the
+root and given back to it on reading.
+
 **View state** is everything else in the app: selections, domino coloring mode, the properties
 dialog, the camera, undo/redo, the pictures laid over elements, the tools and their settings.
 
@@ -32,7 +38,7 @@ exports, imports or opens a design goes through those two.
 
 A `BuildModel`'s color ids are the app's own inventory numbers, with the hidden flag on top,
 exactly as the dominoes hold them. `loadBuildModel` does no palette work. Matching a file's
-palette against the inventory — spec §7, and §11's open question — belongs to the code that reads
+palette against the inventory (spec §4.6, `file/matchPalette.ts`) belongs to the code that reads
 the file, and is done *before* the load. That is also why the color clipboard stays valid across a
 load: every design in the app refers to the one inventory, which belongs to the user rather than to
 any design.
@@ -69,21 +75,38 @@ modeller's rebuild restores from it through `restoreDominoColors`, exactly as af
 the same reason `readBuildModel` reads color memory rather than the live domino arrays — memory
 exists whether or not the Build Designer is on screen.
 
+## Adding elements is not loading
+
+`addElementsToBuild` puts a file's elements onto the build on screen — the import wizard's "Add
+elements to current build". It is the opposite of a load in every way that matters: it keeps all
+view state, and it is **undoable**, as one `addElements` history entry. The pure work —
+renumbering the incoming elements past the build's counter, re-keying their colors, growing the
+plane — is `elementSubtree.ts`'s `mergeElements`, which also builds the new build a *replace* with
+an element file loads (`newBuildModelHolding`). Its colors go into color memory before the
+elements appear, as a load's do, and the new ids are safe there because the counter only ever
+goes up within a session.
+
 ## The JSON structure
 
 `file/` turns a `BuildModel` into the JSON structure the spec describes — the object
 `JSON.stringify` makes a file's text from — and back. Turning that object into an actual file
-(text, gzip, download and upload) belongs beside it, in the same folder.
+(text, download and upload) belongs beside it, in the same folder.
 
-- **`writeBuildModelJson(buildModel, inventoryEntries)`** writes palette numbers that are the
-  inventory's numbers at that moment, with a palette recording what each meant.
+- **`writeBuildModelJson(buildModel, inventoryEntries, kind)`** writes palette numbers that are
+  the inventory's numbers at that moment, with a palette recording what each meant. A single
+  element is written as a build model of its own (`buildModelForElement`) with `kind` "element".
 - **`readBuildModelJson(json)`** checks everything — a file may come from anyone — and throws a
   `BuildFileError` with a message meant for the user. It returns a `BuildModelInPaletteNumbers`:
   the design with its colors still in the *file's* palette numbers.
 - **`toInventoryNumbers(read, paletteToInventory)`** then turns those into inventory numbers,
   given a table saying which becomes which. Deciding that table is matching the palette against
-  the inventory (spec §11), which is deliberately not done here. The in-between type names its
+  the inventory (spec §4.6), which is deliberately not done here. The in-between type names its
   colors differently from `BuildModel`'s, so it can't be loaded by mistake.
+- **`matchPalette.ts`** decides that table in two pure halves, so the import dialog can show the
+  result and let the user change it before anything happens:
+  `proposeInventoryEntriesForAllPaletteColors` makes the automatic choice, and `buildImportPlan`
+  turns the user's final choices into the table and the inventory entries to add. **The inventory is changed before the load, never after**: every number the
+  loaded design names must already exist.
 
 **Each element type owns its property fields** — everything but the id, `type`, `typeVersion` and
 `name` — through its required `elementStorage` (`object-types/base.ts`), using the checking helpers
@@ -99,13 +122,11 @@ Keep it that way.
 
 ## Testing
 
-`npm run dev` adds two items to the hamburger menu, absent from any production build:
-**Reload design (dev)** reads the design and loads it straight back in, and **New design (dev)**
-loads an empty one. On the way, Reload writes the design as JSON text and reads it back
-(`reloadThroughJson` in `components/HamburgerMenu.tsx`, temporary until step 7's Export and Import),
-matching each palette number to the same inventory number. It logs the JSON structure and its size
-to the console, and a `BuildFileError` if reading fails, in which case the design on screen is left
-alone. Everything a saved file keeps should survive a reload; nothing about the view should. That
-includes the saving rules that **colors remembered for dominoes cut off by a shrink are dropped**
-and that **a hidden domino keeps no color underneath**: after a reload, regrown dominoes and
-unhidden ones come back unassigned.
+Import and Export are on the build's ⋮ menu at the top of the sidebar, Export Element on each
+element's, a file dropped on the sidebar imports too, and an exported file is indented JSON that can be read as it is
+(`file/buildModelFile.ts` has the layout). `npm run dev` also adds **New design (dev)** to the
+hamburger menu, absent from any production build, which loads an empty one. Everything a saved file keeps
+should survive an export and import; nothing about the view should. That includes the saving rules
+that **colors remembered for dominoes cut off by a shrink are dropped** and that **a hidden domino
+keeps no color underneath**: after a round trip, regrown dominoes and unhidden ones come back
+unassigned.

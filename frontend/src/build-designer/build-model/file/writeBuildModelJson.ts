@@ -1,11 +1,11 @@
 /**
  * Writing a design as its JSON structure (notes/Build Model Format.md). The
- * result is a plain object; turning it into text and compressing it is the
- * file code's job.
+ * result is a plain object; turning it into text is the file code's job
+ * (buildModelFile.ts).
  *
  * Works element by element, and through each element's colors run by run, so
- * it could later hand out its text a piece at a time instead — straight into
- * the browser's gzip and on into a file — without changing what it writes.
+ * it could later hand out its text a piece at a time instead — straight into a
+ * file — without changing what it writes.
  */
 
 import { APP_VERSION } from "../../../version";
@@ -22,18 +22,24 @@ import {
   type BuildModelJson,
   type BuildModelJsonColors,
   type BuildModelJsonElement,
+  type BuildModelJsonKind,
   type BuildModelJsonPaletteEntry,
 } from "./buildModelJson";
 import { hexForJson } from "./readPropertyFields";
 
 /**
- * The whole build as its JSON structure. Its palette numbers are the
- * inventory's own numbers at the moment of writing, and the palette records
- * what each one meant, so the file can be read against a different inventory.
+ * A build model as its JSON structure. Its palette numbers are the inventory's
+ * own numbers at the moment of writing, and the palette records what each one
+ * meant, so the file can be read against a different inventory.
+ *
+ * `kind` says what the build model is: a whole build, or a single element
+ * gathered on its own by buildModelForElement (elementSubtree.ts). Everything
+ * else is written the same way for both.
  */
 export function writeBuildModelJson(
   buildModel: BuildModel,
   inventoryEntries: readonly InventoryEntry[],
+  kind: BuildModelJsonKind,
 ): BuildModelJson {
   const elements: Record<DDObjectId, BuildModelJsonElement> = {};
   for (const [id, ddObject] of Object.entries(buildModel.ddObjects)) {
@@ -90,6 +96,7 @@ export function writeBuildModelJson(
   for (const paletteNumber of [...paletteNumbersUsed].sort((a, b) => a - b)) {
     const entry = inventoryByNumber.get(paletteNumber)!;
     palette[String(paletteNumber)] = {
+      gdcid: entry.gdcid,
       name: entry.colorName,
       hex: hexForJson(entry.color),
       brand: entry.brand,
@@ -103,10 +110,12 @@ export function writeBuildModelJson(
   return {
     format: BUILD_MODEL_FORMAT,
     schemaVersion: SCHEMA_VERSION,
-    kind: "build",
+    kind,
     description: {
       id: description.id,
-      name: description.name,
+      // The app keeps a design's name only on its root element; the file
+      // carries a copy here too (see BuildModelJson's description).
+      name: buildModel.ddObjects[buildModel.rootId].name,
       created: description.created,
       updated: description.updated,
       software: { name: SOFTWARE_NAME, version: APP_VERSION },

@@ -76,6 +76,15 @@ export type UndoEdit =
   | { kind: "delete"; subtree: DDObject[]; parentId: DDObjectId; index: number }
   | { kind: "transform"; before: DDObject; after: DDObject }
   | { kind: "properties"; before: DDObject; after: DDObject }
+  /**
+   * Elements imported into the build on screen (build-model/elementSubtree.ts's
+   * mergeElements), as one step however many arrived. The build plane is
+   * stored whole on both sides, since adding them both lists them among its
+   * children and may have grown it. Their colors need no record here: they
+   * stay in color memory while this entry can still be redone (see
+   * undoEditReferencesId), and come back with the elements.
+   */
+  | { kind: "addElements"; rootBefore: DDObject; rootAfter: DDObject; addedDDObjects: DDObject[] }
   | {
       kind: "dominoColors";
       parentId: DDObjectId;
@@ -182,6 +191,8 @@ export function undoEditReferencesId(op: UndoEdit, id: DDObjectId): boolean {
     case "transform":
     case "properties":
       return op.before.id === id || op.after.id === id;
+    case "addElements":
+      return op.rootBefore.id === id || op.addedDDObjects.some((d) => d.id === id);
     case "dominoColors":
     case "imageMap":
       return op.parentId === id;
@@ -288,6 +299,28 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
           selectedDDObjectId: op.before.id,
         });
         break;
+      case "addElements": {
+        // Take every added element out, and put the build plane back as it was:
+        // without them among its children, and its old size.
+        const addedIds = new Set(op.addedDDObjects.map((d) => d.id));
+        const ddObjects: Record<DDObjectId, DDObject> = {};
+        for (const [id, ddObject] of Object.entries(s.ddObjects)) {
+          if (!addedIds.has(id)) ddObjects[id] = ddObject;
+        }
+        ddObjects[op.rootBefore.id] = op.rootBefore;
+        // A properties dialog open on one of them closes with it. (Domino
+        // coloring mode can't be on one: its undo barrier stops undo reaching
+        // back past the moment the mode was entered.)
+        const editingRemoved = s.editingDDObjectId !== null && addedIds.has(s.editingDDObjectId);
+        set({
+          ddObjects,
+          undoStack,
+          redoStack,
+          selectedDDObjectId: null,
+          ...(editingRemoved && { editingDDObjectId: null, editingSnapshot: null, creatingDDObjectId: null }),
+        });
+        break;
+      }
       case "dominoColors": {
         const data = useDominoDataStore.getState().get(op.parentId);
         if (data) {
@@ -370,6 +403,15 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
           selectedDDObjectId: op.after.id,
         });
         break;
+      case "addElements": {
+        // The elements back under the ids they were given, and the build plane
+        // listing them again. Their colors were kept in color memory, and each
+        // one's modeller restores them as it rebuilds.
+        const ddObjects: Record<DDObjectId, DDObject> = { ...s.ddObjects, [op.rootAfter.id]: op.rootAfter };
+        for (const ddObject of op.addedDDObjects) ddObjects[ddObject.id] = ddObject;
+        set({ ddObjects, undoStack, redoStack, selectedDDObjectId: null });
+        break;
+      }
       case "dominoColors": {
         const data = useDominoDataStore.getState().get(op.parentId);
         if (data) {

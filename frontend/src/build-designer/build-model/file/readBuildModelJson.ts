@@ -37,6 +37,7 @@ import {
   type BuildModelJsonPaletteEntry,
 } from "./buildModelJson";
 import { isJsonObject, readHexColor, readString } from "./readPropertyFields";
+import { normalizeGdcid } from "../../../domino-inventory/object-model";
 
 /** The `DDO-<n>` form every element id has (spec §6). */
 const ELEMENT_ID_PATTERN = /^DDO-\d+$/;
@@ -48,8 +49,9 @@ const PALETTE_KEY_PATTERN = /^[1-9]\d*$/;
 const INDEX_VALUE_PATTERN = /^-?\d+$/;
 
 /**
- * Reads a whole build from its JSON structure — what `JSON.parse` returns for
- * the file's text. Throws BuildFileError on anything malformed.
+ * Reads a design from its JSON structure — what `JSON.parse` returns for the
+ * file's text — whether it holds a whole build or a single element. Throws
+ * BuildFileError on anything malformed.
  *
  * The colors come back as the file's own palette numbers, with its palette;
  * `toInventoryNumbers` below turns them into the inventory's numbers once it
@@ -62,16 +64,12 @@ export function readBuildModelJson(json: unknown): BuildModelInPaletteNumbers {
 
   checkSchemaVersion(json.schemaVersion);
 
-  if (json.kind === "element") {
-    throw new BuildFileError(
-      "This file holds a single element rather than a whole build, which can't be opened yet.",
-    );
-  }
-  if (json.kind !== "build") {
+  const kind = json.kind;
+  if (kind !== "build" && kind !== "element") {
     throw new BuildFileError('This design\'s "kind" must be "build" or "element".');
   }
 
-  const description = readDescription(json.description);
+  const { description, name } = readDescription(json.description);
   const ddObjects = readElements(json.elements);
 
   const rootId = readString(json, "rootElement", "This design");
@@ -80,10 +78,17 @@ export function readBuildModelJson(json: unknown): BuildModelInPaletteNumbers {
   }
   checkTree(ddObjects, rootId);
 
+  // The app keeps a design's name on its root element only, so the
+  // description's copy is given to it. The description's is the one used:
+  // files written before the name moved onto the root carry the build's name
+  // there and a placeholder on the build plane. Files written since have the
+  // two the same.
+  ddObjects[rootId] = { ...ddObjects[rootId], name };
+
   const palette = readPalette(json.palette);
   const dominoColorsInPaletteNumbers = readColors(json.colors, ddObjects, palette);
 
-  return { description, ddObjects, rootId, dominoColorsInPaletteNumbers, palette };
+  return { kind, description, ddObjects, rootId, dominoColorsInPaletteNumbers, palette };
 }
 
 /**
@@ -143,7 +148,11 @@ function checkSchemaVersion(schemaVersion: unknown) {
   }
 }
 
-function readDescription(value: unknown): DesignDescription {
+/**
+ * The description, and apart from it the design's name, which the app keeps
+ * on the root element rather than in its DesignDescription.
+ */
+function readDescription(value: unknown): { description: DesignDescription; name: string } {
   const where = "This design's description";
   if (!isJsonObject(value)) throw new BuildFileError(`${where} is missing.`);
   const designer = value.designer;
@@ -153,11 +162,13 @@ function readDescription(value: unknown): DesignDescription {
   // `software` is not read: it records what wrote the file, for finding files
   // written by a release with a known bug, and is never used to read one (§8).
   return {
-    id: readString(value, "id", where),
+    description: {
+      id: readString(value, "id", where),
+      created: readString(value, "created", where),
+      updated: readString(value, "updated", where),
+      designer: { providedName: readString(designer, "providedName", `${where} "designer"`) },
+    },
     name: readString(value, "name", where),
-    created: readString(value, "created", where),
-    updated: readString(value, "updated", where),
-    designer: { providedName: readString(designer, "providedName", `${where} "designer"`) },
   };
 }
 
@@ -269,6 +280,7 @@ function readPalette(value: unknown): Map<number, BuildModelJsonPaletteEntry> {
     const where = `Palette color ${key}`;
     if (!isJsonObject(entry)) throw new BuildFileError(`${where} is not a color.`);
     palette.set(paletteNumber, {
+      ...readGdcid(entry, where),
       name: readString(entry, "name", where),
       // Kept in the file's form, without "#", for whatever matches the palette
       // against the inventory.
@@ -280,6 +292,21 @@ function readPalette(value: unknown): Map<number, BuildModelJsonPaletteEntry> {
     });
   }
   return palette;
+}
+
+/**
+ * A palette entry's GDCID in its standard form, as a field to spread into the
+ * entry — or no field at all when the file gives none, which is allowed.
+ */
+function readGdcid(entry: Record<string, unknown>, where: string): { gdcid?: string } {
+  if (entry.gdcid === undefined) return {};
+  const gdcid = typeof entry.gdcid === "string" ? normalizeGdcid(entry.gdcid) : null;
+  if (gdcid === null) {
+    throw new BuildFileError(
+      `${where}: "gdcid" must be a Global Domino Color ID, which starts with "GDC".`,
+    );
+  }
+  return { gdcid };
 }
 
 function readColors(

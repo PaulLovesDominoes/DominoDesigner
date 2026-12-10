@@ -9,12 +9,18 @@ import {
   BRAND_OPTIONS,
   FINISH_OPTIONS,
   MATERIAL_OPTIONS,
+  MAX_COLOR_NAME_LENGTH,
+  MAX_NOTES_LENGTH,
+  MAX_SHORTCUT_LENGTH,
   NEW_ENTRY_COLOR,
   brandLabel,
   finishLabel,
   formFactorLabel,
+  isAlteredDefaultColor,
   materialLabel,
+  newGdcid,
   nextInventoryNumberFor,
+  normalizeGdcid,
   type InventoryBrand,
   type InventoryEntry,
   type InventoryEntryId,
@@ -41,6 +47,7 @@ import {
 /** Every field an uploaded row can set, in the order the file is written. */
 type InventoryCsvField =
   | "id"
+  | "gdcid"
   | "active"
   | "available"
   | "colorName"
@@ -78,6 +85,9 @@ const COLUMNS: ColumnSpec[] = [
   // to know the column exists; optional, because a file typed from scratch has
   // no ids to give (see resolveIds).
   { field: "id", header: "id", aliases: [], required: false },
+  // Optional for the same reason; a row without one is given a new one (see
+  // resolveGdcids).
+  { field: "gdcid", header: "gdcid", aliases: ["globaldominocolorid"], required: false },
   { field: "active", header: "active", aliases: [], required: false },
   { field: "available", header: "available", aliases: ["count"], required: true },
   { field: "colorName", header: "color name", aliases: ["name"], required: true },
@@ -127,11 +137,8 @@ const DEFAULT_UPLOAD_COLOR = NEW_ENTRY_COLOR;
 /** How to refer to DEFAULT_UPLOAD_COLOR in a message, where a hex means little. */
 const DEFAULT_UPLOAD_COLOR_AS_REPORTED = "grey";
 
-// The cells' maxLength values in InventoryTable. A file may hold longer text
-// than the UI would have let anyone type, so it is cut to fit and reported.
-const MAX_COLOR_NAME_LENGTH = 20;
-const MAX_SHORTCUT_LENGTH = 3;
-const MAX_NOTES_LENGTH = 100;
+// A file may hold longer text than the table would have let anyone type, so it
+// is cut to the same MAX_*_LENGTH limits (object-model.ts) and reported.
 
 // ---- Writing ----
 
@@ -236,6 +243,8 @@ interface ParsedRow {
   notes: string;
   /** The number out of an "INV-{n}" or bare-number id column, if it held one. */
   explicitNumericId?: number;
+  /** The row's GDCID in its standard form, if it held a usable one. */
+  gdcid?: string;
 }
 
 /**
@@ -408,6 +417,7 @@ export function parseInventoryCsv(
       shortcut,
       notes,
       explicitNumericId: parseExplicitId(cellFor("id"), repair),
+      gdcid: parseGdcid(cellFor("gdcid"), repair),
     });
   }
 
@@ -421,6 +431,7 @@ export function parseInventoryCsv(
 
   const numericIds = resolveIds(parsedRows, existingEntries, nextInventoryNumber);
   const shortcuts = resolveShortcuts(parsedRows, repairs);
+  const gdcids = resolveGdcids(parsedRows, repairs);
 
   const existingNumericIds = new Set(existingEntries.map((entry) => entry.numericId));
   let preservedCount = 0;
@@ -430,6 +441,7 @@ export function parseInventoryCsv(
     return {
       id: `INV-${numericId}` as InventoryEntryId,
       numericId,
+      gdcid: gdcids[index],
       active: parsed.active,
       colorName: parsed.colorName,
       color: parsed.color,
@@ -475,9 +487,12 @@ export function parseInventoryCsv(
  * below.
  *
  *   1. a row that states an id keeps it;
- *   2. then a row matching an old entry's colour name takes that entry's id;
- *   3. then a row matching an old entry's colour takes that entry's id;
- *   4. anything left is given a new number.
+ *   2. then a row carrying an old entry's GDCID takes that entry's id — the
+ *      GDCID is the colour's identity, so this holds even when the id column
+ *      was dropped or the name and colour have both been edited;
+ *   3. then a row matching an old entry's colour name takes that entry's id;
+ *   4. then a row matching an old entry's colour takes that entry's id;
+ *   5. anything left is given a new number.
  */
 function resolveIds(
   parsedRows: readonly ParsedRow[],
@@ -499,13 +514,15 @@ function resolveIds(
     claim(index, parsed.explicitNumericId);
   });
 
-  // Passes 2 and 3 — matched against the inventory being replaced. Names are
+  // Passes 2 to 4 — matched against the inventory being replaced. Names are
   // compared without case or surrounding space, since a spreadsheet round trip
   // is where both differences come from.
+  const byGdcid = new Map<string, InventoryEntry>();
   const byName = new Map<string, InventoryEntry>();
   const byColor = new Map<string, InventoryEntry>();
   for (const entry of existingEntries) {
     // First entry wins for each key, matching how the id passes above work.
+    if (!byGdcid.has(entry.gdcid)) byGdcid.set(entry.gdcid, entry);
     const nameKey = entry.colorName.trim().toLowerCase();
     if (!byName.has(nameKey)) byName.set(nameKey, entry);
     if (!byColor.has(entry.color)) byColor.set(entry.color, entry);
@@ -519,13 +536,15 @@ function resolveIds(
       claim(index, match.numericId);
     });
   };
+  // A row with no GDCID gets a key nothing can match.
+  matchPass((parsed) => parsed.gdcid ?? "", byGdcid);
   matchPass((parsed) => parsed.colorName.trim().toLowerCase(), byName);
   // A defaulted colour is a placeholder, not a claim about what the colour is,
   // so it is given a key nothing can match rather than letting every colourless
   // row queue up for whichever old entry happens to be that placeholder shade.
   matchPass((parsed) => (parsed.colorWasDefaulted ? "" : parsed.color), byColor);
 
-  // Pass 4 — new numbers, from no lower than the store's counter and above
+  // Pass 5 — new numbers, from no lower than the store's counter and above
   // everything claimed here, for the reason parseInventoryCsv's
   // nextInventoryNumber gives.
   let next = Math.max(
@@ -533,6 +552,51 @@ function resolveIds(
     ...[...claimed].map((numericId) => numericId + 1),
   );
   return numericIds.map((numericId) => numericId ?? next++);
+}
+
+// ---- GDCIDs ----
+
+/**
+ * The GDCID each row comes away with, one per row of `parsedRows`.
+ *
+ * A row keeps the GDCID it arrived with, except in two cases where it is given
+ * a new one and the change is reported:
+ *
+ * - **It carries a default colour's GDCID but isn't that default any more**
+ *   (isAlteredDefaultColor) — the row is now the builder's own colour, and
+ *   must stop claiming to be one every builder shares.
+ * - **An earlier row already has it.** GDCIDs must be unique within an
+ *   inventory, or a design's colour would match two rows at once.
+ *
+ * A row arriving without one is given a new one without a word: every file
+ * written before GDCIDs existed, and every one typed from scratch, is like that.
+ */
+function resolveGdcids(
+  parsedRows: readonly ParsedRow[],
+  repairs: InventoryImportProblem[],
+): string[] {
+  // Every GDCID handed to an earlier row, to catch a later row repeating one.
+  const gdcidsGivenSoFar = new Set<string>();
+  // For each row in file order: keep its GDCID, or drop it (reporting why), then mint one if needed.
+  return parsedRows.map((parsedRow) => {
+    let rowGdcid = parsedRow.gdcid;
+    if (rowGdcid !== undefined && isAlteredDefaultColor({ ...parsedRow, gdcid: rowGdcid })) {
+      repairs.push({
+        row: parsedRow.row,
+        message: `GDCID ${rowGdcid} belongs to a default color this one no longer matches, so it was given a new one`,
+      });
+      rowGdcid = undefined;
+    } else if (rowGdcid !== undefined && gdcidsGivenSoFar.has(rowGdcid)) {
+      repairs.push({
+        row: parsedRow.row,
+        message: `GDCID ${rowGdcid} is already used by an earlier row, so this one was given a new one`,
+      });
+      rowGdcid = undefined;
+    }
+    const resolvedGdcid = rowGdcid ?? newGdcid();
+    gdcidsGivenSoFar.add(resolvedGdcid);
+    return resolvedGdcid;
+  });
 }
 
 // ---- Shortcuts ----
@@ -718,6 +782,22 @@ function parseExplicitId(raw: string, repair: (message: string) => void): number
     return undefined;
   }
   return numericId;
+}
+
+/**
+ * A GDCID column's value in its standard form, or undefined for a blank cell or
+ * one that isn't a GDCID. The second is reported, and the row is given a new
+ * GDCID later, since a row is never worth losing over its id.
+ */
+function parseGdcid(raw: string, repair: (message: string) => void): string | undefined {
+  const written = raw.trim();
+  if (written === "") return undefined;
+  const gdcid = normalizeGdcid(written);
+  if (gdcid === null) {
+    repair(`GDCID "${truncateForMessage(written)}" doesn't start with GDC, so a new one was given`);
+    return undefined;
+  }
+  return gdcid;
 }
 
 /** Keeps a quoted value out of a message from running away with the dialog. */

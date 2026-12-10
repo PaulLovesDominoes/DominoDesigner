@@ -14,6 +14,9 @@ import {
   BRAND_OPTIONS,
   FINISH_OPTIONS,
   MATERIAL_OPTIONS,
+  MAX_COLOR_NAME_LENGTH,
+  MAX_NOTES_LENGTH,
+  MAX_SHORTCUT_LENGTH,
   brandLabel,
   finishLabel,
   formFactorLabel,
@@ -87,7 +90,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
       <td>
         <TextCell
           value={entry.colorName}
-          maxLength={20}
+          maxLength={MAX_COLOR_NAME_LENGTH}
           disabled={disabled}
           onChange={(colorName) => patch({ colorName })}
         />
@@ -134,7 +137,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
       <td>
         <TextCell
           value={entry.shortcut}
-          maxLength={3}
+          maxLength={MAX_SHORTCUT_LENGTH}
           disabled={disabled}
           onChange={(shortcut) => patch({ shortcut })}
         />
@@ -142,7 +145,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
       <td className={styles.notesCell} title={entry.notes}>
         <TextCell
           value={entry.notes}
-          maxLength={100}
+          maxLength={MAX_NOTES_LENGTH}
           disabled={disabled}
           truncate
           onChange={(notes) => patch({ notes })}

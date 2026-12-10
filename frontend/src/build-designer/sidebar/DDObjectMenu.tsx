@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { RiDeleteBinLine, RiPaletteLine, RiPencilLine } from "@remixicon/react";
+import { RiDeleteBinLine, RiPaletteLine, RiPencilLine, type RemixiconComponentType } from "@remixicon/react";
 
 import { useStore } from "../../store";
 import type { DDObjectId } from "../object-types/base";
@@ -8,11 +8,21 @@ import { useDominoDataStore } from "../dominoes/store";
 import { BUILD_PLANS, BUILD_PLAN_LIST } from "../build-plan/registry";
 import styles from "./DDObjectMenu.module.css";
 
+/** A command a caller adds to the end of the menu, beyond the DDObject's own. */
+export interface DDObjectMenuExtraCommand {
+  label: string;
+  icon: RemixiconComponentType;
+  /** Run straight from the click, so it may open a file picker or start a download. */
+  onSelect: () => void;
+}
+
 interface Props {
   ddObjectId: DDObjectId;
   /** Bounding rect of the "more" button this menu hangs off. */
   anchor: DOMRect;
   onClose: () => void;
+  /** Commands listed last, after a rule — Import and Export. */
+  extraCommands?: readonly DDObjectMenuExtraCommand[];
 }
 
 /**
@@ -20,7 +30,7 @@ interface Props {
  * pattern: a transparent full-screen backdrop catches the outside click, and
  * the menu itself floats above it.
  */
-export default function DDObjectMenu({ ddObjectId, anchor, onClose }: Props) {
+export default function DDObjectMenu({ ddObjectId, anchor, onClose, extraCommands = [] }: Props) {
   const rootId = useStore((s) => s.rootId);
   const removeDDObject = useStore((s) => s.removeDDObject);
   const openProperties = useStore((s) => s.openProperties);
@@ -122,6 +132,21 @@ export default function DDObjectMenu({ ddObjectId, anchor, onClose }: Props) {
               </button>
             );
           })}
+        {extraCommands.length > 0 && <hr className={styles.separator} />}
+        {extraCommands.map((extraCommand) => {
+          const Icon = extraCommand.icon;
+          return (
+            <button
+              key={extraCommand.label}
+              className={styles.item}
+              role="menuitem"
+              onClick={run(extraCommand.onSelect)}
+            >
+              <Icon size={16} />
+              {extraCommand.label}
+            </button>
+          );
+        })}
       </div>
     </>
   );

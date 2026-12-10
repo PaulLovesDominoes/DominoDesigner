@@ -7,7 +7,13 @@ import type { FieldElementDDObject } from "../../object-types/fieldElement/objec
 import type { DominoColorsByCell } from "../../dominoes/colorMemory";
 import { HIDDEN_COLOR_FLAG } from "../../dominoes/object-model";
 import { createEmptyBuildModel, type BuildModel } from "../object-model";
-import { BuildFileError, SCHEMA_VERSION, type BuildModelJson } from "./buildModelJson";
+import { buildModelForElement } from "../elementSubtree";
+import {
+  BuildFileError,
+  SCHEMA_VERSION,
+  type BuildModelJson,
+  type BuildModelJsonKind,
+} from "./buildModelJson";
 import { writeBuildModelJson } from "./writeBuildModelJson";
 import { readBuildModelJson, toInventoryNumbers } from "./readBuildModelJson";
 
@@ -56,8 +62,8 @@ function makeDesign(rows: Record<number, number[]>): BuildModel {
 }
 
 /** Write, turn into text and back, as a real file would. */
-function writeAsJson(design: BuildModel): BuildModelJson {
-  return JSON.parse(JSON.stringify(writeBuildModelJson(design, inventory)));
+function writeAsJson(design: BuildModel, kind: BuildModelJsonKind = "build"): BuildModelJson {
+  return JSON.parse(JSON.stringify(writeBuildModelJson(design, inventory, kind)));
 }
 
 /** Each palette number to the same inventory number. */
@@ -81,6 +87,11 @@ describe("writeBuildModelJson", () => {
     expect(json.description.id).toBe(design.description.id);
     expect(json.description.software.name).toBe("Domino-Designer");
     expect(json.rootElement).toBe("DDO-1");
+  });
+
+  it("names the design after its root element", () => {
+    expect(json.description.name).toBe(design.ddObjects["DDO-1"].name);
+    expect(json.elements["DDO-1"].name).toBe(design.ddObjects["DDO-1"].name);
   });
 
   it("writes type names with dd:, a typeVersion, and hex without #", () => {
@@ -114,6 +125,7 @@ describe("writeBuildModelJson", () => {
   it("lists exactly the colors used in the palette, by number", () => {
     expect(Object.keys(json.palette)).toEqual(["1", "3", "4"]);
     expect(json.palette["1"]).toEqual({
+      gdcid: inventory[0].gdcid,
       name: "Black",
       hex: "1a1a1a",
       brand: "dd:other",
@@ -125,7 +137,7 @@ describe("writeBuildModelJson", () => {
 
   it("writes a color deleted from the inventory as unassigned", () => {
     const withoutRed = inventory.filter((entry) => entry.numericId !== 3);
-    const written = writeBuildModelJson(makeDesign({ 0: [3, 1, 3, 0] }), withoutRed);
+    const written = writeBuildModelJson(makeDesign({ 0: [3, 1, 3, 0] }), withoutRed, "build");
     expect(written.colors["DDO-2"].runs).toEqual([["0:2", [0, 1, 0, 0]]]);
     expect(Object.keys(written.palette)).toEqual(["1"]);
   });
@@ -166,6 +178,42 @@ describe("readBuildModelJson", () => {
     expect(read.palette.get(3)).toMatchObject({ name: "Red", hex: "e80000" });
     expect(read).not.toHaveProperty("dominoColors");
   });
+
+  it("reads a palette color's GDCID in its standard form", () => {
+    const json = writeAsJson(makeDesign({ 0: [3, 0, 0, 0] }));
+    json.palette["3"].gdcid = "gdcAbC123";
+    expect(readBuildModelJson(json).palette.get(3)?.gdcid).toBe("GDCabc123");
+  });
+
+  it("accepts a palette color with no GDCID", () => {
+    const json = writeAsJson(makeDesign({ 0: [3, 0, 0, 0] }));
+    delete json.palette["3"].gdcid;
+    expect(readBuildModelJson(json).palette.get(3)).not.toHaveProperty("gdcid");
+  });
+
+  it("gives the description's name to the root element", () => {
+    // A file written before the name moved onto the build plane: the build's
+    // name in the description, a placeholder on the plane.
+    const json = writeAsJson(makeDesign({}));
+    json.description.name = "My Build";
+    json.elements["DDO-1"].name = "Build Plane";
+    const read = readBuildModelJson(json);
+    expect(read.kind).toBe("build");
+    expect(read.ddObjects["DDO-1"].name).toBe("My Build");
+  });
+
+  it("reads a single element's file, the element as its root", () => {
+    const design = makeDesign({ 0: [1, 0, 3, 0] });
+    const json = writeAsJson(buildModelForElement(design, "DDO-2"), "element");
+    expect(json.kind).toBe("element");
+    expect(json.description.name).toBe("Test field");
+
+    const read = toInventoryNumbers(readBuildModelJson(json), sameNumbers(json));
+    expect(read.rootId).toBe("DDO-2");
+    expect(Object.keys(read.ddObjects)).toEqual(["DDO-2"]);
+    expect(read.ddObjects["DDO-2"]).toEqual(design.ddObjects["DDO-2"]);
+    expect(read.dominoColors).toEqual(design.dominoColors);
+  });
 });
 
 describe("toInventoryNumbers", () => {
@@ -197,7 +245,7 @@ describe("readBuildModelJson refuses malformed input", () => {
     ["a newer minor schema version", (json) => ({ ...json, schemaVersion: "0.2" }), /newer version/],
     ["a newer major schema version", (json) => ({ ...json, schemaVersion: "1.0" }), /newer version/],
     ["a malformed schema version", (json) => ({ ...json, schemaVersion: "1" }), /version like "1.0"/],
-    ["a single element", (json) => ({ ...json, kind: "element" }), /single element/],
+    ["an unknown kind", (json) => ({ ...json, kind: "palette" }), /"kind" must be "build" or "element"/],
     ["a missing description", (json) => ({ ...json, description: undefined }), /description is missing/],
     ["a bad element id", (json) => {
       json.elements["field-2"] = json.elements["DDO-2"];
@@ -252,6 +300,14 @@ describe("readBuildModelJson refuses malformed input", () => {
       json.palette["03"] = json.palette["3"];
       return json;
     }, /"03" is not a palette number/],
+    ["a GDCID without GDC", (json) => {
+      json.palette["1"].gdcid = "XYZ123";
+      return json;
+    }, /must be a Global Domino Color ID/],
+    ["a GDCID that isn't text", (json) => {
+      json.palette["1"].gdcid = 7;
+      return json;
+    }, /must be a Global Domino Color ID/],
     ["a color not in the palette", (json) => {
       delete json.palette["4"];
       return json;
