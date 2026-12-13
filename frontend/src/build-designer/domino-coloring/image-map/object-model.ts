@@ -11,7 +11,7 @@ import type { Bounds } from "../../../types";
 export type ImageMapLayer = "above" | "below";
 
 export interface DominoImageMap {
-  /** The decoded file as a data URL. Nothing in this app is persisted, so this lives only for the session. */
+  /** The decoded file as a data URL. Pictures are not saved with a build, so this lives only for the session. */
   src: string;
   /**
    * Which decoded picture in assetStore.ts this record draws.

@@ -129,6 +129,10 @@ const KEPT_ACROSS_DESIGN_LOAD: readonly (keyof AppState)[] = [
   "inventorySortColumn",
   "inventorySortDirection",
 
+  // Whether this browser can save, which no build changes (storage/appStoreSlice.ts).
+  "storageAvailable",
+  "saveProblem",
+
   // Preferences the user set once and expects to stay set.
   "newElementFormFactor",
   "dominoBrushSizes",

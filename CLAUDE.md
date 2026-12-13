@@ -94,22 +94,25 @@ on the 0.x path for now.
 This file covers what is shared across the app. Each feature folder carries its own CLAUDE.md,
 loaded when you work in it. All paths are under `frontend/src/`.
 
-The app has three screens: the **Domino Inventory**, the **Build Designer** (where elements are
-created, placed and then painted) and the **Structure Designer** (where new kinds of element are
-designed). Everything belonging to one screen lives under that screen's folder; what sits directly
-under `src/` is shared.
+The app opens on **Home** (the My Builds list), and every other screen is entered from it and
+left back to it: the **Build Designer** (where elements are created, placed and then painted,
+entered by opening a build), the **Domino Inventory** and the **Structure Designer** (where new
+kinds of element are designed). Everything belonging to one screen lives under that screen's
+folder; what sits directly under `src/` is shared.
 
 | Folder | Covers |
 |---|---|
 | `build-designer/` | the Build Designer screen — its canvas, toolbar, sidebar, selection and placement tools, and undo/redo |
-| `build-designer/build-model/` | what a design *is* (as opposed to view state), reading a whole design out and loading one in |
+| `home/` | the Home screen: the list of stored builds and the way into everything else |
+| `storage/` | the IndexedDB database, the storage slice, and the one-tab-at-a-time lock |
+| `build-designer/build-model/` | what a design *is* (as opposed to view state), reading a whole design out and loading one in, files, and storing builds in the browser |
 | `build-designer/domino-coloring/` | domino coloring mode and the swatch panel — the mode entered by double-clicking an element |
 | `build-designer/domino-coloring/image-map/` | laying a picture over an element and mapping its colours |
 | `build-designer/domino-coloring/color-distance/`, `…/dither/` | the two registries a mapping run composes |
 | `build-designer/domino-coloring/shape-select/`, `…/paint-brush/` | the two families of domino coloring gestures |
 | `build-designer/dominoes/` | the per-domino data store, its columns, colour ids and colour memory |
 | `build-designer/build-plan/` | the printed layout, sort plan and CSV export |
-| `components/` | the properties dialog and the shared property fields |
+| `components/` | the properties dialog, the shared property fields, the modal dialogs and `FileDropZone` (a drop target for files, used by Home and the sidebar) |
 | `help/`, `icons/` | the help topic system and the hand-drawn icon set |
 | `structure-designer/` | the second design surface, deliberately independent of the rest |
 
@@ -173,9 +176,9 @@ hierarchy, the properties-dialog state, the camera bridge, and (via slices) each
 Components subscribe with selectors (`useStore((s) => s.foo)`); non-React code reads imperatively
 via `useStore.getState()`.
 
-Nothing is persisted; the store is a plain `create()` with no middleware. Every load starts a fresh
-default project. `updateDDObject` is the single write path for DDObject properties — property
-editors go through it rather than reaching into `ddObjects` themselves.
+The store is a plain `create()` with no middleware; saving is done beside it (see *Storage*).
+`updateDDObject` is the single write path for DDObject properties — property editors go through it
+rather than reaching into `ddObjects` themselves.
 
 **`build-designer/dominoes/store.ts` is the exception that defines the rule.** This store is immutable
 copy-on-write; that one is bulk typed arrays mutated *in place*. Mixing the two disciplines would
@@ -194,11 +197,12 @@ generalise that into "a big feature may have a store".)
 
 `store.ts` grew past a thousand lines holding every feature's state inline, so a feature's members
 live in an `appStoreSlice.ts` under that feature's own folder while remaining part of the one
-`AppState`. Eight exist today (paths under `frontend/src/`; `…/` is
+`AppState`. Nine exist today (paths under `frontend/src/`; `…/` is
 `build-designer/domino-coloring/`):
 
 | Slice | Holds |
 |---|---|
+| `storage/appStoreSlice.ts` | whether browser storage could be opened, and the last save's problem, if any |
 | `build-designer/build-model/appStoreSlice.ts` | the design itself — its description and DDObject hierarchy — with the actions that change the hierarchy, and reading or loading a whole design |
 | `domino-inventory/appStoreSlice.ts` | the inventory catalog, its selection and its sort |
 | `build-designer/history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-coloring undo barrier |
@@ -224,18 +228,16 @@ reverse, and loading a design resets all view state except a short named list. S
   module that cannot reach an action cannot accidentally record one (see the re-entrancy note under
   *Undo/redo* in `build-designer/CLAUDE.md`).
 
-Screens are a registry, not a router: `ScreenId` -> component in `App.tsx`, plus a `MENU_ITEMS`
-entry in `components/HamburgerMenu.tsx`. **A screen component lives in its own feature's folder** —
-`build-designer/BuildDesignerScreen.tsx`, `domino-inventory/DominoInventoryScreen.tsx`. There was a
-`screens/` folder holding them all; it was retired because a screen is the root of its feature
-rather than a thing of its own. Two details of the registry:
+Screens are a registry, not a router: `ScreenId` -> component in `App.tsx`. **A screen component
+lives in its own feature's folder** — `build-designer/BuildDesignerScreen.tsx`,
+`home/HomeScreen.tsx`. Screens are reached from buttons on Home and left by the title bar's Home
+button; the hamburger menu lists no screens. **The Build Designer is a mode**: it is entered only
+by opening a build (`build-model/storage/openBuild.ts`), and its Home button is disabled in domino
+coloring mode.
 
-- **`SCREENS` is a `Partial` record**, and `App` falls back to the Build Designer for a screen with
-  no entry. That is what lets a screen be removed from a build outright rather than merely having
-  its menu item hidden — a menu is not a security boundary.
-- **`MENU_ITEMS` entries carry an optional `enabled`**, filtered on render. Omit it for a screen
-  that is always available; set it false to keep one out of the menu. A general mechanism rather
-  than a named special case, so the next screen under construction reuses it.
+**`SCREENS` is a `Partial` record**, and `App` falls back to Home for a screen with no entry. That
+is what lets a screen be removed from a build outright rather than merely having its button hidden
+— a hidden button is not a security boundary.
 
 ### The DDObject hierarchy and its extensibility contract
 
@@ -283,10 +285,15 @@ it*.
 Deliberate decisions **not** derivable from the code, which a fresh session could otherwise
 "correct" backwards.
 
-- **Nothing is persisted.** Retiring `buildSize` left the `persist` middleware with nothing to
-  write, so it went; the DDObject hierarchy was always excluded on purpose. Every load starts a
-  fresh default project. Re-adding persistence means re-wrapping the store and choosing a
-  `partialize`.
+- **Storage.** Builds and the inventory are kept in the browser's IndexedDB, opened at startup
+  before anything renders (`main.tsx`), so the default inventory is never shown or saved over the
+  user's. Saving is a set of store subscriptions beside the store, not middleware: the inventory
+  is saved whole (`domino-inventory/inventoryStorage.ts`), a build one element at a time
+  (`build-designer/build-model/CLAUDE.md`, *Storage in the browser*). **One tab at a time**: a Web
+  Lock (`storage/singleTab.ts`) makes a second tab show a notice instead of the app, since two
+  would save over each other. If IndexedDB can't be opened the app still runs, saving nothing,
+  and `components/StorageNotice.tsx` says so; it also reports a failed save, including a full disk.
+  Undo history and pictures laid over elements are not stored.
 - **A field's dominoes are regenerated wholesale** whenever a layout parameter changes, but this
   no longer loses colors: `restoreDominoColors` carries them forward keyed by each domino's stable
   `dominoCellId`, across a resize, a remount, or an undo/redo. A future per-domino delete needs the

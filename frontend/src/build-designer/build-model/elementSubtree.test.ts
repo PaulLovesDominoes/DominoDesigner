@@ -137,5 +137,7 @@ describe("newBuildModelHolding", () => {
     expect(plane.children).toEqual(["DDO-2"]);
     expect(plane.width).toBe(3000);
     expect(build.ddObjects["DDO-2"].name).toBe("Big");
+    // The build is named after the element it holds.
+    expect(plane.name).toBe("Big");
   });
 });

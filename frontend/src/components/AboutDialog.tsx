@@ -1,4 +1,5 @@
 import ConfirmDialog from "./ConfirmDialog";
+import StorageUsage from "../storage/StorageUsage";
 import { APP_VERSION } from "../version";
 import styles from "./AboutDialog.module.css";
 
@@ -16,8 +17,9 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
 }
 
 /**
- * The About box: what this is, which version, who made it, and where to read
- * more. Opened from the hamburger menu.
+ * The About box: what this is, which version, who made it, where to read
+ * more, and how much browser storage the builds use. Opened from the
+ * hamburger menu.
  *
  * The acknowledge-only shape of ConfirmDialog — the app's one modal — with
  * richer content than a plain string, hence `label` for its spoken name.
@@ -37,6 +39,8 @@ export default function AboutDialog({ onClose }: { onClose: () => void }) {
             See <ExternalLink href={MORE_INFO_LINK}>mddomino.org/domino-designer</ExternalLink> for
             more information.
           </div>
+          {/* Here for now; may later get an icon of its own, with a badge when storage runs low. */}
+          <StorageUsage />
         </div>
       }
       cancelLabel="Close"

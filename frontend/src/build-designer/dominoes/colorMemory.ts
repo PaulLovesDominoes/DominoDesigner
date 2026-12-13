@@ -149,6 +149,40 @@ export function syncDominoColorMemory(
   }
 
   store.put(ddObject.id, { colorByCell, lastDDObject: existing?.lastDDObject ?? ddObject });
+  noteDominoColorsChanged(ddObject.id);
+}
+
+// ── Telling autosave which elements' colors changed ──
+//
+// Every change a user makes to an element's colors arrives through
+// syncDominoColorMemory above (commitDominoColors and undo/redo are its only
+// callers), so that is the one place that counts them. restoreDominoColors
+// doesn't count: it only carries colors across a rebuild of an element, which
+// changes nothing about them — and the rebuild itself was caused by a change to
+// the element, which autosave sees anyway (build-model/storage/autosave.ts).
+
+// How many times each element's colors have changed this session.
+const colorChangeCountByElement = new Map<DDObjectId, number>();
+// Who to tell when an element's colors change.
+const colorChangeListeners = new Set<(ddObjectId: DDObjectId) => void>();
+
+function noteDominoColorsChanged(ddObjectId: DDObjectId): void {
+  colorChangeCountByElement.set(ddObjectId, colorChangeCountOf(ddObjectId) + 1);
+  for (const listener of colorChangeListeners) listener(ddObjectId);
+}
+
+/**
+ * How many times an element's colors have changed this session. Autosave
+ * compares it with the count at its last save to tell whether to rewrite them.
+ */
+export function colorChangeCountOf(ddObjectId: DDObjectId): number {
+  return colorChangeCountByElement.get(ddObjectId) ?? 0;
+}
+
+/** Calls `listener` whenever an element's colors change. Returns a function that stops it. */
+export function onDominoColorsChanged(listener: (ddObjectId: DDObjectId) => void): () => void {
+  colorChangeListeners.add(listener);
+  return () => colorChangeListeners.delete(listener);
 }
 
 /**

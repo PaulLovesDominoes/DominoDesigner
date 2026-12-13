@@ -1,8 +1,8 @@
 /**
  * The Domino Inventory catalog: domino *types* available to build with (color,
  * material, finish, brand, stock count), as distinct from `dominoes/` which
- * stores per-instance placed dominoes on the build plane. Ephemeral like the
- * rest of the store — reseeded fresh on every load, never persisted.
+ * stores per-instance placed dominoes on the build plane. Kept in browser
+ * storage by inventoryStorage.ts.
  */
 
 import {

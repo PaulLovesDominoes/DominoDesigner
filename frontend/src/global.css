@@ -32,9 +32,10 @@ body,
 html,
 body {
   /* Stops a sideways two-finger swipe on a trackpad from navigating the browser
-     back, which on a Mac is the standard gesture for it. Nothing in this app is
-     saved anywhere, so leaving the page throws the whole design away — and the
-     swipe is easy to make by accident while scrolling the sidebar. Over the
+     back, which on a Mac is the standard gesture for it. The build is saved as
+     you work, but leaving the page still loses the pictures laid over elements,
+     undo history and whatever was selected — and the swipe is easy to make by
+     accident while scrolling the sidebar. Over the
      canvas the view controls already swallow the gesture; this covers the
      chrome around it, which is where the hazard actually is. */
   overscroll-behavior-x: none;

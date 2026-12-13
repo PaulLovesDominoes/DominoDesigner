@@ -4,6 +4,7 @@
 
 The main pages available are:
 
+- [My Builds](my-builds)
 - [The Main Build Designer](designer)
 - [Your Domino Inventory](domino-inventory)
 - [Coloring Dominoes](domino-coloring)
@@ -31,9 +32,9 @@ Completed:
     -  Including moving, resizing and fading the image over the build
 -  [Printing a build plan](build-plans)
 -  Upload / download a domino inventory
+-  Saving your builds and inventory in the browser, and exporting / importing builds
 
 Upcoming:
--  Ability to save / restore
 -  Structure editor
 -  Three-dimensional rendering of the build plane and all of its elements.
 -  Additional flat elements, such as circle-bombs, spirals, lines, offset fields, and others.

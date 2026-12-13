@@ -2,12 +2,18 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import App from "./App";
+import { useStore } from "./store";
 import { initDominoData } from "./build-designer/dominoes/store";
 import { initDominoSelectionPruning } from "./build-designer/dominoes/selectionStore";
 import { initDominoColorMemoryPruning } from "./build-designer/dominoes/colorMemory";
 import { initColorLookup } from "./domino-inventory/colorLookupStore";
 import { initImageMapPruning } from "./build-designer/domino-coloring/image-map/assetStore";
 import { initFileDropGuard } from "./utils/fileDrop";
+import { openDatabase, requestPersistentStorage } from "./storage/database";
+import { holdSingleTabLock } from "./storage/singleTab";
+import AnotherTabOpen from "./storage/AnotherTabOpen";
+import { loadSavedInventory, initInventoryAutosave } from "./domino-inventory/inventoryStorage";
+import { initBuildAutosave } from "./build-designer/build-model/storage/autosave";
 import "./global.css";
 
 // Must run before the first render: it is what frees an element's dominoes (and
@@ -23,8 +29,36 @@ initImageMapPruning();
 // Keeps a file dropped in the wrong place from opening in the tab, over the app.
 initFileDropGuard();
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+
+/**
+ * Brings back what was saved, then draws the app. Nothing is drawn until the
+ * saved inventory is in the store: drawn sooner, the default colors would show
+ * in its place, and an edit made then would be saved over the user's own.
+ */
+async function startApp() {
+  // A second tab would save over the first's work, so it shows a message instead.
+  if (!(await holdSingleTabLock())) {
+    root.render(<AnotherTabOpen />);
+    return;
+  }
+
+  const database = await openDatabase();
+  if (database) {
+    useStore.getState().setStorageAvailable(true);
+    await loadSavedInventory();
+    // From here on, every change is saved. The app starts on the Home page,
+    // and a build is opened — or a new one made — from there.
+    initInventoryAutosave();
+    initBuildAutosave();
+    void requestPersistentStorage();
+  }
+
+  root.render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+}
+
+void startApp();

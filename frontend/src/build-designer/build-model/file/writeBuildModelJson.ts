@@ -10,7 +10,7 @@
 
 import { APP_VERSION } from "../../../version";
 import type { InventoryEntry } from "../../../domino-inventory/object-model";
-import { getDominoColorStorage, getElementStorage } from "../../object-types/registry";
+import { getDominoColorStorage, getElementStorage, type DDObject } from "../../object-types/registry";
 import type { DDObjectId } from "../../object-types/base";
 import { isHiddenColorId } from "../../dominoes/object-model";
 import type { BuildModel } from "../object-model";
@@ -43,13 +43,7 @@ export function writeBuildModelJson(
 ): BuildModelJson {
   const elements: Record<DDObjectId, BuildModelJsonElement> = {};
   for (const [id, ddObject] of Object.entries(buildModel.ddObjects)) {
-    const storage = getElementStorage(ddObject.type);
-    elements[id] = {
-      type: BUILT_IN_TYPE_PREFIX + ddObject.type,
-      typeVersion: storage.typeVersion,
-      name: ddObject.name,
-      ...storage.writePropertyFields(ddObject),
-    };
+    elements[id] = writeElementJson(ddObject);
   }
 
   const inventoryByNumber = new Map(inventoryEntries.map((entry) => [entry.numericId, entry]));
@@ -125,5 +119,21 @@ export function writeBuildModelJson(
     elements,
     colors,
     palette,
+  };
+}
+
+/**
+ * One element as the file writes it (spec §4.3): its type, its type's version,
+ * its name and its type's own property fields. Its id is not inside; it is the
+ * element's key. Also how browser storage keeps an element (build-model/storage/),
+ * so that a stored element is upgraded by the same `typeVersion` rules as a file.
+ */
+export function writeElementJson(ddObject: DDObject): BuildModelJsonElement {
+  const storage = getElementStorage(ddObject.type);
+  return {
+    type: BUILT_IN_TYPE_PREFIX + ddObject.type,
+    typeVersion: storage.typeVersion,
+    name: ddObject.name,
+    ...storage.writePropertyFields(ddObject),
   };
 }

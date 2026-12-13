@@ -11,13 +11,29 @@
   z-index: 20;
 }
 
-/* Same width as Sidebar.module.css's .sidebar, so .toolbarSection starts
-   exactly above the canvas area regardless of the logo's own width. */
+/* At least as wide as Sidebar.module.css's .sidebar, so in the Build Designer
+   .toolbarSection starts exactly above the canvas area regardless of the
+   logo's own width. Allowed to grow on screens with no sidebar, where a
+   screen's name follows the Home button. */
 .brand {
-  flex: 0 0 var(--sidebar-width);
+  flex: 0 0 auto;
+  min-width: var(--sidebar-width);
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* "/ Domino Inventory", following the Home button. */
+.screenTitle {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.screenTitleSeparator {
+  margin-right: 12px;
+  color: var(--color-text-dim);
+  font-weight: 400;
 }
 
 .toolbarSection {
@@ -28,10 +44,12 @@
   align-items: center;
 }
 
-.menuButton {
+/* Home, Help and the menu. */
+.iconButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   background: transparent;
@@ -40,25 +58,18 @@
   cursor: pointer;
 }
 
-.menuButton:hover {
+.iconButton:hover:not(:disabled) {
   background: var(--color-chrome-2);
 }
 
+.iconButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Pushes Help, and the menu after it, to the far right. */
 .helpButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
   margin-left: auto;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.helpButton:hover {
-  background: var(--color-chrome-2);
 }
 
 .logo {

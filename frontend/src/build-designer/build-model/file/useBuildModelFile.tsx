@@ -3,10 +3,12 @@ import { useCallback, useState } from "react";
 import { useStore } from "../../../store";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import WizardDialog from "../../../components/WizardDialog";
+import { isStorageFullError } from "../../../storage/database";
 import { downloadFile } from "../../../utils/download";
 import { pickFile } from "../../../utils/pickFile";
 import type { DDObjectId } from "../../object-types/base";
 import { buildModelForElement, importedTopLevelIds, newBuildModelHolding } from "../elementSubtree";
+import { saveWholeBuild, withUnusedDesignId } from "../storage/buildStorage";
 import type { BuildModel } from "../object-model";
 import { BuildFileError, type BuildModelInPaletteNumbers, type BuildModelJsonKind } from "./buildModelJson";
 import { writeBuildModelJson } from "./writeBuildModelJson";
@@ -19,51 +21,52 @@ import {
   type UserChoiceForPaletteColor,
 } from "./matchPalette";
 import ImportColorsTable from "./ImportColorsTable";
-import { IMPORT_FINISH_LABEL, ImportFinishStep, ImportModeStep, type ImportMode } from "./ImportWizardSteps";
-
-/** The import wizard's steps, in order; ImportSession's `stepIndex` counts through them. */
-const IMPORT_STEPS = [
-  { label: "Replace or Add" },
-  { label: "Map Colors to Your Inventory" },
-  { label: "Finish" },
-] as const;
-const COLORS_STEP_INDEX = 1;
-const FINISH_STEP_INDEX = 2;
+import { IMPORT_FINISH_LABEL, ImportFinishStep, type ImportDestination } from "./ImportWizardSteps";
 
 /**
- * Exporting the build on screen, or one of its elements, as a file, and
- * importing a file — Import and Export on the build's ⋮ menu at the top of the
- * sidebar, Export Element on each element's, and a file dropped on the sidebar.
+ * The import wizard's steps, in order; ImportSession's `stepIndex` counts
+ * through them. The colors step comes first, and the finish step last.
+ */
+const IMPORT_STEPS = [{ label: "Map Colors to Your Inventory" }, { label: "Finish" }] as const;
+const FINISH_STEP_INDEX = 1;
+
+/**
+ * Importing a build or element file, and exporting the build on screen or one
+ * of its elements as a file.
+ *
+ * Where an import goes is `destination`:
+ * - **"newBuild"**, on the Home page: it is stored as a build of its own, and
+ *   `onNewBuildSaved` is called so the list can show it. Nothing is overwritten.
+ * - **"currentBuild"**, in the Build Designer: its elements are added to the
+ *   build on screen, as one step that can be undone. Opening a different build
+ *   is done from the Home page, never by an import.
  *
  * Importing is a wizard (WizardDialog): the file is read and checked in full,
  * and every palette color it uses is matched against the inventory, before
- * anything changes. The user then chooses whether it replaces the build or is
- * added to it, sees the color matches and may change any of them, and confirms
- * on the last step.
+ * anything changes. The user sees the color matches and may change any of
+ * them, then confirms on the last step.
  *
  * Returns the commands and `dialog`, whatever is to be shown over the page
- * (null for nothing), which the caller renders. The sidebar hosts this, not a
- * menu: a menu disappears from the screen the moment one of its commands is
- * clicked, and the state held here would disappear with it.
+ * (null for nothing), which the caller renders. Host it in a component that
+ * stays on screen — the sidebar, the Home page — never in a menu: a menu
+ * disappears the moment one of its commands is clicked, and the state held
+ * here would disappear with it.
  */
-export function useBuildModelFile() {
+export function useBuildModelFile(destination: ImportDestination, onNewBuildSaved?: () => void) {
   // A message the user can only say OK to, such as why a file couldn't be read.
   const [acknowledgeMessage, setAcknowledgeMessage] = useState<string | null>(null);
   const [importSession, setImportSession] = useState<ImportSession | null>(null);
 
   const exportBuildDesign = useCallback(() => {
-    const appState = useStore.getState();
-    exportBuildModel(appState.readBuildModel(), "build");
+    downloadBuildModel(useStore.getState().readBuildModel(), "build");
   }, []);
 
   const exportElement = useCallback((ddObjectId: DDObjectId) => {
-    const appState = useStore.getState();
-    exportBuildModel(buildModelForElement(appState.readBuildModel(), ddObjectId), "element");
+    downloadBuildModel(buildModelForElement(useStore.getState().readBuildModel(), ddObjectId), "element");
   }, []);
 
   // Read one file and, if it is a build or element file, open the wizard on it.
-  // Shared by the menu's Import (after the file picker) and a file dropped on
-  // the sidebar.
+  // Shared by Import (after the file picker) and a dropped file.
   const importBuildFile = useCallback(async (buildFile: File) => {
     // Read and check the whole file first; nothing changes if it fails.
     let buildModelInPaletteNumbers: BuildModelInPaletteNumbers;
@@ -81,8 +84,6 @@ export function useBuildModelFile() {
     }
 
     // Propose an inventory entry for every palette color, and open the wizard.
-    // A whole build most likely replaces the one on screen; a single element
-    // is most likely meant to join it.
     setImportSession({
       buildModelInPaletteNumbers,
       inventoryProposals: proposeInventoryEntriesForAllPaletteColors(
@@ -91,19 +92,18 @@ export function useBuildModelFile() {
       ),
       userChoiceByPaletteNumber: new Map(),
       addedColorComment: "",
-      importMode: buildModelInPaletteNumbers.kind === "build" ? "replace" : "add",
       stepIndex: 0,
       furthestStepReached: 0,
     });
   }, []);
 
-  /** The menu's Import: ask for a file, then import it. */
+  /** Import: ask for a file, then import it. */
   const importBuildModelFile = useCallback(async () => {
     const pickedFile = await pickFile(".json,application/json");
     if (pickedFile) await importBuildFile(pickedFile);
   }, [importBuildFile]);
 
-  /** Files dropped on the sidebar: exactly one is imported, as if it had been picked. */
+  /** Files dropped on the page: exactly one is imported, as if it had been picked. */
   const importDroppedFiles = useCallback(
     async (droppedFiles: FileList) => {
       if (droppedFiles.length !== 1) {
@@ -116,7 +116,9 @@ export function useBuildModelFile() {
   );
 
   /** The user pressed Import Now: add any new inventory entries, then the build or its elements. */
-  const finishImport = (session: ImportSession) => {
+  const finishImport = async (session: ImportSession) => {
+    setImportSession(null);
+
     const appState = useStore.getState();
     const importPlan = buildImportPlan(
       session.inventoryProposals,
@@ -134,17 +136,34 @@ export function useBuildModelFile() {
     const imported = session.buildModelInPaletteNumbers;
     const importedBuildModel = toInventoryNumbers(imported, importPlan.inventoryNumberByPaletteNumber);
     const topLevelIds = importedTopLevelIds(imported, imported.kind);
-    if (session.importMode === "add") {
+
+    if (destination === "currentBuild") {
       appState.addElementsToBuild(importedBuildModel, topLevelIds);
-    } else if (imported.kind === "build") {
-      appState.loadBuildModel(importedBuildModel);
-    } else {
-      // An element can't be a build on its own, so it replaces the build with
-      // a new one holding it.
-      appState.loadBuildModel(newBuildModelHolding(importedBuildModel, topLevelIds));
+      return;
     }
-    appState.setScreen("buildDesigner");
-    setImportSession(null);
+
+    // A build of its own. An element can't be a build by itself, so it
+    // becomes a new build holding it.
+    const newBuild =
+      imported.kind === "build" ? importedBuildModel : newBuildModelHolding(importedBuildModel, topLevelIds);
+    if (!appState.storageAvailable) {
+      // With nowhere to store it, it is opened instead, so the import isn't lost.
+      appState.loadBuildModel(newBuild);
+      appState.setScreen("buildDesigner");
+      return;
+    }
+    try {
+      await saveWholeBuild(await withUnusedDesignId(newBuild));
+      onNewBuildSaved?.();
+    } catch (error) {
+      if (!isStorageFullError(error)) console.error("Couldn't store the imported build.", error);
+      setAcknowledgeMessage(
+        isStorageFullError(error)
+          ? "The build couldn't be stored: the browser's storage for this site is full. " +
+              "Delete builds you no longer need, then import it again."
+          : "The build couldn't be stored. Please try importing it again.",
+      );
+    }
   };
 
   // Whichever dialog is up: a message, or the import wizard.
@@ -160,9 +179,10 @@ export function useBuildModelFile() {
   } else if (importSession) {
     dialog = (
       <ImportWizard
+        destination={destination}
         session={importSession}
         onSessionChange={setImportSession}
-        onFinish={() => finishImport(importSession)}
+        onFinish={() => void finishImport(importSession)}
         onCancel={() => setImportSession(null)}
       />
     );
@@ -172,7 +192,7 @@ export function useBuildModelFile() {
 }
 
 /** Writes `buildModel` as a file and starts its download, named after its root element. */
-function exportBuildModel(buildModel: BuildModel, kind: BuildModelJsonKind) {
+export function downloadBuildModel(buildModel: BuildModel, kind: BuildModelJsonKind) {
   const buildModelJson = writeBuildModelJson(buildModel, useStore.getState().inventoryEntries, kind);
   const fileName = buildModelFileName(buildModel.ddObjects[buildModel.rootId].name);
   downloadFile(encodeBuildModelFile(buildModelJson), fileName);
@@ -188,8 +208,6 @@ interface ImportSession {
   userChoiceByPaletteNumber: Map<number, UserChoiceForPaletteColor>;
   /** Given, as their notes, to every inventory entry the import adds. */
   addedColorComment: string;
-  /** Whether the import replaces the build on screen or adds its elements to it. */
-  importMode: ImportMode;
   /** Which of IMPORT_STEPS is showing. */
   stepIndex: number;
   /** The furthest of IMPORT_STEPS reached so far; every tab up to it can be clicked. */
@@ -198,11 +216,13 @@ interface ImportSession {
 
 /** The import wizard itself: the showing step's content, inside WizardDialog. */
 function ImportWizard({
+  destination,
   session,
   onSessionChange,
   onFinish,
   onCancel,
 }: {
+  destination: ImportDestination;
   session: ImportSession;
   onSessionChange: (session: ImportSession) => void;
   onFinish: () => void;
@@ -214,24 +234,10 @@ function ImportWizard({
   const importedElementCount = importedTopLevelIds(imported, imported.kind).length;
 
   let content: React.ReactNode;
-  if (session.stepIndex === COLORS_STEP_INDEX) {
-    content = (
-      <ImportColorsTable
-        importedName={importedName}
-        inventoryProposals={session.inventoryProposals}
-        userChoiceByPaletteNumber={session.userChoiceByPaletteNumber}
-        onUserChoice={(paletteNumber, userChoice) =>
-          onSessionChange({
-            ...session,
-            userChoiceByPaletteNumber: new Map(session.userChoiceByPaletteNumber).set(paletteNumber, userChoice),
-          })
-        }
-      />
-    );
-  } else if (session.stepIndex === FINISH_STEP_INDEX) {
+  if (session.stepIndex === FINISH_STEP_INDEX) {
     content = (
       <ImportFinishStep
-        importMode={session.importMode}
+        destination={destination}
         kind={imported.kind}
         importedName={importedName}
         importedElementCount={importedElementCount}
@@ -243,13 +249,16 @@ function ImportWizard({
     );
   } else {
     content = (
-      <ImportModeStep
-        kind={imported.kind}
+      <ImportColorsTable
         importedName={importedName}
-        importedElementCount={importedElementCount}
-        currentBuildName={currentBuildName}
-        importMode={session.importMode}
-        onImportModeChange={(importMode) => onSessionChange({ ...session, importMode })}
+        inventoryProposals={session.inventoryProposals}
+        userChoiceByPaletteNumber={session.userChoiceByPaletteNumber}
+        onUserChoice={(paletteNumber, userChoice) =>
+          onSessionChange({
+            ...session,
+            userChoiceByPaletteNumber: new Map(session.userChoiceByPaletteNumber).set(paletteNumber, userChoice),
+          })
+        }
       />
     );
   }

@@ -53,12 +53,11 @@ unfinished screen is hidden", never the reverse — so an absent or misspelt var
 
 Two enforcement points, and both are needed:
 
-- **`components/HamburgerMenu.tsx`** — `MENU_ITEMS` entries carry an optional `enabled`, filtered
-  on render. A general mechanism, not a named special case, so the next unfinished screen reuses
-  it.
+- **`home/HomeScreen.tsx`** — the Structure Designer button, the screen's only way in, is
+  rendered only when the flag is on.
 - **`App.tsx`** — the `SCREENS` entry is only spread in when the flag is on, and `App` falls back
-  to the Build Designer for a screen with no entry. Without this the flag would only hide a menu item;
-  with it there is no way to show the screen at all.
+  to Home for a screen with no entry. Without this the flag would only hide a button; with it
+  there is no way to show the screen at all.
 
 Vite replaces `import.meta.env.VITE_*` with a literal at build time, so all of the above folds
 away: in a flag-off bundle the constant is `false` and the `SCREENS` object literal genuinely has

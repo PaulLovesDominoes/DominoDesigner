@@ -32,7 +32,10 @@ when the design is merely looked at differently belongs outside the elements, ke
 
 `BuildModel` (`object-model.ts`) gathers the document state into one value.
 `readBuildModel` produces one and `loadBuildModel` consumes one; everything that saves,
-exports, imports or opens a design goes through those two.
+exports, imports or opens a design goes through those two. **`storage/openBuild.ts` is the only
+caller of `loadBuildModel`** (bar the import's fallback when storage is unavailable): opening a
+build from Home, or starting a new one, flushes the autosave first and then sets the screen, since
+a load deliberately keeps `screen`.
 
 ## A loaded design's colors are this app's inventory numbers
 
@@ -77,12 +80,16 @@ exists whether or not the Build Designer is on screen.
 
 ## Adding elements is not loading
 
-`addElementsToBuild` puts a file's elements onto the build on screen — the import wizard's "Add
-elements to current build". It is the opposite of a load in every way that matters: it keeps all
-view state, and it is **undoable**, as one `addElements` history entry. The pure work —
+**Where an import lands depends only on where it was started** — `useBuildModelFile`'s
+`destination`. On Home (`"newBuild"`) it is always stored as a new build, never overwriting one: a
+build file keeps its contents under a fresh id if its own is taken, and an element file becomes a
+new build holding it, named after the element (`newBuildModelHolding`). In the designer
+(`"currentBuild"`) it always adds, whichever kind of file it is.
+
+`addElementsToBuild` is that add. It is the opposite of a load in every way that matters: it keeps
+all view state, and it is **undoable**, as one `addElements` history entry. The pure work —
 renumbering the incoming elements past the build's counter, re-keying their colors, growing the
-plane — is `elementSubtree.ts`'s `mergeElements`, which also builds the new build a *replace* with
-an element file loads (`newBuildModelHolding`). Its colors go into color memory before the
+plane — is `elementSubtree.ts`'s `mergeElements`, which `newBuildModelHolding` uses too. Its colors go into color memory before the
 elements appear, as a load's do, and the new ids are safe there because the counter only ever
 goes up within a session.
 
@@ -120,12 +127,36 @@ re-derives anything.
 element types can import the helpers without making a loading-order cycle through the registry.
 Keep it that way.
 
+## Storage in the browser
+
+`storage/` keeps every build in IndexedDB (the database itself is `src/storage/database.ts`), so
+that a change rewrites only the elements it touched rather than the whole build.
+
+- **One record per build, per element, and per element's colors**, keyed by `designId` and
+  `[designId, elementId]` (`buildRecords.ts`). The `builds` record carries copies of the name and
+  counts so Home can list builds without reading their elements.
+- **An element is stored in the file's element form** (`writeElementJson`/`readElementJson`), not
+  as a raw DDObject, so a stored build gets the same `typeVersion` upgrades a file does.
+- **There is no palette store.** Stored colors are inventory numbers, the inventory sits in the
+  same database, and its numbers are never reused, so they always mean what they meant. A palette
+  is needed only once a build leaves this browser, in a file.
+- **`autosave.ts` finds what changed without diffing**: an element is rewritten when its DDObject
+  is a different object from the last save (the store is copy-on-write), and its colors when
+  `colorMemory.ts`'s per-element change count has moved. A save waits for a pause, writes in one
+  transaction, and is skipped when nothing changed, so merely opening a build doesn't make it the
+  most recently changed. It saves at once when the tab is hidden, before a load, and on leaving
+  the designer.
+- **A failed save leaves the build on screen alone** and sets `saveProblem` for `StorageNotice`;
+  the transaction is undone whole, so the stored copy is never half-written. The next change tries
+  again.
+- Undo history and the pictures laid over elements are not stored, as they are not in a file.
+
 ## Testing
 
 Import and Export are on the build's ⋮ menu at the top of the sidebar, Export Element on each
 element's, a file dropped on the sidebar imports too, and an exported file is indented JSON that can be read as it is
-(`file/buildModelFile.ts` has the layout). `npm run dev` also adds **New design (dev)** to the
-hamburger menu, absent from any production build, which loads an empty one. Everything a saved file keeps
+(`file/buildModelFile.ts` has the layout). Home imports, exports, renames, duplicates and deletes
+stored builds; DevTools → Application → IndexedDB shows the records. Everything a saved file keeps
 should survive an export and import; nothing about the view should. That includes the saving rules
 that **colors remembered for dominoes cut off by a shrink are dropped** and that **a hidden domino
 keeps no color underneath**: after a round trip, regrown dominoes and unhidden ones come back

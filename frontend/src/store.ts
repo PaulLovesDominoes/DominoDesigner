@@ -44,6 +44,7 @@ import {
   type BuildPlanSlice,
 } from "./build-designer/build-plan/appStoreSlice";
 import { applyRemoveDDObject, ddObjectsEqual } from "./build-designer/object-types/ddObjectOps";
+import { createStorageSlice, type StorageSlice } from "./storage/appStoreSlice";
 
 /**
  * Whether `id` is referenced by any UndoEdit still on the undo or redo
@@ -91,7 +92,8 @@ export interface AppState
     ShapeSelectSlice,
     PaintBrushSlice,
     ImageMapSlice,
-    BuildPlanSlice {
+    BuildPlanSlice,
+    StorageSlice {
   // Which screen is showing.
   screen: ScreenId;
   setScreen: (screen: ScreenId) => void;
@@ -212,7 +214,9 @@ export interface AppState
 }
 
 export const useStore = create<AppState>()((set, get, api) => ({
-  screen: "buildDesigner",
+  // The app opens on the Home page; the Build Designer is entered from there,
+  // by opening a build (build-model/storage/openBuild.ts).
+  screen: "home",
   setScreen: (screen) => set({ screen }),
 
   menuOpen: false,
@@ -518,4 +522,5 @@ export const useStore = create<AppState>()((set, get, api) => ({
   ...createPaintBrushSlice(set, get, api),
   ...createImageMapSlice(set, get, api),
   ...createBuildPlanSlice(set, get, api),
+  ...createStorageSlice(set, get, api),
 }));

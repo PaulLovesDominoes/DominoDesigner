@@ -32,7 +32,8 @@ export interface InventorySlice {
   // in dominoes/store.ts. Small (dozens of rows), not performance-sensitive,
   // so it's a plain array here rather than a Record<id, Entry> — unlike
   // ddObjects, nothing here needs O(1) id-keyed lookup or parent/child
-  // bookkeeping. Ephemeral: reseeded fresh every load, like the rest of the store.
+  // bookkeeping. Starts as the default colors; the user's own, if saved, are
+  // put in at startup (inventoryStorage.ts).
   inventoryEntries: InventoryEntry[];
   /**
    * Next counter value for minting "INV-#" ids. It only ever goes up — deleting

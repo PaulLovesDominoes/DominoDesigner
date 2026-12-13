@@ -3,9 +3,11 @@ import { useState, type ComponentType } from "react";
 import BuildPlanDialog from "./build-designer/build-plan/BuildPlanDialog";
 import ConfirmDialog from "./components/ConfirmDialog";
 import PropertiesDialog from "./components/PropertiesDialog";
+import StorageNotice from "./components/StorageNotice";
 import TitleBar from "./components/TitleBar";
 import BuildDesignerScreen from "@/build-designer/BuildDesignerScreen";
 import DominoInventoryScreen from "./domino-inventory/DominoInventoryScreen";
+import HomeScreen from "./home/HomeScreen";
 import { IS_WEBKIT } from "./utils/platform";
 import { STRUCTURE_DESIGNER_ENABLED } from "./structure-designer/enabled";
 import StructureDesignerScreen from "./structure-designer/StructureDesignerScreen";
@@ -13,14 +15,16 @@ import { useStore } from "./store";
 import type { ScreenId } from "./types";
 
 /**
- * Screen registry — add a screen by adding an entry here and to MENU_ITEMS in
- * HamburgerMenu. A screen component lives in its own feature's folder.
+ * Screen registry — add a screen by adding an entry here and a way to reach it,
+ * which is a button on the Home screen. A screen component lives in its own
+ * feature's folder.
  *
  * Partial, because the Structure Designer's entry is only present when its
  * build flag is on. A screen missing from here has no way to be shown at all,
- * which is what makes the flag more than a hidden menu item.
+ * which is what makes the flag more than a hidden button.
  */
 const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
+  home: HomeScreen,
   buildDesigner: BuildDesignerScreen,
   dominoInventory: DominoInventoryScreen,
   ...(STRUCTURE_DESIGNER_ENABLED
@@ -28,8 +32,8 @@ const SCREENS: Partial<Record<ScreenId, ComponentType>> = {
     : {}),
 };
 
-/** Where to land if the stored screen has no entry above. */
-const FALLBACK_SCREEN: ScreenId = "buildDesigner";
+/** Where to land if the current screen has no entry above. */
+const FALLBACK_SCREEN: ScreenId = "home";
 
 /**
  * Shown once to anyone on Apple's browser engine.
@@ -47,10 +51,10 @@ export default function App() {
   const screen = useStore((s) => s.screen);
   // Raised at startup and never again this session. Local state mounted inline,
   // per ConfirmDialog's own convention — there is no shared session behind it,
-  // just something to say and a button to dismiss it with. Nothing in this app
-  // is persisted, so "once per session" needs no storage; a reload says it
-  // again, which is the right amount of insistence for a warning about output
-  // the user cannot see is wrong.
+  // just something to say and a button to dismiss it with. Deliberately not
+  // remembered between visits: a reload says it again, which is the right
+  // amount of insistence for a warning about output the user cannot see is
+  // wrong.
   //
   // Gated on the *engine*, not on IS_APPLE: Chrome and Firefox on a Mac print
   // these documents correctly, and telling a Chrome user to switch to Chrome
@@ -65,6 +69,8 @@ export default function App() {
   return (
     <>
       <TitleBar />
+      {/* Says so, under the title bar, when work isn't being saved. */}
+      <StorageNotice />
       <div className="app-content">
         <ActiveScreen />
       </div>

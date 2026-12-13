@@ -1,0 +1,26 @@
+/* So the drop overlay can cover exactly this area. */
+.zone {
+  position: relative;
+}
+
+/* Covers the area while a file is dragged over it. */
+.dropOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--color-accent);
+  background: var(--color-chrome);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Lets the drag pass through the icon and the text to the overlay itself, so
+   it never hears the pointer "leave" onto them. */
+.dropOverlay > * {
+  pointer-events: none;
+}

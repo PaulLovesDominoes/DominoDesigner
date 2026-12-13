@@ -151,10 +151,11 @@ export function mergeElements(
 
 /**
  * A brand-new build holding only the elements `topLevelIds` names from
- * `incoming` (with everything beneath them) — what replacing the build on
- * screen with an element file loads. It starts as an empty build, with a fresh
- * id and the default name, and the elements are added to it exactly as they
- * would be to any other build, the plane growing to hold them.
+ * `incoming` (with everything beneath them) — what importing an element file
+ * on the Home page makes. It starts as an empty build with a fresh id, named
+ * after `incoming`'s root (the element's name, for an element file), and the
+ * elements are added to it exactly as they would be to any other build, the
+ * plane growing to hold them.
  */
 export function newBuildModelHolding(incoming: BuildModel, topLevelIds: readonly DDObjectId[]): BuildModel {
   const emptyBuildModel = createEmptyBuildModel();
@@ -167,10 +168,14 @@ export function newBuildModelHolding(incoming: BuildModel, topLevelIds: readonly
     incoming,
     topLevelIds,
   );
+  const rootId = emptyBuildModel.rootId;
   return {
     description: emptyBuildModel.description,
-    ddObjects: merged.ddObjects,
-    rootId: emptyBuildModel.rootId,
+    ddObjects: {
+      ...merged.ddObjects,
+      [rootId]: { ...merged.ddObjects[rootId], name: incoming.ddObjects[incoming.rootId].name },
+    },
+    rootId,
     dominoColors: merged.dominoColors,
   };
 }

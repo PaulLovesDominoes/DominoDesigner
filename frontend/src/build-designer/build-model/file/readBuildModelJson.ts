@@ -182,54 +182,64 @@ function readElements(value: unknown): Record<DDObjectId, DDObject> {
     if (!ELEMENT_ID_PATTERN.test(id)) {
       throw new BuildFileError(`"${id}" is not an element id, which look like "DDO-3".`);
     }
-    if (!isJsonObject(element)) {
-      throw new BuildFileError(`${id} is not an element.`);
-    }
-
-    const typeName = readString(element, "type", id);
-    const type = typeName.startsWith(BUILT_IN_TYPE_PREFIX)
-      ? typeName.slice(BUILT_IN_TYPE_PREFIX.length)
-      : undefined;
-    if (type === undefined || !isDDObjectType(type)) {
-      throw new BuildFileError(
-        `${id} is a kind of element ("${typeName}") that this version of Domino Designer doesn't know.`,
-      );
-    }
-
-    const storage = getElementStorage(type);
-    const { type: _type, typeVersion, name, ...rest } = element;
-    let propertyFields: Record<string, unknown> = rest;
-
-    const found = parseMajorMinorVersion(typeVersion, `${id}: "typeVersion"`);
-    const current = parseMajorMinorVersion(storage.typeVersion, `${type}'s typeVersion`);
-    switch (compareMajorMinorVersion(found, current)) {
-      case "newer":
-        throw new BuildFileError(
-          `${id} was saved by a newer version of Domino Designer (${typeName} ${String(typeVersion)}). ` +
-            "Reload the page to get the latest version, then open it again.",
-        );
-      case "olderMajor":
-        // One major version at a time, so a type only ever has to describe the
-        // step from each major to the next.
-        for (let major = found.major; major < current.major; major++) {
-          if (!storage.upgradePropertyFields) {
-            throw new BuildFileError(
-              `${id} uses an older version of ${typeName} (${String(typeVersion)}) that this version of Domino Designer can't read.`,
-            );
-          }
-          propertyFields = storage.upgradePropertyFields(propertyFields, major);
-        }
-        break;
-      case "readable":
-        break;
-    }
-
-    ddObjects[id] = storage.readPropertyFields(propertyFields, {
-      id,
-      name: readString({ name }, "name", id),
-    });
+    ddObjects[id] = readElementJson(id, element);
   }
   return ddObjects;
+}
+
+/**
+ * One element from its JSON form (spec §4.3), upgrading an older `typeVersion`
+ * through its type. Throws BuildFileError on anything malformed. Also how
+ * browser storage reads an element back (build-model/storage/), so a stored
+ * element is upgraded exactly as a file's is.
+ */
+export function readElementJson(id: DDObjectId, element: unknown): DDObject {
+  if (!isJsonObject(element)) {
+    throw new BuildFileError(`${id} is not an element.`);
+  }
+
+  const typeName = readString(element, "type", id);
+  const type = typeName.startsWith(BUILT_IN_TYPE_PREFIX)
+    ? typeName.slice(BUILT_IN_TYPE_PREFIX.length)
+    : undefined;
+  if (type === undefined || !isDDObjectType(type)) {
+    throw new BuildFileError(
+      `${id} is a kind of element ("${typeName}") that this version of Domino Designer doesn't know.`,
+    );
+  }
+
+  const storage = getElementStorage(type);
+  const { type: _type, typeVersion, name, ...rest } = element;
+  let propertyFields: Record<string, unknown> = rest;
+
+  const found = parseMajorMinorVersion(typeVersion, `${id}: "typeVersion"`);
+  const current = parseMajorMinorVersion(storage.typeVersion, `${type}'s typeVersion`);
+  switch (compareMajorMinorVersion(found, current)) {
+    case "newer":
+      throw new BuildFileError(
+        `${id} was saved by a newer version of Domino Designer (${typeName} ${String(typeVersion)}). ` +
+          "Reload the page to get the latest version, then open it again.",
+      );
+    case "olderMajor":
+      // One major version at a time, so a type only ever has to describe the
+      // step from each major to the next.
+      for (let major = found.major; major < current.major; major++) {
+        if (!storage.upgradePropertyFields) {
+          throw new BuildFileError(
+            `${id} uses an older version of ${typeName} (${String(typeVersion)}) that this version of Domino Designer can't read.`,
+          );
+        }
+        propertyFields = storage.upgradePropertyFields(propertyFields, major);
+      }
+      break;
+    case "readable":
+      break;
+  }
+
+  return storage.readPropertyFields(propertyFields, {
+    id,
+    name: readString({ name }, "name", id),
+  });
 }
 
 /**

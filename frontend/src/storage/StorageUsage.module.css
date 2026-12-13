@@ -1,0 +1,16 @@
+/* Set apart from the About box's lines above it by a rule. */
+.storageUsage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-dim);
+  font-size: 0.9em;
+}
+
+.storageWarning {
+  color: var(--color-text);
+  font-weight: 600;
+}

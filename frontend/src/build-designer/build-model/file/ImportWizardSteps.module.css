@@ -8,29 +8,6 @@
   margin: 0;
 }
 
-/* A radio button with its label and explanation beside it. */
-.choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-
-.choice input {
-  margin-top: 3px;
-}
-
-.choiceLabel {
-  display: block;
-  font-weight: 600;
-}
-
-.details {
-  display: block;
-  font-size: 12px;
-  color: var(--color-text-dim);
-}
-
 .comment {
   display: flex;
   flex-direction: column;
@@ -52,8 +29,4 @@
   margin: 0;
   border: none;
   border-top: 1px solid var(--color-border);
-}
-
-.warning {
-  font-weight: 600;
 }

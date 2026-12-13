@@ -1,4 +1,4 @@
-export type ScreenId = "dominoInventory" | "buildDesigner" | "structureDesigner";
+export type ScreenId = "home" | "dominoInventory" | "buildDesigner" | "structureDesigner";
 
 /** A point on the build plane, in mm, measured from the plane's lower-left origin. */
 export interface Position {

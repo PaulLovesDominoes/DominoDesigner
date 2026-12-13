@@ -1,0 +1,8 @@
+.notice {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-chrome);
+  color: var(--color-text);
+  font-weight: 600;
+}

@@ -54,11 +54,15 @@ You can edit the size of the build plane by:
 
 - **Export Build Design…** on the build's three-dot menu saves the whole build as a file
 - **Export Element…** on an element's three-dot menu saves just that element
-- **Import…** on the build's three-dot menu opens either kind of file, as does dragging the file
-  from your computer and dropping it on the sidebar. It walks you through three steps:
-    1. Replace the current build, or add the file's elements to it
-    2. Match the file's colors to the colors in your inventory
-    3. Import, adding any new colors to your inventory
+- **Import…** on the build's three-dot menu adds a file's elements to this build, as does
+  dragging the file from your computer and dropping it on the sidebar. Either kind of file works.
+  It walks you through two steps:
+    1. Match the file's colors to the colors in your inventory
+    2. Import, adding any new colors to your inventory
+
+To open a different build, or to import a file as a build of its own, go back to
+[My Builds](my-builds) with the house button in the title bar. Your build is saved as you work,
+so there is nothing to save first.
 
 ## Add elements to your build
 
