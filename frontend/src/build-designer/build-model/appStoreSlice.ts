@@ -6,17 +6,22 @@ import { createDDObject, type DDObject, type DDObjectType } from "../object-type
 import type { DDObjectId } from "../object-types/base";
 import { DEFAULT_BUILD_NAME, type BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
 import { applyRemoveDDObject } from "../object-types/ddObjectOps";
-import { pushUndoEdit } from "../history/appStoreSlice";
+import { pushUndoEdit, withCameraShiftAdded } from "../history/appStoreSlice";
 import { useDominoDataStore } from "../dominoes/store";
 import { useDominoColorMemoryStore } from "../dominoes/colorMemory";
 import { useDominoSelectionStore } from "../dominoes/selectionStore";
+import type { FormFactorId } from "../../form-factors/registry";
 import {
+  colorIdsOnCurrentDominoes,
+  colorIdsUsedIn,
   createEmptyBuildModel,
   nextDDObjectNumberFor,
+  resolveActiveColorIds,
   type DesignDescription,
   type BuildModel,
 } from "./object-model";
 import { mergeElements } from "./elementSubtree";
+import { resizedBuildPlane } from "./buildPlaneResize";
 
 /**
  * The design itself — its description and its element hierarchy — together
@@ -48,6 +53,26 @@ export interface BuildModelSlice {
    * save-and-share plan).
    */
   renameBuild: (name: string) => void;
+  /**
+   * Gives an element a new name — the sidebar's rename in place. Surrounding
+   * spaces are dropped, and a name left empty changes nothing, so the element
+   * keeps the name it had. Recorded for undo as a `properties` edit, for the
+   * same reason renameBuild is.
+   */
+  renameDDObject: (ddObjectId: DDObjectId, name: string) => void;
+  /**
+   * Resizes the build plane to `requested`, the rectangle a drag on one of its
+   * handles ended at, in the plane's present coordinates (so negative x or y
+   * for a drag out past the west or south edge). See buildPlaneResize.ts: the
+   * plane never shrinks through an element, and a west or south change moves
+   * every element the other way to keep the plane's corner at 0,0. The view
+   * is panned by the same distance (pendingCameraShift), so nothing jumps on
+   * screen.
+   *
+   * Recorded for undo as one `replaceDDObjects` step. Does nothing, and records
+   * nothing, when the plane ends up the size it was.
+   */
+  resizeBuildPlane: (requested: Bounds) => void;
 
   // The build's DDObject hierarchy, indexed by DDObject id. `rootId` is the
   // BuildPlane; each DDObject with children lists their ids in `children`.
@@ -94,9 +119,38 @@ export interface BuildModelSlice {
    *
    * Unlike loadBuildModel this keeps the view as it is, and is undoable, as one
    * `addElements` step. `incoming`'s color ids must already be this app's
-   * inventory numbers.
+   * inventory numbers; the ones its dominoes use become active in the build.
    */
   addElementsToBuild: (incoming: BuildModel, topLevelIds: readonly DDObjectId[]) => void;
+
+  /**
+   * The inventory colors this build offers for coloring, as inventory numbers,
+   * sorted. Part of the design (BuildModel.activeColorIds), but not undoable,
+   * any more than an inventory edit is: making a color active or not changes no
+   * domino. A loaded design's "all" has been turned into a list by the time it
+   * gets here, so a color added to the inventory later starts inactive.
+   */
+  activeColorIds: number[];
+  /**
+   * Makes one color active in this build, or not. Dominoes already painted it
+   * keep it; it just stops being offered. If it was the selected swatch — the
+   * color a brush lays down — the selection is cleared, so a brush can't go on
+   * painting a color the panel no longer shows.
+   */
+  setColorActive: (inventoryNumber: number, active: boolean) => void;
+  /**
+   * Makes every inventory color of `formFactor` active, or none of them — the
+   * swatch panel's Activate All and Deactivate All, which act on the colors of
+   * the element being colored.
+   */
+  setAllColorsActive: (formFactor: FormFactorId, active: boolean) => void;
+  /**
+   * Of the inventory colors of `formFactor`, makes active exactly those the
+   * build's dominoes are painted with now, and every other one inactive — the
+   * swatch panel's Activate Only In Use. Other form factors' colors are left
+   * alone, as Activate All and Deactivate All leave them.
+   */
+  activateOnlyColorsInUse: (formFactor: FormFactorId) => void;
 }
 
 /**
@@ -163,6 +217,75 @@ export const createBuildModelSlice: StateCreator<
     ddObjects: initialDesign.ddObjects,
     rootId: initialDesign.rootId,
     nextDDObjectNumber: nextDDObjectNumberFor(initialDesign.ddObjects),
+    // Empty rather than the initial design's "all": the inventory slice can't be
+    // read while the store is still being built. Nothing shows this design —
+    // the Build Designer is only entered by opening a build, which loads one.
+    activeColorIds: [],
+
+    setColorActive: (inventoryNumber, active) =>
+      set((s) => {
+        const isActive = s.activeColorIds.includes(inventoryNumber);
+        if (isActive === active) return {};
+        const activeColorIds = active
+          ? [...s.activeColorIds, inventoryNumber].sort((first, second) => first - second)
+          : s.activeColorIds.filter((colorId) => colorId !== inventoryNumber);
+        // A swatch is keyed by the inventory entry's "INV-n" id, the same number
+        // in string form.
+        const swatchWasThisColor = s.dominoSelectedSwatchId === `INV-${inventoryNumber}`;
+        return {
+          activeColorIds,
+          ...(!active && swatchWasThisColor ? { dominoSelectedSwatchId: null } : {}),
+        };
+      }),
+
+    setAllColorsActive: (formFactor, active) =>
+      set((s) => {
+        // The inventory numbers of every color in this form factor.
+        const formFactorColorIds = new Set(
+          s.inventoryEntries.filter((entry) => entry.formFactor === formFactor).map((entry) => entry.numericId),
+        );
+        // Every other form factor's active colors stay as they are.
+        const otherColorIds = s.activeColorIds.filter((colorId) => !formFactorColorIds.has(colorId));
+        const activeColorIds = active
+          ? [...otherColorIds, ...formFactorColorIds].sort((first, second) => first - second)
+          : otherColorIds;
+        // The selected swatch goes if it was one of the colors just made
+        // inactive. Swatches are keyed by "INV-n", as in setColorActive.
+        const selectedColorDeactivated =
+          !active &&
+          [...formFactorColorIds].some((colorId) => s.dominoSelectedSwatchId === `INV-${colorId}`);
+        return {
+          activeColorIds,
+          ...(selectedColorDeactivated ? { dominoSelectedSwatchId: null } : {}),
+        };
+      }),
+
+    activateOnlyColorsInUse: (formFactor) => {
+      // Read before the set: readBuildModel reads color memory, and calling it
+      // from inside set's updater would read the store mid-write.
+      const { ddObjects, dominoColors } = get().readBuildModel();
+      const colorIdsInUse = new Set(colorIdsOnCurrentDominoes(ddObjects, dominoColors));
+      set((s) => {
+        // The inventory numbers of every color in this form factor.
+        const formFactorColorIds = new Set(
+          s.inventoryEntries.filter((entry) => entry.formFactor === formFactor).map((entry) => entry.numericId),
+        );
+        // Every other form factor's active colors stay as they are; of this
+        // one's, only those in use.
+        const otherColorIds = s.activeColorIds.filter((colorId) => !formFactorColorIds.has(colorId));
+        const formFactorColorIdsInUse = [...formFactorColorIds].filter((colorId) => colorIdsInUse.has(colorId));
+        const activeColorIds = [...otherColorIds, ...formFactorColorIdsInUse].sort((first, second) => first - second);
+        // The selected swatch goes if its color was just made inactive.
+        // Swatches are keyed by "INV-n", as in setColorActive.
+        const selectedColorDeactivated = [...formFactorColorIds].some(
+          (colorId) => !colorIdsInUse.has(colorId) && s.dominoSelectedSwatchId === `INV-${colorId}`,
+        );
+        return {
+          activeColorIds,
+          ...(selectedColorDeactivated ? { dominoSelectedSwatchId: null } : {}),
+        };
+      });
+    },
 
     renameBuild: (name) =>
       set((s) => {
@@ -177,6 +300,59 @@ export const createBuildModelSlice: StateCreator<
           ...pushUndoEdit(s.undoStack, { kind: "properties", before: planeBefore, after: planeAfter }),
         };
       }),
+
+    renameDDObject: (ddObjectId, name) =>
+      set((s) => {
+        const ddObjectBefore = s.ddObjects[ddObjectId];
+        const newName = name.trim();
+        // Nothing to record for an empty name or an unchanged one.
+        if (!ddObjectBefore || newName === "" || ddObjectBefore.name === newName) return {};
+        const ddObjectAfter = { ...ddObjectBefore, name: newName };
+        return {
+          ddObjects: { ...s.ddObjects, [ddObjectId]: ddObjectAfter },
+          ...pushUndoEdit(s.undoStack, { kind: "properties", before: ddObjectBefore, after: ddObjectAfter }),
+        };
+      }),
+
+    resizeBuildPlane: (requested) => {
+      const s = get();
+      const planeBefore = s.ddObjects[s.rootId] as BuildPlaneDDObject | undefined;
+      if (!planeBefore) return;
+      const children = (planeBefore.children ?? [])
+        .map((childId) => s.ddObjects[childId])
+        .filter((child): child is DDObject => !!child);
+
+      const resize = resizedBuildPlane(planeBefore, children, requested);
+      const shiftNothing = resize.shift.x === 0 && resize.shift.y === 0;
+      // A drag that ended where it started, or was stopped by the elements at
+      // the size the plane already was, changes nothing worth a step.
+      if (shiftNothing && resize.plane.width === planeBefore.width && resize.plane.height === planeBefore.height) {
+        return;
+      }
+
+      // The elements as they were, in the same order as the moved copies, for undo.
+      const movedChildrenBefore = resize.movedChildren.map((moved) => s.ddObjects[moved.id]);
+      const after = [resize.plane, ...resize.movedChildren];
+      const ddObjects = { ...s.ddObjects };
+      // Put the new plane and each moved element in under its own id.
+      for (const ddObject of after) ddObjects[ddObject.id] = ddObject;
+
+      set({
+        ddObjects,
+        ...pushUndoEdit(s.undoStack, {
+          kind: "replaceDDObjects",
+          before: [planeBefore, ...movedChildrenBefore],
+          after,
+          cameraShift: resize.shift,
+        }),
+        // The elements' numbers moved by the shift; moving the view by the
+        // same amount keeps them where they were on screen. Handed over in the
+        // same write so the two appear together (see pendingCameraShift).
+        ...(shiftNothing
+          ? {}
+          : { pendingCameraShift: withCameraShiftAdded(s.pendingCameraShift, resize.shift.x, resize.shift.y) }),
+      });
+    },
 
     createElement: (type, patch, region) =>
       set((s) => {
@@ -236,7 +412,7 @@ export const createBuildModelSlice: StateCreator<
       }),
 
     readBuildModel: () => {
-      const { designDescription, ddObjects, rootId } = get();
+      const { designDescription, ddObjects, rootId, activeColorIds } = get();
 
       // From color memory rather than from the live domino arrays: memory
       // records every painted domino whether or not the Build Designer is on
@@ -250,7 +426,7 @@ export const createBuildModelSlice: StateCreator<
         dominoColors[id] = new Map(memory.colorByCell);
       }
 
-      return { description: designDescription, ddObjects, rootId, dominoColors };
+      return { description: designDescription, ddObjects, rootId, dominoColors, activeColorIds };
     },
 
     loadBuildModel: (design) => {
@@ -315,6 +491,9 @@ export const createBuildModelSlice: StateCreator<
         ddObjects,
         rootId: design.rootId,
         nextDDObjectNumber: nextDDObjectNumberFor(ddObjects),
+        // "all" becomes the inventory as it is now, so colors added to it
+        // later are not active in this build (see ActiveColorIds).
+        activeColorIds: resolveActiveColorIds(design.activeColorIds, current.inventoryEntries),
       });
 
       // The new build plane may be a different size, so show all of it.
@@ -341,9 +520,17 @@ export const createBuildModelSlice: StateCreator<
         if (colorByCell) colorMemory.put(ddObject.id, { colorByCell: new Map(colorByCell), lastDDObject: ddObject });
       }
 
+      // The colors the new elements are painted with become active, so the
+      // swatch panel offers what they were painted with. Not undone with the
+      // add: an extra active color is harmless.
+      const activeColorIds = [...new Set([...s.activeColorIds, ...colorIdsUsedIn(merged.dominoColors)])].sort(
+        (first, second) => first - second,
+      );
+
       set({
         ddObjects: merged.ddObjects,
         nextDDObjectNumber: merged.nextDDObjectNumber,
+        activeColorIds,
         selectedDDObjectId: null,
         ...pushUndoEdit(s.undoStack, {
           kind: "addElements",

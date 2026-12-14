@@ -3,13 +3,8 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { EdgesGeometry, PlaneGeometry } from "three";
 
 import { useStore } from "../../../store";
-import {
-  RESIZE_HANDLES,
-  cursorFor,
-  handlePos,
-  isCornerHandle,
-  type ResizeHandleId,
-} from "@/build-designer/canvas/resizeHandles";
+import { cursorFor, isCornerHandle, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
+import ResizeHandleMeshes from "@/build-designer/canvas/ResizeHandleMeshes";
 import type { Bounds } from "../../../types";
 import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-model";
 
@@ -182,10 +177,23 @@ export default function ImageTransformTool() {
    * indefinitely.
    */
   const cursorHeldRef = useRef(false);
+  /**
+   * Which mesh's hover put the cursor up: the picture's move target or one of
+   * its grips. A grip stops its hover reaching the move target behind it, and
+   * R3F then sends the move target a pointerout *after* the grip has set its
+   * cursor (see ResizeHandleMeshes) — so each one clears only a cursor it set.
+   */
+  const hoverCursorOwnerRef = useRef<"move" | "grip" | null>(null);
 
-  const setCursor = (cursor: string) => {
+  const setCursor = (cursor: string, hoverOwner: "move" | "grip" | null = null) => {
     cursorHeldRef.current = cursor !== "";
+    hoverCursorOwnerRef.current = cursor === "" ? null : hoverOwner;
     gl.domElement.style.cursor = cursor;
+  };
+
+  /** A pointerout: clears the cursor only if this mesh is what set it. */
+  const releaseHoverCursor = (hoverOwner: "move" | "grip") => {
+    if (hoverCursorOwnerRef.current === hoverOwner) setCursor("");
   };
 
   /**
@@ -318,9 +326,6 @@ export default function ImageTransformTool() {
 
   const centreX = rect.x + rect.width / 2;
   const centreY = rect.y + rect.height / 2;
-  // Proportional to the picture but bounded, so the grips stay grabbable on a
-  // small one without swamping it on a large one. Same rule SelectionTool uses.
-  const handleSize = Math.min(Math.max(Math.min(rect.width, rect.height) * 0.08, 8), 25);
 
   return (
     <group position={[origin.x, origin.y, 0]}>
@@ -360,10 +365,10 @@ export default function ImageTransformTool() {
         renderOrder={MOVE_ORDER}
         onPointerDown={(e) => beginDrag("move", e)}
         onPointerOver={() => {
-          if (!dragRef.current) setCursor("move");
+          if (!dragRef.current) setCursor("move", "move");
         }}
         onPointerOut={() => {
-          if (!dragRef.current) setCursor("");
+          if (!dragRef.current) releaseHoverCursor("move");
         }}
       >
         <planeGeometry args={[1, 1]} />
@@ -380,28 +385,21 @@ export default function ImageTransformTool() {
         <lineBasicMaterial color={BORDER_COLOR} transparent depthTest={false} />
       </lineSegments>
 
-      {/* Corner and edge grips. Corners hold the aspect ratio, edges do not —
-          see resizeImageRect. */}
-      {RESIZE_HANDLES.map((id) => {
-        const [hx, hy] = handlePos(rect, id);
-        return (
-          <mesh
-            key={id}
-            position={[hx, hy, HANDLE_Z]}
-            renderOrder={HANDLE_ORDER}
-            onPointerDown={(e) => beginDrag(id, e)}
-            onPointerOver={() => {
-              if (!dragRef.current) setCursor(cursorFor(id));
-            }}
-            onPointerOut={() => {
-              if (!dragRef.current) setCursor("");
-            }}
-          >
-            <planeGeometry args={[handleSize, handleSize]} />
-            <meshBasicMaterial color={HANDLE_COLOR} depthTest={false} depthWrite={false} />
-          </mesh>
-        );
-      })}
+      {/* Corner and edge grips, the same fixed size on screen as every other
+          resize handle. Corners hold the aspect ratio, edges do not — see
+          resizeImageRect. */}
+      <ResizeHandleMeshes
+        bounds={rect}
+        z={HANDLE_Z}
+        renderOrder={HANDLE_ORDER}
+        color={HANDLE_COLOR}
+        onBeginDrag={beginDrag}
+        onHoverCursor={(cursor) => {
+          if (dragRef.current) return;
+          if (cursor === "") releaseHoverCursor("grip");
+          else setCursor(cursor, "grip");
+        }}
+      />
 
       {/* Mounted only mid-drag, and huge, so move and up never fall through a
           gap once the cursor has left the grip. Nothing competes with it for a

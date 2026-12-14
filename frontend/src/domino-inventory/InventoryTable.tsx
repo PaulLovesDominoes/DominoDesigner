@@ -2,13 +2,7 @@ import { useMemo } from "react";
 import { RiArrowDownSLine, RiArrowUpSLine } from "@remixicon/react";
 
 import { useStore } from "../store";
-import {
-  ActiveToggleCell,
-  ColorCell,
-  NumberCell,
-  SelectCell,
-  TextCell,
-} from "./TableCells";
+import { ColorCell, NumberCell, SelectCell, TextCell } from "./TableCells";
 import { FORM_FACTOR_IDS } from "../form-factors/registry";
 import {
   BRAND_OPTIONS,
@@ -67,12 +61,11 @@ function SortableHeader({
 function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: boolean }) {
   const toggleSelected = useStore((s) => s.toggleInventorySelected);
   const update = useStore((s) => s.updateInventoryEntry);
-  const disabled = !entry.active;
 
   const patch = (p: Partial<InventoryEntry>) => update(entry.id, p);
 
   return (
-    <tr className={disabled ? `${styles.row} ${styles.inactive}` : styles.row}>
+    <tr className={styles.row}>
       <td>
         <input
           type="checkbox"
@@ -82,28 +75,23 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         />
       </td>
       <td>
-        <ActiveToggleCell active={entry.active} onChange={(active) => patch({ active })} />
-      </td>
-      <td>
-        <NumberCell value={entry.available} disabled={disabled} onChange={(available) => patch({ available })} />
+        <NumberCell value={entry.available} onChange={(available) => patch({ available })} />
       </td>
       <td>
         <TextCell
           value={entry.colorName}
           maxLength={MAX_COLOR_NAME_LENGTH}
-          disabled={disabled}
           onChange={(colorName) => patch({ colorName })}
         />
       </td>
       <td>
-        <ColorCell value={entry.color} disabled={disabled} onChange={(color) => patch({ color })} />
+        <ColorCell value={entry.color} onChange={(color) => patch({ color })} />
       </td>
       <td>
         <SelectCell
           value={entry.formFactor}
           options={FORM_FACTOR_IDS}
           labelOf={formFactorLabel}
-          disabled={disabled}
           onChange={(formFactor) => patch({ formFactor })}
         />
       </td>
@@ -112,7 +100,6 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
           value={entry.material}
           options={MATERIAL_OPTIONS}
           labelOf={materialLabel}
-          disabled={disabled}
           onChange={(material) => patch({ material })}
         />
       </td>
@@ -121,7 +108,6 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
           value={entry.finish}
           options={FINISH_OPTIONS}
           labelOf={finishLabel}
-          disabled={disabled}
           onChange={(finish) => patch({ finish })}
         />
       </td>
@@ -130,7 +116,6 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
           value={entry.brand}
           options={BRAND_OPTIONS}
           labelOf={brandLabel}
-          disabled={disabled}
           onChange={(brand) => patch({ brand })}
         />
       </td>
@@ -138,7 +123,6 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         <TextCell
           value={entry.shortcut}
           maxLength={MAX_SHORTCUT_LENGTH}
-          disabled={disabled}
           onChange={(shortcut) => patch({ shortcut })}
         />
       </td>
@@ -146,7 +130,6 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         <TextCell
           value={entry.notes}
           maxLength={MAX_NOTES_LENGTH}
-          disabled={disabled}
           truncate
           onChange={(notes) => patch({ notes })}
         />
@@ -182,7 +165,6 @@ export default function InventoryTable() {
       <table className={styles.table}>
         <colgroup>
           <col className={styles.colSelect} />
-          <col className={styles.colActive} />
           <col className={styles.colAvailable} />
           <col className={styles.colColorName} />
           <col className={styles.colColor} />
@@ -203,7 +185,6 @@ export default function InventoryTable() {
                 aria-label="Select all"
               />
             </th>
-            <SortableHeader column="active" label="Active" {...headerProps} />
             <SortableHeader column="available" label="Available" {...headerProps} />
             <SortableHeader column="colorName" label="Color Name" {...headerProps} />
             <SortableHeader column="color" label="Color" {...headerProps} />

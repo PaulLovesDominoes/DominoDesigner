@@ -2,12 +2,13 @@ import type { Bounds } from "@/types";
 
 /**
  * The eight resize grips around a rectangle on the build plane: where each one
- * sits and what cursor it shows.
+ * sits, what cursor it shows, and the rectangle a drag on one produces.
  *
- * Shared by SelectionTool (which resizes a DDObject) and image-map's
- * ImageTransformTool (which resizes an overlaid picture). Pure geometry over a
+ * Shared by SelectionTool (which resizes an element and the build plane),
+ * domino coloring's FieldResizeTool, and image-map's ImageTransformTool (which
+ * resizes an overlaid picture, with rules of its own). Pure geometry over a
  * rectangle — neither what is being resized nor how the drag is applied belongs
- * here, and the two callers differ on both.
+ * here.
  */
 
 export type ResizeHandleId = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
@@ -31,6 +32,59 @@ export function handlePos(b: Bounds, id: ResizeHandleId): [number, number] {
     case "se": return [right, bottom];
     case "sw": return [left, bottom];
   }
+}
+
+/**
+ * Smallest gap (mm) a resize may leave between the dragged edge and its fixed
+ * opposite, so a rectangle can't turn inside out. Sizes too small for even one
+ * domino are refused by the element type's own setBounds anyway; this just
+ * keeps the geometry sane mid-drag.
+ */
+export const MIN_RESIZE_MM = 1;
+
+const clamp = (value: number, low: number, high: number) =>
+  Math.min(Math.max(value, low), Math.max(low, high));
+
+/**
+ * The rectangle after dragging `handle` by (dx, dy) mm, kept inside `limits`.
+ * Omit `limits` for no limit.
+ */
+export function resizeRect(
+  original: Bounds,
+  handle: ResizeHandleId,
+  dx: number,
+  dy: number,
+  limits?: Bounds,
+): Bounds {
+  const limitLeft = limits ? limits.x : -Infinity;
+  const limitRight = limits ? limits.x + limits.width : Infinity;
+  const limitBottom = limits ? limits.y : -Infinity;
+  const limitTop = limits ? limits.y + limits.height : Infinity;
+  let left = original.x;
+  let right = original.x + original.width;
+  let bottom = original.y;
+  let top = original.y + original.height;
+
+  // A handle drives at most one of {left, right} and one of {bottom, top}, so
+  // the clamps below never refer to an edge this same handle also moved.
+  if (handle.includes("w")) left = clamp(original.x + dx, limitLeft, right - MIN_RESIZE_MM);
+  if (handle.includes("e")) right = clamp(original.x + original.width + dx, left + MIN_RESIZE_MM, limitRight);
+  if (handle.includes("s")) bottom = clamp(original.y + dy, limitBottom, top - MIN_RESIZE_MM);
+  if (handle.includes("n")) top = clamp(original.y + original.height + dy, bottom + MIN_RESIZE_MM, limitTop);
+
+  return { x: left, y: bottom, width: right - left, height: top - bottom };
+}
+
+/** The rectangle moved whole by (dx, dy) mm, kept inside `limits`. */
+export function moveRect(original: Bounds, dx: number, dy: number, limits: Bounds): Bounds {
+  const limitRight = limits.x + limits.width;
+  const limitTop = limits.y + limits.height;
+  return {
+    x: clamp(original.x + dx, limits.x, limitRight - original.width),
+    y: clamp(original.y + dy, limits.y, limitTop - original.height),
+    width: original.width,
+    height: original.height,
+  };
 }
 
 // The view is top-down with +Y up on screen, so a bottom-left/top-right diagonal

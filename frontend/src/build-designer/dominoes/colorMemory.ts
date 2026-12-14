@@ -152,6 +152,34 @@ export function syncDominoColorMemory(
   noteDominoColorsChanged(ddObject.id);
 }
 
+/**
+ * Puts back a whole map of an element's remembered colors, as copied earlier —
+ * domino coloring mode's Cancel, which may have to undo a resize as well as
+ * painting, and so can't lay a flat copy of the live colors back over dominoes
+ * that have since been renumbered.
+ *
+ * Only the memory changes here. The live dominoes still hold whatever they
+ * held, so the caller brings them into line afterwards (through
+ * commitDominoColors, which keeps the two in step from then on). The record of
+ * which layout the live dominoes were built for (`lastDDObject`) is left as it
+ * was, since the live dominoes haven't changed.
+ *
+ * Counts as a change for autosave: the map may lose colors remembered for
+ * dominoes a shrink cut off, which no write to the live dominoes would report.
+ */
+export function replaceDominoColorMemory(
+  ddObject: DDObject,
+  colorByCell: ReadonlyDominoColorsByCell,
+): void {
+  const store = useDominoColorMemoryStore.getState();
+  const existing = store.get(ddObject.id);
+  store.put(ddObject.id, {
+    colorByCell: new Map(colorByCell),
+    lastDDObject: existing?.lastDDObject ?? ddObject,
+  });
+  noteDominoColorsChanged(ddObject.id);
+}
+
 // ── Telling autosave which elements' colors changed ──
 //
 // Every change a user makes to an element's colors arrives through

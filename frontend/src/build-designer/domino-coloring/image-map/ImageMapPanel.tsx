@@ -65,12 +65,14 @@ export default function ImageMapPanel() {
   // run itself uses (palette.ts), so a greyed-out button and an empty run can
   // never disagree about why.
   const inventoryEntries = useStore((s) => s.inventoryEntries);
+  const activeColorIds = useStore((s) => s.activeColorIds);
   const imageMapColorScope = useStore((s) => s.imageMapColorScope);
   const imageMapExcludedColorIds = useStore((s) => s.imageMapExcludedColorIds);
   const paletteIsEmpty =
     imageMapPaletteEntries(
       inventoryEntries,
       ddObject ? getDominoFormFactor(ddObject) : DEFAULT_FORM_FACTOR_ID,
+      activeColorIds,
       imageMapColorScope,
       imageMapExcludedColorIds,
     ).length === 0;

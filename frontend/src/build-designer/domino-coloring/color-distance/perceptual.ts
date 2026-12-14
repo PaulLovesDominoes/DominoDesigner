@@ -24,12 +24,10 @@ export const perceptualDistance: ColorDistanceDefinition<PerceptualColor, LabCol
   label: "Perceptual (CIELAB)",
 
   prepare: (entries) =>
-    entries
-      .filter((entry) => entry.active)
-      .map((entry) => {
-        const [r, g, b] = hexToRgbBytes(entry.color);
-        return { numericId: entry.numericId, ...srgbToLab(r, g, b) };
-      }),
+    entries.map((entry) => {
+      const [r, g, b] = hexToRgbBytes(entry.color);
+      return { numericId: entry.numericId, ...srgbToLab(r, g, b) };
+    }),
 
   sample: srgbToLab,
 
@@ -40,5 +38,5 @@ export const perceptualDistance: ColorDistanceDefinition<PerceptualColor, LabCol
     return dl * dl + da * da + db * db;
   },
 
-  emptyMessage: "There are no active colors in the domino inventory.",
+  emptyMessage: "There are no colors for this run to use.",
 };

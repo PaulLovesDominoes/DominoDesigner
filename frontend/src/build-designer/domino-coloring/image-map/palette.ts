@@ -8,8 +8,8 @@ import type { FormFactorId } from "../../../form-factors/registry";
 /**
  * Which inventory colours a mapping run is allowed to choose from.
  *
- * "all" is every active inventory entry — what a run always used before this
- * existed. "selected" narrows that to the swatches the user has ticked in the
+ * "all" is every colour the build has active in the element's form factor.
+ * "selected" narrows that to the swatches the user has ticked in the
  * sidebar while the Map Image Colors panel is up.
  */
 export type ImageMapColorScope = "all" | "selected";
@@ -44,19 +44,21 @@ export function isImageMapColorPicked(
  * hands the result to the metric's prepare(). Working it out in one place is
  * what stops a greyed-out button and an empty run disagreeing about why.
  *
- * It starts from the colours usable on the element at all — active, and in its
- * `formFactor` (colorableInventoryEntries) — and only then applies the user's
- * Use Colors choice, so a run over a Lion field can only ever pick Lion colours.
- * `active` is filtered here as well as inside every metric's prepare(), so a
- * palette that looks non-empty here can never come out empty there.
+ * It starts from the colours usable on the element at all — active in the
+ * build (`activeColorIds`), and in its `formFactor` (colorableInventoryEntries)
+ * — and only then applies the user's Use Colors choice, so a run over a Lion
+ * field can only ever pick Lion colours. The metrics' prepare() filters nothing
+ * further (bar Greyscale's own rule), so a palette that looks non-empty here
+ * comes out non-empty there.
  */
 export function imageMapPaletteEntries(
   entries: readonly InventoryEntry[],
   formFactor: FormFactorId,
+  activeColorIds: readonly number[],
   scope: ImageMapColorScope,
   excluded: ImageMapExcludedColorIds,
 ): InventoryEntry[] {
-  return colorableInventoryEntries(entries, formFactor).filter(
+  return colorableInventoryEntries(entries, formFactor, activeColorIds).filter(
     (entry) => scope === "all" || isImageMapColorPicked(excluded, entry.id),
   );
 }

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 
 import { useStore } from "../store";
 import { keyLabel } from "../utils/platform";
+import { DEFAULT_DISPLAY_UNIT, formatArea, formatLength, type LengthUnit } from "../utils/units";
 import { hasUndoEditsSinceBarrier } from "./history/appStoreSlice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { getDominoBrush } from "./domino-coloring/paint-brush/registry";
@@ -44,6 +45,8 @@ export default function ModeHintBar() {
     hasUndoEditsSinceBarrier(s.undoStack, s.dominoColoringUndoBarrier),
   );
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  // Resize Field, which hides Done and Cancel while it is on.
+  const fieldResizing = useStore((s) => s.fieldResizeSession !== null);
   const openHelpTopic = useStore((s) => s.openHelpTopic);
   // Whether a colour has been chosen at all. Only a brush's sentence depends on
   // it: a brush with nothing to lay down draws no nib, and this is what says so.
@@ -73,10 +76,35 @@ export default function ModeHintBar() {
     const root = s.ddObjects[s.rootId];
     return "children" in root && root.children.length > 0;
   });
+  // The size a drag on one of the build plane's handles would give it, while
+  // one is under way, and the unit chosen for the plane in its Properties to
+  // show it in. The size object is only replaced when it changes, so it is
+  // safe to select directly.
+  const buildPlaneDragSize = useStore((s) => s.buildPlaneDragSize);
+  const buildPlaneUnit = useStore((s) => {
+    const root = s.ddObjects[s.rootId];
+    return "displayUnit" in root ? root.displayUnit : DEFAULT_DISPLAY_UNIT;
+  });
 
   let content: ReactNode;
 
-  if (!editing && dominoColoringId && dominoColoringObject) {
+  if (!editing && dominoColoringId && dominoColoringObject && fieldResizing) {
+    // Resize Field hides the mode's Done and Cancel, so no button on screen
+    // means "leave coloring" while the user is in the middle of resizing.
+    // Resizing ends with Escape or a click outside the element
+    // (FieldResizeTool), or the toolbar button; Undo takes back a size.
+    content = (
+      <>
+        <button className={styles.textBtn} onClick={() => openHelpTopic("domino-coloring")}>
+          Help
+        </button>
+        <span>
+          Drag a handle to resize the field. {keyLabel("esc")} (or click outside the field) when
+          done resizing.
+        </span>
+      </>
+    );
+  } else if (!editing && dominoColoringId && dominoColoringObject) {
     // The sentence at the end is chosen most-specific-first: image mapping mode,
     // then an armed shape, then an armed brush, then the standing advice. What
     // the user is *doing* outranks where they are, the same rule
@@ -183,6 +211,13 @@ export default function ModeHintBar() {
           <span>to cancel</span>
         </>
       );
+    } else if (!editing && activeTool === "select" && buildPlaneDragSize) {
+      // A plane handle is being dragged: say what size letting go will give.
+      content = (
+        <span>
+          {describeBuildPlaneSize(buildPlaneDragSize, buildPlaneUnit)} · {keyLabel("esc")} to cancel
+        </span>
+      );
     } else if (!editing && activeTool === "select") {
       // Three sentences from one store read: what can be done to the selected
       // element, how to select one, or — on an empty plane — where to start.
@@ -214,5 +249,17 @@ export default function ModeHintBar() {
     <div id="mode-hint-bar" className={styles.bar} role="status">
       {content}
     </div>
+  );
+}
+
+/**
+ * "Width 2.40 m × Height 1.50 m — 3.60 m²": a build plane size given in mm,
+ * shown in `unit` (see formatLength for how each unit is written), with its
+ * area in that unit squared.
+ */
+function describeBuildPlaneSize(size: { width: number; height: number }, unit: LengthUnit): string {
+  return (
+    `Width ${formatLength(size.width, unit)} × Height ${formatLength(size.height, unit)}` +
+    ` — ${formatArea(size.width * size.height, unit)}`
   );
 }

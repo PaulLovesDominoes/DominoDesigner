@@ -84,9 +84,9 @@ export interface InventoryProposalForPaletteColor {
   proposedInventoryNumber: number | null;
   /**
    * The inventory entries the user may pick instead, for the row's dropdown,
-   * nearest color first: every active inventory entry of the same form factor
-   * and finish, plus the GDCID match if that one is not among them (it may be
-   * inactive, or have had its finish changed).
+   * nearest color first: every inventory entry of the same form factor and
+   * finish, plus the GDCID match if that one is not among them (it may have
+   * had its finish changed).
    */
   selectableInventoryEntries: InventoryEntry[];
   /**
@@ -120,7 +120,7 @@ export type UserChoiceForPaletteColor = number | "new";
  * inventory entry wins:
  *
  * 1. an inventory entry with the same GDCID;
- * 2. among active inventory entries of the same form factor and finish, one
+ * 2. among inventory entries of the same form factor and finish, one
  *    with the same hex;
  * 3. then one with the same name and a close color;
  * 4. then the nearest one with a close color;
@@ -140,7 +140,7 @@ export function proposeInventoryEntriesForAllPaletteColors(
   const inventoryEntryByNumber = new Map(
     inventoryEntries.map((inventoryEntry) => [inventoryEntry.numericId, inventoryEntry]),
   );
-  // Every active inventory entry's color converted to OKLab once, here,
+  // Every inventory entry's color converted to OKLab once, here,
   // rather than again for every palette color it is measured against.
   const preparedInventoryColors = perceptualOklabDistance.prepare(inventoryEntries);
 
@@ -181,7 +181,7 @@ export function proposeInventoryEntriesForAllPaletteColors(
               inventoryEntry.formFactor === paletteEntry.formFactor,
           );
 
-    // List the active inventory entries of the same form factor and finish,
+    // List the inventory entries of the same form factor and finish,
     // each with its distance from the palette color, nearest first (then the
     // tie-breaks: same brand, same material, lowest number). Steps 2 to 4 all
     // pick from this list, and it is also what the row's dropdown offers.
@@ -202,7 +202,7 @@ export function proposeInventoryEntriesForAllPaletteColors(
       .sort((first, second) => compareInventoryCandidates(first, second, paletteEntry));
 
     // The dropdown's list: the same entries, plus the GDCID match at the top
-    // if it isn't already there (it may be inactive, or of another finish).
+    // if it isn't already there (it may be of another finish).
     const selectableInventoryEntries = sameSizeAndFinishInventoryEntries.map(
       ({ inventoryEntry }) => inventoryEntry,
     );
@@ -375,7 +375,7 @@ export interface ImportPlan {
  * `userChoiceByPaletteNumber` holds the rows the user changed; every other row
  * keeps its proposal.
  *
- * Every palette color set to "new" becomes a new inventory entry: active, none
+ * Every palette color set to "new" becomes a new inventory entry: none
  * available, with `addedColorComment` as its notes, a shortcut no other entry
  * has, and the palette entry's GDCID — unless the inventory already has that
  * GDCID (the user chose "new" even though it matched by GDCID, or the
@@ -451,7 +451,6 @@ export function buildImportPlan(
         id: `INV-${numericId}` as InventoryEntryId,
         numericId,
         gdcid: addedGdcid,
-        active: true,
         colorName,
         color: `#${paletteEntry.hex}`,
         formFactor: paletteEntry.formFactor,

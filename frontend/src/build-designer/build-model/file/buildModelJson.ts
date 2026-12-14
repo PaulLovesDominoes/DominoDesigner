@@ -125,9 +125,10 @@ export class BuildFileError extends Error {
  * Its colors are deliberately under a different name than BuildModel's
  * `dominoColors`, so this can't be handed to loadBuildModel by mistake —
  * BuildModel promises its colors are inventory numbers. `toInventoryNumbers`
- * (readBuildModelJson.ts) turns one into a BuildModel.
+ * (readBuildModelJson.ts) turns one into a BuildModel. It has no active colors
+ * either, since files don't carry them; toInventoryNumbers works them out.
  */
-export interface BuildModelInPaletteNumbers extends Omit<BuildModel, "dominoColors"> {
+export interface BuildModelInPaletteNumbers extends Omit<BuildModel, "dominoColors" | "activeColorIds"> {
   /** Whether the file held a whole build or a single element. */
   kind: BuildModelJsonKind;
   ddObjects: Record<DDObjectId, DDObject>;

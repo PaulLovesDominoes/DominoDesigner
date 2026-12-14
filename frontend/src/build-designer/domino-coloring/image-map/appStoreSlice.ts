@@ -611,14 +611,14 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
 
     setAllImageMapColors: (picked) =>
       set((s) => {
-        // Ticking everything is simply "nothing excluded". Unticking lists the
-        // active entries only, since an inactive one is not shown as a swatch
-        // and never reaches a run anyway.
+        // Ticking everything is simply "nothing excluded". Unticking lists every
+        // inventory entry, not just this build's active ones: the setting is
+        // kept across builds, so a color inactive here may be active in the
+        // next build opened, and should come up unticked there too.
         const imageMapExcludedColorIds: ImageMapExcludedColorIds = {};
         if (!picked) {
-          for (const entry of s.inventoryEntries) {
-            if (entry.active) imageMapExcludedColorIds[entry.id] = true;
-          }
+          // Each inventory entry, marked as turned off.
+          for (const entry of s.inventoryEntries) imageMapExcludedColorIds[entry.id] = true;
         }
         return { imageMapExcludedColorIds, imageMapMessage: null };
       }),
@@ -654,6 +654,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
       const palette = imageMapPaletteEntries(
         s.inventoryEntries,
         getDominoFormFactor(ddObject),
+        s.activeColorIds,
         s.imageMapColorScope,
         s.imageMapExcludedColorIds,
       );

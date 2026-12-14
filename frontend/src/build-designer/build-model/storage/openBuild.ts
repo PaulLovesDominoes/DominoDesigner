@@ -25,8 +25,10 @@ export async function openStoredBuild(designId: string): Promise<boolean> {
   await flushBuildAutosave();
   const appState = useStore.getState();
   appState.loadBuildModel(buildModel);
-  // It is stored exactly as it now stands, so there is nothing to write back.
-  markOpenBuildAsSaved();
+  // It is stored exactly as it now stands, so there is nothing to write back —
+  // unless its active colors were stored as "all", which the load has just
+  // turned into a list that needs saving.
+  markOpenBuildAsSaved(buildModel.activeColorIds !== "all");
   appState.setScreen("buildDesigner");
   return true;
 }

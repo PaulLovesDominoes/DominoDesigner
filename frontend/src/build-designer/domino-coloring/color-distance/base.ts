@@ -56,8 +56,8 @@ export interface ColorDistanceDefinition<TPrepared extends PreparedColor, TSampl
    *
    * This stage exists because the alternative is measurably worse and looks
    * fine: a metric that converts the color inside `distanceTo` converts it
-   * again for every single candidate, so an inventory of forty active colors
-   * does forty conversions where one would do. That is what the code here did
+   * again for every single candidate, so a palette of forty colors does forty
+   * conversions where one would do. That is what the code here did
    * originally, and the cost only stops being invisible once a metric does real
    * work per color.
    *

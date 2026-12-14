@@ -1,4 +1,11 @@
+/* The active colors' grid, the active-colors bar, then the inactive colors' grid. */
 .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
   gap: 10px;
@@ -153,6 +160,74 @@
 
 .caret:hover,
 .caret.caretOpen {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+/*
+ * A color the build has not made active, listed below the bar. Dimmed further
+ * than .inert, because it is not on offer at all, and lifted back to full
+ * strength on hover so the user can see the color they are about to make active.
+ */
+.swatch.inactiveSwatch {
+  opacity: 0.4;
+}
+
+.swatch.inactiveSwatch:hover,
+.swatch.inactiveSwatch:focus-visible {
+  opacity: 1;
+}
+
+/*
+ * The Inactive Colors heading and its ⋮ menu button, between the active colors
+ * and the inactive ones. The rule above it is what separates the two grids.
+ */
+.activeColorsBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* A section heading, styled as image-map/ImageMapPanel's title is. */
+.barHeading {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+  /* Takes the spare width, which pushes the ⋮ button to the right. */
+  flex: 1 1 auto;
+}
+
+/* The one line of advice between the heading and the inactive colors. */
+.inactiveHint {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--color-text-dim);
+}
+
+/* The heading's ⋮ button, styled as sidebar/BuildHeader's is. */
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+
+.more:hover,
+.moreOpen {
   background: var(--color-border);
   color: var(--color-text);
 }

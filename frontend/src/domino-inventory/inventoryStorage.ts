@@ -40,10 +40,26 @@ export async function loadSavedInventory(): Promise<void> {
   if (!database) return;
   const saved = await database.get("inventory", MY_INVENTORY_KEY);
   if (saved) {
-    useStore.getState().replaceInventory(saved.entries, saved.nextInventoryNumber);
+    useStore.getState().replaceInventory(withoutActiveFlag(saved.entries), saved.nextInventoryNumber);
   } else {
     await saveInventory();
   }
+}
+
+/**
+ * Drops the `active` flag an inventory saved before each build kept its own
+ * active colors still carries. Which colors are active is now the build's to
+ * say (BuildModel.activeColorIds), so the flag is dead weight that would
+ * otherwise be written back on every save. The record keeps its shape
+ * otherwise, which is why this needs no database version change.
+ */
+export function withoutActiveFlag(entries: readonly InventoryEntry[]): InventoryEntry[] {
+  // Each entry is copied without the flag; an entry that never had one is kept as it is.
+  return entries.map((entry) => {
+    if (!("active" in entry)) return entry;
+    const { active: _droppedActiveFlag, ...entryWithoutFlag } = entry as InventoryEntry & { active?: unknown };
+    return entryWithoutFlag;
+  });
 }
 
 /**

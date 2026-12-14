@@ -10,6 +10,7 @@ import {
   brandLabel,
   colorableInventoryEntries,
   finishLabel,
+  inactiveColorableInventoryEntries,
   materialLabel,
   type InventoryEntry,
 } from "../../domino-inventory/object-model";
@@ -38,6 +39,12 @@ export interface DominoSwatch {
   tip: string | null;
   /** Whether the swatch's menu offers Unhide above the selection commands. */
   canUnhide: boolean;
+  /**
+   * The inventory number of an inventory color's swatch, which is what the
+   * build's active colors are listed by; null for the two specials, which
+   * are always offered.
+   */
+  inventoryNumber: number | null;
 }
 
 // Diagonal hatch: reads as "not a color" next to a grid of flat colors, without
@@ -47,10 +54,39 @@ const HIDE_HATCH =
 
 const UNASSIGNED_COLOR = rgbBytesToHex(DEFAULT_DOMINO_COLOR);
 
+/** The swatch for one inventory color. */
+function inventorySwatchFor(entry: InventoryEntry): DominoSwatch {
+  return {
+    id: entry.id,
+    name: entry.colorName,
+    shortcutLabel: entry.shortcut,
+    background: entry.color,
+    textColor: readableTextColor(entry.color),
+    tip:
+      `${entry.colorName} — ${materialLabel(entry.material)}, ${finishLabel(entry.finish)}, ` +
+      brandLabel(entry.brand),
+    canUnhide: false,
+    inventoryNumber: entry.numericId,
+  };
+}
+
+/**
+ * One swatch per inventory color in the element's `formFactor` that the build
+ * has *not* made active — the panel's dimmed inactive section, where clicking
+ * one makes it active (see inactiveColorableInventoryEntries).
+ */
+export function inactiveDominoSwatches(
+  entries: readonly InventoryEntry[],
+  formFactor: FormFactorId,
+  activeColorIds: readonly number[],
+): DominoSwatch[] {
+  return inactiveColorableInventoryEntries(entries, formFactor, activeColorIds).map(inventorySwatchFor);
+}
+
 /**
  * Hide and Unassigned first, then one swatch per inventory entry usable on the
- * element — active, and in the element's `formFactor` (see
- * colorableInventoryEntries).
+ * element — active in the build (`activeColorIds`), and in the element's
+ * `formFactor` (see colorableInventoryEntries).
  *
  * The specials' shortcutLabels name the *keys* that apply them, which the
  * shortcut-typing buffer can never match — it only ever compares against
@@ -65,22 +101,12 @@ const UNASSIGNED_COLOR = rgbBytesToHex(DEFAULT_DOMINO_COLOR);
  * every swatch it draws in that mode as an inventory entry.
  */
 export function dominoSwatches(
-  entries: InventoryEntry[],
+  entries: readonly InventoryEntry[],
   formFactor: FormFactorId,
+  activeColorIds: readonly number[],
   includeSpecials = true,
 ): DominoSwatch[] {
-  const inventorySwatches = colorableInventoryEntries(entries, formFactor)
-    .map((e) => ({
-      id: e.id,
-      name: e.colorName,
-      shortcutLabel: e.shortcut,
-      background: e.color,
-      textColor: readableTextColor(e.color),
-      tip:
-        `${e.colorName} — ${materialLabel(e.material)}, ${finishLabel(e.finish)}, ` +
-        brandLabel(e.brand),
-      canUnhide: false,
-    }));
+  const inventorySwatches = colorableInventoryEntries(entries, formFactor, activeColorIds).map(inventorySwatchFor);
   if (!includeSpecials) return inventorySwatches;
 
   return [
@@ -92,6 +118,7 @@ export function dominoSwatches(
       textColor: "var(--color-text)",
       tip: null,
       canUnhide: true,
+      inventoryNumber: null,
     },
     {
       id: UNASSIGNED_SWATCH_ID,
@@ -103,6 +130,7 @@ export function dominoSwatches(
       textColor: readableTextColor(UNASSIGNED_COLOR),
       tip: null,
       canUnhide: false,
+      inventoryNumber: null,
     },
     ...inventorySwatches,
   ];

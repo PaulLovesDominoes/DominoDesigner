@@ -22,7 +22,7 @@
 import { getDominoColorStorage, type DDObject } from "../../object-types/registry";
 import type { DDObjectId } from "../../object-types/base";
 import type { DominoColorsByCell, ReadonlyDominoColorsByCell } from "../../dominoes/colorMemory";
-import type { BuildModel, DesignDescription } from "../object-model";
+import type { ActiveColorIds, BuildModel, DesignDescription } from "../object-model";
 import type { BuildModelJsonElement } from "../file/buildModelJson";
 import { writeElementJson } from "../file/writeBuildModelJson";
 import { readElementJson } from "../file/readBuildModelJson";
@@ -37,6 +37,12 @@ export interface BuildRecord {
   rootId: DDObjectId;
   /** How many elements the build holds, not counting the build plane. */
   elementCount: number;
+  /**
+   * The build's active colors, as inventory numbers (BuildModel.activeColorIds).
+   * Absent means every inventory color: a record saved before builds had their
+   * own active colors has none, and is read as "all".
+   */
+  activeColorIds?: number[];
 }
 
 /** One element, in the file's element form (spec §4.3). */
@@ -76,6 +82,7 @@ export function buildRecordFor(
   description: DesignDescription,
   ddObjects: Record<DDObjectId, DDObject>,
   rootId: DDObjectId,
+  activeColorIds: ActiveColorIds,
 ): BuildRecord {
   return {
     designId: description.id,
@@ -83,6 +90,8 @@ export function buildRecordFor(
     name: ddObjects[rootId]?.name ?? "",
     rootId,
     elementCount: Object.keys(ddObjects).length - 1,
+    // "all" is stored as no list, which reads back as "all".
+    ...(activeColorIds === "all" ? {} : { activeColorIds: [...activeColorIds] }),
   };
 }
 
@@ -154,7 +163,12 @@ export function buildModelToRecords(buildModel: BuildModel): BuildRecords {
   }
 
   return {
-    build: buildRecordFor(buildModel.description, buildModel.ddObjects, buildModel.rootId),
+    build: buildRecordFor(
+      buildModel.description,
+      buildModel.ddObjects,
+      buildModel.rootId,
+      buildModel.activeColorIds,
+    ),
     elements,
     colors,
   };
@@ -207,5 +221,6 @@ export function recordsToBuildModel(records: BuildRecords): BuildModel {
     ddObjects,
     rootId: records.build.rootId,
     dominoColors,
+    activeColorIds: records.build.activeColorIds ?? "all",
   };
 }

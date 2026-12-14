@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { useShallow } from "zustand/shallow";
 import type { OrthographicCamera, Vector3 } from "three";
@@ -129,6 +129,27 @@ export default function CameraRig() {
       setCameraApi(null);
     };
   }, [controls, camera, size, bounds, rootType, invalidate, setCameraApi]);
+
+  // Keep the view up with a change that moved every element in the build's
+  // own coordinates (see store.ts's pendingCameraShift). A layout effect runs
+  // as part of the same React update that puts the moved elements into the
+  // scene, before the canvas can draw another frame — so the scene and the
+  // camera move in the same frame, and nothing appears to jump. (An ordinary
+  // useEffect may run only after a frame has been drawn.)
+  const pendingCameraShift = useStore((s) => s.pendingCameraShift);
+  const clearPendingCameraShift = useStore((s) => s.clearPendingCameraShift);
+  useLayoutEffect(() => {
+    if (!pendingCameraShift || !controls) return;
+    // The camera and the point it orbits around move together, so the view
+    // slides without turning.
+    camera.position.x += pendingCameraShift.x;
+    camera.position.y += pendingCameraShift.y;
+    controls.target.x += pendingCameraShift.x;
+    controls.target.y += pendingCameraShift.y;
+    controls.update();
+    invalidate();
+    clearPendingCameraShift();
+  }, [pendingCameraShift, controls, camera, invalidate, clearPendingCameraShift]);
 
   return null;
 }

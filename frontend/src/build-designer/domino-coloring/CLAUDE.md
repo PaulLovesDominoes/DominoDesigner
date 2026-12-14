@@ -11,9 +11,10 @@ surface.
 mode does is a write to one per-domino value, `colorIds`: a swatch click, a brush stroke, a shape
 fill and an image mapping all set it, and **hiding is a colour state too** — Hide is a swatch, which
 is why a brush can use it as an eraser. Selecting dominoes changes no colour, but exists only to say
-where the next one goes. So *editing* is too broad (the mode can never move, add or reshape a
-domino), *painting* too narrow (brushes are one of four ways in), and *colour editing* collides with
-the Domino Inventory, which edits the colours themselves. Keep new names in this vocabulary:
+where the next one goes. So *editing* is too broad (the mode can never move or reshape a domino;
+Resize Field, the one exception to "colors only", changes how many there are and switches every
+coloring tool off while it does), *painting* too narrow (brushes are one of four ways in), and
+*colour editing* collides with the Domino Inventory, which edits the colours themselves. Keep new names in this vocabulary:
 `dominoColoringId`, `enterDominoColoring`, `isDominoColorable`, the `"colorDominoes"` tool id.
 
 It is the hub that several folders are spokes of. Their own files carry the detail:
@@ -23,8 +24,8 @@ per-domino data every one of them writes to.
 
 ## Domino coloring mode
 
-Double-click a domino-colorable DDObject — on the canvas via `SelectionTool.tsx`'s `PickPlane`, or
-its row in `DDObjectsPanel.tsx` — to enter. `enterDominoColoring` sets `dominoColoringId` and
+Double-click a domino-colorable DDObject on the canvas (`SelectionTool.tsx`'s `PickPlane`), or use
+its ⋮ menu's Color Dominoes, to enter. (Double-clicking its sidebar row opens Properties instead.) `enterDominoColoring` sets `dominoColoringId` and
 switches `activeTool` to `"colorDominoes"`, a `ToolId` with **no toolbar entry**; double-click is
 the only way in. That one value is deliberately enough on its own to disarm
 `SelectionTool`/`CreateByRegionTool`/`onPointerMissed` (none of them match `"select"` or
@@ -52,6 +53,20 @@ While **colour mapping** is on, **everything in this group except Expand and the
 `disabled`** — disabled rather than hidden, unlike the Select/New swap, so the user can see what
 the mode switched off and where it comes back. This is not about a picture being on screen: showing
 one leaves every tool here working, which is the whole point of tracing over it.
+
+**Resize Field** (`fieldResizeSession` in `store.ts`, the canvas half in `FieldResizeTool.tsx`)
+goes further: everything but its own button is disabled, the swatches go inert, and
+`DominoColoringTool` gives up its catch plane and keyboard as it does for the two image sub-modes.
+Only undo and redo stay live, limited to the resizing (`activeUndoBarrier`). Three things about it
+are load-bearing:
+
+- **Turning it on clears the domino selection and the brush hover**, because both are kept as
+  positions in the field's list of dominoes, which a resize renumbers.
+- **`ModeHintBar` hides Done and Cancel while it is on**, so no button on screen leaves coloring
+  in the middle of a resize. Resizing ends with Escape, a left click outside the element
+  (`FieldResizeTool`'s dismiss plane, below the handles), or the toolbar button. Escape mid-drag
+  puts the drag back. There is no Cancel Resizing: undo takes back each size, and the mode's own
+  Cancel puts the original size back.
 
 **Both gesture groups grow as variants are registered**, which is why the fixed commands stay
 pinned at the front. Rectangle stays first *within* its group because it is that group's null
@@ -207,9 +222,9 @@ picking a mapping palette (see `image-map/CLAUDE.md`'s *Which colours a run may 
 
 **A swatch is anything the panel offers as a click target**, and the abstraction is the point:
 `Hide` and `Unassigned` sit above one swatch per inventory entry **usable on the element** —
-active, and in the element's form factor (`colorableInventoryEntries`, which the shortcut keys and
-an image-mapping palette also read, so no route can offer a colour the element cannot be built
-in) — and everything
+active in the build, and in the element's form factor (`colorableInventoryEntries`, which the
+shortcut keys and an image-mapping palette also read, so no route can offer a colour the element
+cannot be built in, or one the build has put aside) — and everything
 downstream — the selected swatch, the apply, the menus, the highlight — is keyed by
 `DominoSwatchId` so none of it branches on which kind it holds. Only three things distinguish the
 specials: no hover tip, labels naming keys rather than typeable shortcuts, and `Unhide` in Hide's
@@ -218,6 +233,23 @@ menu. The split is store/presentation: `dominoes/swatches.ts` holds the ids,
 a single code path, and `dominoes/appStoreSlice.ts` holds every behaviour keyed by id. `background`
 is a free-form CSS value rather than a hex string so Hide's hatch and a solid colour share one
 `style` prop.
+
+**Which colours are active belongs to the build, not the inventory** (`activeColorIds` in the
+build-model slice; see `build-model/CLAUDE.md`). Below the swatches, an Inactive Colors heading
+carries a ⋮ menu (`InactiveColorsMenu`: Activate All, Deactivate All, Activate Only In Use — each
+acting on the element's form factor only), and the inactive colours are always listed dimmed
+beneath it. "In use" means on the build's *current* dominoes (`colorIdsOnCurrentDominoes`), not
+everything color memory holds, which includes colours of dominoes a shrink cut off. Three things
+are load-bearing:
+
+- **Clicking an inactive swatch only makes it active; it does not apply it.** Applying is a second
+  decision, and doing both on one click would recolour the selection as a side effect of
+  rearranging the panel.
+- **Making the selected swatch inactive clears `dominoSelectedSwatchId`** (`setColorActive`,
+  `setAllColorsActive`, `activateOnlyColorsInUse`), so a brush can't go on painting a colour the panel no longer shows.
+- **The heading and the inactive section exist only where the carets do** (`showCarets`): image mapping
+  and Resize Field give the swatches another meaning or none, and toggling activity there would
+  change the mapping palette under the user's feet.
 
 **`pickDominoSwatch` is the single path for "the user picked this swatch"** — the panel's click,
 the shortcut keys and Delete/Backspace all go through it, so they cannot drift. It does two things,

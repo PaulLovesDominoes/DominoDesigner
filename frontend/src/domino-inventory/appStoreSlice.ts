@@ -107,7 +107,6 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
           id,
           numericId,
           gdcid: newGdcid(),
-          active: true,
           colorName: "New Color",
           color: NEW_ENTRY_COLOR,
           formFactor: modeDefault(s.inventoryEntries, "formFactor", FORM_FACTOR_IDS),

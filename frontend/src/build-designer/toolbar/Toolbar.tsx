@@ -7,6 +7,7 @@ import {
 } from "@remixicon/react";
 
 import { useStore } from "../../store";
+import { activeUndoBarrier } from "../history/appStoreSlice";
 import ToolButton from "./ToolButton";
 import NewElementMenu from "./NewElementMenu";
 import DominoColoringButtons from "../domino-coloring/DominoColoringButtons";
@@ -22,14 +23,13 @@ export default function Toolbar() {
   const activeTool = useStore((s) => s.activeTool);
   const setTool = useStore((s) => s.setTool);
   const cameraApi = useStore((s) => s.cameraApi);
-  // Clamped to dominoColoringUndoBarrier while in domino coloring mode — undo
-  // can't reach back into whatever was on the stack before the mode was
-  // entered (store.ts's undo() enforces the same clamp; this just keeps the
-  // button's enabled state honest about it).
+  // Clamped while in domino coloring mode — undo can't reach back into whatever
+  // was on the stack before the mode (or Resize Field within it) was entered.
+  // undo() enforces the same limit; this just keeps the button's enabled state
+  // honest about it.
   const canUndo = useStore(
     (s) =>
-      s.undoStack.length > 0 &&
-      s.undoStack[s.undoStack.length - 1] !== s.dominoColoringUndoBarrier,
+      s.undoStack.length > 0 && s.undoStack[s.undoStack.length - 1] !== activeUndoBarrier(s),
   );
   const canRedo = useStore((s) => s.redoStack.length > 0);
   const undo = useStore((s) => s.undo);

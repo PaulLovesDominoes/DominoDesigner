@@ -1,8 +1,9 @@
 import { create } from "zustand";
 
-import type { Bounds, CameraApi, ScreenId, ToolId } from "./types";
+import type { Bounds, CameraApi, CameraShift, ScreenId, ToolId } from "./types";
 import { DEFAULT_FORM_FACTOR_ID, type FormFactorId } from "./form-factors/registry";
 import {
+  getDDObjectBounds,
   isDominoColorable,
   type DDObject,
   type DDObjectType,
@@ -26,6 +27,7 @@ import {
   undoEditReferencesId,
   pushUndoEdit,
   type HistorySlice,
+  type UndoEdit,
 } from "./build-designer/history/appStoreSlice";
 import {
   createShapeSelectSlice,
@@ -174,6 +176,25 @@ export interface AppState
    */
   cancelDominoColoring: () => void;
 
+  /**
+   * Resize Field, a sub-mode of domino coloring: null when it is off. While it
+   * is on, the element being colored shows resize handles
+   * (domino-coloring/FieldResizeTool.tsx) and nothing else in the mode works —
+   * no painting, selecting, image tools, swatches or clipboard — though undo
+   * and redo do. ModeHintBar hides the mode's Done and Cancel while it is on;
+   * Escape, a click outside the element, or the toolbar button ends it.
+   *
+   * `undoBarrier` is the entry on top of the undo stack when resizing started,
+   * playing the part dominoColoringUndoBarrier plays for the mode as a whole:
+   * undo stops there (history/appStoreSlice.ts's activeUndoBarrier), so undo
+   * inside Resize Field only ever takes back a resize the user can see.
+   */
+  fieldResizeSession: { undoBarrier: UndoEdit | null } | null;
+  /** Turns Resize Field on for the element being colored. */
+  startFieldResize: () => void;
+  /** Ends Resize Field, keeping the new size, which stays undoable. */
+  finishFieldResize: () => void;
+
   // enterDominoColoring/exitDominoColoring also maintain the undo clamp
   // (`dominoColoringUndoBarrier`, declared in history/appStoreSlice.ts alongside
   // the undo() that enforces it); cancelDominoColoring drains back to it.
@@ -211,6 +232,31 @@ export interface AppState
   // Imperative camera bridge, registered by CameraRig inside the <Canvas>.
   cameraApi: CameraApi | null;
   setCameraApi: (cameraApi: CameraApi | null) => void;
+  /**
+   * How far the view still has to be moved to keep up with a change just made
+   * to the build, or null when it has kept up. Set by a step that moves every
+   * element in the build's own coordinates while leaving them where they were
+   * on the plane (resizing the plane from its west or south side, and the undo
+   * and redo of that), in the same write as the elements themselves.
+   *
+   * Not a camera bridge call, because the timing is the point. The canvas only
+   * sees the moved elements once React has re-rendered it, and a frame can be
+   * drawn before then; panning straight away showed one frame of the old plane
+   * through the moved camera, a visible jump. CameraRig instead applies this in
+   * a layout effect — code React runs as part of the same update that puts the
+   * moved elements into the scene, before anything can be drawn — and clears it.
+   */
+  pendingCameraShift: CameraShift | null;
+  clearPendingCameraShift: () => void;
+
+  /**
+   * The size, in mm, the build plane would be if the handle being dragged were
+   * let go now, for ModeHintBar to show; null when no plane handle is being
+   * dragged. Set by SelectionTool on every pointer move of the drag. Nothing is
+   * written to the plane itself until the drag ends (resizeBuildPlane).
+   */
+  buildPlaneDragSize: { width: number; height: number } | null;
+  setBuildPlaneDragSize: (size: { width: number; height: number } | null) => void;
 }
 
 export const useStore = create<AppState>()((set, get, api) => ({
@@ -360,12 +406,58 @@ export const useStore = create<AppState>()((set, get, api) => ({
         imageTransformActive: false,
         imageMapMessage: null,
         imageMapEntryWarning: "none" as const,
+        // Resize Field only exists inside the mode. (ModeHintBar hides Done and
+        // Cancel while it is on, so this is for a load or a deleted element.)
+        fieldResizeSession: null,
       };
     });
   },
 
+  fieldResizeSession: null,
+  startFieldResize: () => {
+    const s = get();
+    const id = s.dominoColoringId;
+    if (!id || s.fieldResizeSession) return;
+    const ddObject = s.ddObjects[id];
+    // Handles go round the element's footprint, so a type with none can't be resized.
+    if (!ddObject || !getDDObjectBounds(ddObject)) return;
+
+    // A mapping run left going would go on writing into dominoes a resize is
+    // about to renumber.
+    s.cancelColorMapping();
+    // Which dominoes are selected, and which the brush is over, are kept as
+    // positions in the field's list of dominoes, which a resize renumbers. Left
+    // in place they would come out of resizing naming different dominoes.
+    useDominoSelectionStore.getState().clear(id);
+    useDominoSelectionStore.getState().clearBrushHover(id);
+
+    set({
+      fieldResizeSession: {
+        // Undefined on an empty stack, normalised to null = nothing to stop at.
+        undoBarrier: s.undoStack[s.undoStack.length - 1] ?? null,
+      },
+      // Redo would otherwise replay coloring work undone before resizing began,
+      // which is not something this sub-mode allows — and colors replayed by
+      // domino position onto a field resizing has renumbered would land on the
+      // wrong dominoes.
+      redoStack: [],
+      // Everything else in the mode that owns canvas drags or the sidebar is
+      // switched off, so that the handles are the only thing to act on. The
+      // picture itself stays as it is, shown or hidden.
+      dominoShapeSelectId: null,
+      dominoShapeSelectHint: null,
+      dominoBrushId: null,
+      imageMapActive: false,
+      imageTransformActive: false,
+      imageMapMessage: null,
+      dominoColorShortcut: "",
+    });
+  },
+  finishFieldResize: () => set({ fieldResizeSession: null }),
+
   cancelDominoColoring: () => {
-    // Put the colours back from the entry snapshot rather than replaying the
+    // Put the colours, and the element's size if Resize Field changed it, back
+    // from the entry snapshot rather than replaying the
     // undo stack backwards. Replaying cannot be exact: HISTORY_LIMIT drops
     // entries off the front, so past that many in-mode edits the earliest ones
     // no longer exist to be undone and the field comes back partly painted.
@@ -388,11 +480,11 @@ export const useStore = create<AppState>()((set, get, api) => ({
     //
     // Throwing the entries away rather than inverting them is sound because
     // everything they could describe has already been put back by hand: the
-    // colours by restoreDominoColorSnapshot above, and the picture by
-    // discardImageMapSession. Those two are the only things the mode can change,
-    // which is what enterDominoColoring's redoStack reset secures — without it a
-    // Ctrl+Y could have replayed pre-mode work into the mode, and that *would*
-    // be dropped here without being undone.
+    // colours and the element's size by restoreDominoColorSnapshot above, and the
+    // picture by discardImageMapSession. Those are the only things the mode can
+    // change, which is what enterDominoColoring's redoStack reset secures —
+    // without it a Ctrl+Y could have replayed pre-mode work into the mode, and
+    // that *would* be dropped here without being undone.
     const keep = s.dominoColoringUndoBarrier
       ? s.undoStack.lastIndexOf(s.dominoColoringUndoBarrier) + 1
       : 0;
@@ -509,6 +601,11 @@ export const useStore = create<AppState>()((set, get, api) => ({
 
   cameraApi: null,
   setCameraApi: (cameraApi) => set({ cameraApi }),
+  pendingCameraShift: null,
+  clearPendingCameraShift: () => set({ pendingCameraShift: null }),
+
+  buildPlaneDragSize: null,
+  setBuildPlaneDragSize: (buildPlaneDragSize) => set({ buildPlaneDragSize }),
 
   // Slices are spread in alongside the members still declared inline above.
   // They receive the same (set, get, api) triple create() hands this

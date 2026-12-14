@@ -9,6 +9,20 @@ const next = nextInventoryNumberFor(defaults);
 /** Reads CSV text against the default inventory. */
 const parse = (text: string) => parseInventoryCsv(text, defaults, next);
 
+describe("the inventory CSV and active colors", () => {
+  it("has no active column, since each build keeps its own active colors", () => {
+    const header = encodeInventoryCsv(defaults).split(/\r?\n/)[0];
+    expect(header).not.toMatch(/active/);
+  });
+
+  it("reads a file written with an active column without a complaint", () => {
+    const result = parse("active,color name,available,color\nno,Sky,5,#88ccff\nmaybe,Sea,5,#0000ff\n");
+    expect(result.entries.map((entry) => entry.colorName)).toEqual(["Sky", "Sea"]);
+    expect(result.entries[0]).not.toHaveProperty("active");
+    expect(result.repairs).toEqual([]);
+  });
+});
+
 describe("the inventory CSV's GDCID column", () => {
   it("is written, and read back unchanged", () => {
     const text = encodeInventoryCsv(defaults);

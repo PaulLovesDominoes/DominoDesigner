@@ -36,12 +36,10 @@ export const valueWeightedDistance: ColorDistanceDefinition<
   label: "Value-weighted",
 
   prepare: (entries) =>
-    entries
-      .filter((entry) => entry.active)
-      .map((entry) => {
-        const [r, g, b] = hexToRgbBytes(entry.color);
-        return { numericId: entry.numericId, ...srgbToOklab(r, g, b) };
-      }),
+    entries.map((entry) => {
+      const [r, g, b] = hexToRgbBytes(entry.color);
+      return { numericId: entry.numericId, ...srgbToOklab(r, g, b) };
+    }),
 
   sample: srgbToOklab,
 
@@ -56,5 +54,5 @@ export const valueWeightedDistance: ColorDistanceDefinition<
     return dl * dl + da * da + db * db;
   },
 
-  emptyMessage: "There are no active colors in the domino inventory.",
+  emptyMessage: "There are no colors for this run to use.",
 };

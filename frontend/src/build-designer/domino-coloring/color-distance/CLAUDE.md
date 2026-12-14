@@ -15,7 +15,7 @@ runs once per run and depends only on the inventory; **`sample` runs once per do
 only on the colour being asked about; `distanceTo` runs once per candidate per domino and is
 arithmetic. `nearestColor` is what enforces it, calling `sample` outside its own loop. Folding
 `sample` back into `distanceTo` looks tidier and silently multiplies the conversion by the number of
-active inventory colours — which is exactly what the original code did, unnoticed while CIELAB was
+colours in the palette — which is exactly what the original code did, unnoticed while CIELAB was
 the only metric doing real work.
 
 `prepare` both filters the inventory and precomputes per colour, which is what makes Greyscale an

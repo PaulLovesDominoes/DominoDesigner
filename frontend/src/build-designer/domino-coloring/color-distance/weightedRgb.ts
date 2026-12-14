@@ -34,12 +34,10 @@ export const weightedRgbDistance: ColorDistanceDefinition<WeightedRgbColor, RgbS
   label: "Weighted RGB",
 
   prepare: (entries) =>
-    entries
-      .filter((entry) => entry.active)
-      .map((entry) => {
-        const [red, green, blue] = hexToRgbBytes(entry.color);
-        return { numericId: entry.numericId, red, green, blue };
-      }),
+    entries.map((entry) => {
+      const [red, green, blue] = hexToRgbBytes(entry.color);
+      return { numericId: entry.numericId, red, green, blue };
+    }),
 
   // Nothing to precompute — this metric works on the bytes as they arrive.
   sample: (r, g, b) => ({ red: r, green: g, blue: b }),
@@ -51,5 +49,5 @@ export const weightedRgbDistance: ColorDistanceDefinition<WeightedRgbColor, RgbS
     return RED_WEIGHT * dr * dr + GREEN_WEIGHT * dg * dg + BLUE_WEIGHT * db * db;
   },
 
-  emptyMessage: "There are no active colors in the domino inventory.",
+  emptyMessage: "There are no colors for this run to use.",
 };

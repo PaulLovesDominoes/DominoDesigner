@@ -1,5 +1,5 @@
 import { useMemo, useState, type MouseEvent } from "react";
-import { RiArrowDownSLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiMore2Fill } from "@remixicon/react";
 
 import { useStore } from "@/store";
 import type { DominoSwatchId } from "@/build-designer/dominoes/swatches";
@@ -12,7 +12,8 @@ import { getDominoFormFactor } from "@/build-designer/object-types/registry";
 import { isImageMapColorPicked } from "./image-map/palette";
 import FloatingTip from "@/components/FloatingTip";
 import DominoSwatchMenu from "./DominoSwatchMenu";
-import { dominoSwatches, type DominoSwatch } from "./dominoSwatches";
+import InactiveColorsMenu from "./InactiveColorsMenu";
+import { dominoSwatches, inactiveDominoSwatches, type DominoSwatch } from "./dominoSwatches";
 import styles from "./DominoColorPanel.module.css";
 
 /**
@@ -48,10 +49,20 @@ import styles from "./DominoColorPanel.module.css";
  * to a palette, and both drop the carets, since every item in a swatch's menu
  * changes which dominoes are selected and nothing in this mode acts on a
  * selection.
+ *
+ * Only the build's *active* colors are offered (build-model slice's
+ * activeColorIds). Below them an Inactive Colors heading, with a ⋮ menu of
+ * commands changing many at once (InactiveColorsMenu), introduces the rest of
+ * the element's size — its inactive colors, drawn dimmed, where one click makes
+ * a color active. The heading and the
+ * inactive colors are left out while image mapping or Resize Field is on,
+ * where the swatches mean something else or nothing at all.
  */
 export default function DominoColorPanel() {
   const dominoColoringId = useStore((s) => s.dominoColoringId);
   const inventoryEntries = useStore((s) => s.inventoryEntries);
+  const activeColorIds = useStore((s) => s.activeColorIds);
+  const setColorActive = useStore((s) => s.setColorActive);
   // Which colours the panel offers depends on the edited element's form factor.
   // A string, so safe to return straight from a selector.
   const formFactor = useStore((s) => {
@@ -69,20 +80,35 @@ export default function DominoColorPanel() {
   const imageMapColorScope = useStore((s) => s.imageMapColorScope);
   const imageMapExcludedColorIds = useStore((s) => s.imageMapExcludedColorIds);
   const toggleImageMapColor = useStore((s) => s.toggleImageMapColor);
+  const fieldResizing = useStore((s) => s.fieldResizeSession !== null);
 
   // Picking: the swatches choose which colours a mapping run may use. Inert:
-  // image mapping is on but using every colour, so they are shown and do
-  // nothing. Inert rather than `disabled`, because a disabled button takes no
-  // pointer events in most browsers, which would silently kill the hover tip.
+  // they are shown and do nothing — image mapping is on but using every colour,
+  // or Resize Field is on, which switches everything else in the mode off.
+  // Inert rather than `disabled`, because a disabled button takes no pointer
+  // events in most browsers, which would silently kill the hover tip.
   const picking = imageMapActive && imageMapColorScope === "selected";
-  const inert = imageMapActive && !picking;
+  const inert = (imageMapActive && !picking) || fieldResizing;
+  // No caret, and so no menu: every item in that menu changes which dominoes
+  // are selected, and nothing in either sub-mode acts on a selection.
+  const showCarets = !imageMapActive && !fieldResizing;
+  // The Inactive Colors heading and the inactive colors: only while the swatches are
+  // being used for coloring, the same states that have carets.
+  const showActiveColorControls = showCarets;
 
   // No Hide or Unassigned swatch while image mapping is on, which is also what
   // makes every swatch below an inventory entry in both of those states.
   const swatches = useMemo(
-    () => dominoSwatches(inventoryEntries, formFactor, !imageMapActive),
-    [inventoryEntries, formFactor, imageMapActive],
+    () => dominoSwatches(inventoryEntries, formFactor, activeColorIds, !imageMapActive),
+    [inventoryEntries, formFactor, activeColorIds, imageMapActive],
   );
+  // The colors of this element's size the build has not made active.
+  const inactiveSwatches = useMemo(
+    () => inactiveDominoSwatches(inventoryEntries, formFactor, activeColorIds),
+    [inventoryEntries, formFactor, activeColorIds],
+  );
+  // How many active colors there are to deactivate, the two specials aside.
+  const activeColorSwatchCount = swatches.filter((swatch) => swatch.inventoryNumber !== null).length;
 
   // Which swatch is hovered, and where it sits on screen. The tip is rendered
   // once outside the grid rather than inside each button, so it can escape the
@@ -90,12 +116,14 @@ export default function DominoColorPanel() {
   const [hovered, setHovered] = useState<{ swatch: DominoSwatch; anchor: DOMRect } | null>(null);
   // The swatch whose caret menu is open, and that caret's rect. null = closed.
   const [menu, setMenu] = useState<{ swatch: DominoSwatch; anchor: DOMRect } | null>(null);
+  // Where the Inactive Colors heading's ⋮ menu hangs from; null while it is closed.
+  const [inactiveColorsMenuAnchor, setInactiveColorsMenuAnchor] = useState<DOMRect | null>(null);
 
   // Only inventory entries have a typeable shortcut, so the specials never
   // light up here however the buffer reads.
   const shortcutCandidates: Set<DominoSwatchId> | null = dominoColorShortcut
     ? new Set(
-        colorableInventoryEntries(inventoryEntries, formFactor)
+        colorableInventoryEntries(inventoryEntries, formFactor, activeColorIds)
           .filter((e) => e.shortcut.toUpperCase().startsWith(dominoColorShortcut))
           .map((e) => e.id as DominoSwatchId),
       )
@@ -113,6 +141,7 @@ export default function DominoColorPanel() {
 
   return (
     <div className={styles.panel}>
+      <div className={styles.grid}>
       {swatches.map((swatch) => {
         // While a shortcut is part-typed the candidates take the outline, so the
         // user can see what they are narrowing towards; the moment the buffer
@@ -149,7 +178,7 @@ export default function DominoColorPanel() {
                     inert ? styles.inert : "",
                     // The caret closes up the swatch's right-hand edge, so a
                     // swatch drawn without one has to close itself.
-                    imageMapActive ? styles.noCaret : "",
+                    showCarets ? "" : styles.noCaret,
                   ]
                     .filter(Boolean)
                     .join(" ")
@@ -189,10 +218,8 @@ export default function DominoColorPanel() {
                     colour, so it stays visible on any colour in the inventory. */}
                 {picking && isHighlighted && <span className={styles.check}>✓</span>}
               </button>
-              {/* No caret at all while image mapping is on: every item in that
-                  menu changes which dominoes are selected, and nothing in this
-                  mode acts on a selection. */}
-              {!imageMapActive && (
+              {/* See showCarets. */}
+              {showCarets && (
                 <button
                   className={isMenuOpen ? `${styles.caret} ${styles.caretOpen}` : styles.caret}
                   onClick={openMenu(swatch)}
@@ -208,16 +235,87 @@ export default function DominoColorPanel() {
           </div>
         );
       })}
+      </div>
+
+      {showActiveColorControls && (
+        <div className={styles.activeColorsBar}>
+          <h3 className={styles.barHeading}>Inactive Colors ({inactiveSwatches.length})</h3>
+          <button
+            className={inactiveColorsMenuAnchor ? `${styles.more} ${styles.moreOpen}` : styles.more}
+            onClick={(e) => setInactiveColorsMenuAnchor(e.currentTarget.getBoundingClientRect())}
+            aria-label="Actions for active and inactive colors"
+            aria-haspopup="menu"
+            title="More"
+          >
+            <RiMore2Fill size={16} />
+          </button>
+        </div>
+      )}
+
+      {showActiveColorControls && inactiveSwatches.length > 0 && (
+        <p className={styles.inactiveHint}>Click a color to activate it.</p>
+      )}
+
+      {/* The inactive colors, dimmed, always shown: they sit at the foot of the
+          list, so they cost nothing to leave visible. A click makes the color
+          active, which moves it up into the grid above; it does not apply it,
+          since that is a second decision the user may not want. */}
+      {showActiveColorControls && inactiveSwatches.length > 0 && (
+        <div className={styles.grid}>
+          {inactiveSwatches.map((swatch) => {
+            // Each inactive swatch is an inventory color, so this is never null.
+            const inventoryNumber = swatch.inventoryNumber!;
+            return (
+              <div key={swatch.id} className={styles.cell}>
+                <div className={styles.swatchRow}>
+                  <button
+                    className={`${styles.swatch} ${styles.noCaret} ${styles.inactiveSwatch}`}
+                    style={{ background: swatch.background, color: swatch.textColor }}
+                    onClick={() => {
+                      setColorActive(inventoryNumber, true);
+                      // The button is about to move into the grid above, so its
+                      // tip would otherwise be left hanging where it was.
+                      setHovered(null);
+                    }}
+                    onMouseEnter={(e) =>
+                      setHovered({ swatch, anchor: e.currentTarget.getBoundingClientRect() })
+                    }
+                    onMouseLeave={() => setHovered((h) => (h?.swatch.id === swatch.id ? null : h))}
+                    onFocus={(e) =>
+                      setHovered({ swatch, anchor: e.currentTarget.getBoundingClientRect() })
+                    }
+                    onBlur={() => setHovered((h) => (h?.swatch.id === swatch.id ? null : h))}
+                    aria-label={`Make ${swatch.name} active`}
+                  >
+                    <span>{swatch.shortcutLabel}</span>
+                  </button>
+                </div>
+                <div className={styles.label}>{swatch.name}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {hovered?.swatch.tip && (
         <FloatingTip anchor={hovered.anchor}>{hovered.swatch.tip}</FloatingTip>
       )}
 
-      {menu && !imageMapActive && (
+      {menu && showCarets && (
         <DominoSwatchMenu
           swatch={menu.swatch}
           anchor={menu.anchor}
           onClose={() => setMenu(null)}
+        />
+      )}
+
+      {inactiveColorsMenuAnchor && showActiveColorControls && (
+        <InactiveColorsMenu
+          formFactor={formFactor}
+          hasInactiveColors={inactiveSwatches.length > 0}
+          hasActiveColors={activeColorSwatchCount > 0}
+          anchor={inactiveColorsMenuAnchor}
+          onClose={() => setInactiveColorsMenuAnchor(null)}
         />
       )}
     </div>

@@ -41,10 +41,6 @@
   width: 32px;
 }
 
-.colActive {
-  width: 56px;
-}
-
 .colColorName {
   width: 140px;
 }
@@ -106,11 +102,6 @@
 
 .row:hover {
   background: var(--color-chrome-2);
-}
-
-.row.inactive {
-  color: var(--color-text-dim);
-  opacity: 0.6;
 }
 
 .notesCell {

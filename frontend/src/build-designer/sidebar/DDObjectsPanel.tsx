@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   RiArrowDownSLine,
   RiArrowRightSLine,
@@ -7,13 +7,22 @@ import {
 } from "@remixicon/react";
 
 import { useStore } from "@/store";
-import { getDDObjectIcon, isDDObjectSelectable, isDominoColorable } from "@/build-designer/object-types/registry";
+import { getDDObjectIcon, isDDObjectSelectable } from "@/build-designer/object-types/registry";
 import type { DDObjectId } from "@/build-designer/object-types/base";
 import DDObjectMenu from "./DDObjectMenu";
 import styles from "./DDObjectsPanel.module.css";
 
 // Indent applied per level of depth, in px.
 const INDENT = 14;
+
+/**
+ * How long after a click on a selected element's name renaming begins, in ms.
+ * Long enough for the second click of a double-click to arrive first and call
+ * it off, so a double-click opens Properties without a text box flashing up.
+ * Browsers don't tell a page the system's own double-click time; this matches
+ * Windows' default, the same delay File Explorer waits before renaming.
+ */
+const RENAME_DELAY_MS = 500;
 
 interface RowProps {
   ddObjectId: DDObjectId;
@@ -31,10 +40,25 @@ function ObjectRow({ ddObjectId, depth, onExportElement }: RowProps) {
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
   const selected = useStore((s) => s.selectedDDObjectId === ddObjectId);
   const selectDDObject = useStore((s) => s.selectDDObject);
-  const enterDominoColoring = useStore((s) => s.enterDominoColoring);
+  const openProperties = useStore((s) => s.openProperties);
+  const renameDDObject = useStore((s) => s.renameDDObject);
   const [expanded, setExpanded] = useState(true);
   // Anchor rect of the "more" button while its menu is open; null = closed.
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
+  // The name being typed while renaming in place, or null when not renaming.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  // Whether this row was already selected when the current click's button went
+  // down. Read at the click, by which time the click has selected it anyway.
+  const wasSelectedAtPressRef = useRef(false);
+  // The timer that will start renaming, while one is waiting to fire.
+  const renameTimerRef = useRef<number | null>(null);
+
+  const cancelPendingRename = () => {
+    if (renameTimerRef.current !== null) window.clearTimeout(renameTimerRef.current);
+    renameTimerRef.current = null;
+  };
+  // A timer left waiting when the row goes away would rename a row that is gone.
+  useEffect(() => cancelPendingRename, []);
 
   // A DDObject may be removed from the store while a parent still lists it.
   if (!ddObject) return null;
@@ -51,18 +75,49 @@ function ObjectRow({ ddObjectId, depth, onExportElement }: RowProps) {
   // which keep their own behaviour (same closest("button") guard the properties
   // dialog uses for its drag handle). Non-selectable types (the root plane) are
   // inert.
+  //
+  // A click on the name of a row that was *already* selected renames the
+  // element in place, as in a file manager: the first click selects, a later
+  // one renames. Renaming waits RENAME_DELAY_MS, so the second click of a
+  // double-click can call it off.
   const onRowClick = (e: MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("button")) return;
-    if (selectable) selectDDObject(ddObjectId);
+    const clickTarget = e.target as HTMLElement;
+    // The rename text box is inside the row; clicks in it are its own.
+    if (clickTarget.closest("button, input")) return;
+    if (!selectable) return;
+    selectDDObject(ddObjectId);
+
+    // e.detail counts the clicks in a quick series: 1 for a lone click.
+    const loneClickOnSelectedName =
+      e.detail === 1 && wasSelectedAtPressRef.current && !!clickTarget.closest("[data-element-name]");
+    if (!loneClickOnSelectedName) return;
+    cancelPendingRename();
+    renameTimerRef.current = window.setTimeout(() => {
+      renameTimerRef.current = null;
+      const s = useStore.getState();
+      // Only if the row is still the selected one, and the properties dialog
+      // isn't open: its Cancel puts back the whole element as the dialog found
+      // it, which would quietly undo a rename made meanwhile.
+      const stillSelected = s.selectedDDObjectId === ddObjectId;
+      const element = s.ddObjects[ddObjectId];
+      if (stillSelected && element && s.editingDDObjectId === null) setNameDraft(element.name);
+    }, RENAME_DELAY_MS);
   };
 
-  // Double-click a domino-colorable row to jump straight into domino coloring
-  // mode, mirroring the canvas's PickPlane double-click (SelectionTool.tsx).
-  // Only reachable while the sidebar is enabled, i.e. before entering the mode
-  // — the sidebar is disabled for its whole duration (Sidebar.tsx).
+  // Double-clicking a row opens the element's properties. Coloring its dominoes
+  // is a double-click on the element itself, on the canvas (SelectionTool.tsx's
+  // PickPlane), or a command on the row's menu.
   const onRowDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("button")) return;
-    if (isDominoColorable(ddObject)) enterDominoColoring(ddObjectId);
+    if ((e.target as HTMLElement).closest("button, input")) return;
+    // The first click of the pair may have started the wait to rename.
+    cancelPendingRename();
+    openProperties(ddObjectId);
+  };
+
+  // Ends renaming: Enter or clicking away keeps the new name, Escape doesn't.
+  const finishRename = (keep: boolean) => {
+    if (keep && nameDraft !== null) renameDDObject(ddObjectId, nameDraft);
+    setNameDraft(null);
   };
 
   return (
@@ -70,6 +125,9 @@ function ObjectRow({ ddObjectId, depth, onExportElement }: RowProps) {
       <div
         className={`${styles.row} ${selected ? styles.selected : ""}`}
         style={{ paddingLeft: depth * INDENT }}
+        onPointerDown={() => {
+          wasSelectedAtPressRef.current = selected;
+        }}
         onClick={onRowClick}
         onDoubleClick={onRowDoubleClick}
       >
@@ -90,7 +148,32 @@ function ObjectRow({ ddObjectId, depth, onExportElement }: RowProps) {
           <span className={styles.chevronSpacer} />
         )}
         <Icon size={16} className={styles.icon} />
-        <span className={styles.name}>{ddObject.name}</span>
+        {nameDraft === null ? (
+          // data-element-name marks the name for onRowClick, which renames only
+          // on a click that lands here.
+          <span className={styles.name} data-element-name="">
+            {ddObject.name}
+          </span>
+        ) : (
+          <input
+            className={styles.nameInput}
+            value={nameDraft}
+            autoFocus
+            // Puts the whole name under the cursor, ready to be typed over.
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onBlur={() => finishRename(true)}
+            onKeyDown={(e) => {
+              // Kept from the window-level keyboard handlers behind this —
+              // SelectionTool's Delete, which would delete the element, and
+              // the Build Designer's Ctrl chords (undo, copy, paste).
+              e.stopPropagation();
+              if (e.key === "Enter") finishRename(true);
+              else if (e.key === "Escape") finishRename(false);
+            }}
+            aria-label="Element name"
+          />
+        )}
         <button
           className={`${styles.more} ${menuAnchor ? styles.moreOpen : ""}`}
           onClick={openMenu}

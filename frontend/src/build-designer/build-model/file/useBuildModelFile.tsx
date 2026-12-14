@@ -9,7 +9,7 @@ import { pickFile } from "../../../utils/pickFile";
 import type { DDObjectId } from "../../object-types/base";
 import { buildModelForElement, importedTopLevelIds, newBuildModelHolding } from "../elementSubtree";
 import { saveWholeBuild, withUnusedDesignId } from "../storage/buildStorage";
-import type { BuildModel } from "../object-model";
+import { resolveActiveColorIds, type BuildModel } from "../object-model";
 import { BuildFileError, type BuildModelInPaletteNumbers, type BuildModelJsonKind } from "./buildModelJson";
 import { writeBuildModelJson } from "./writeBuildModelJson";
 import { readBuildModelJson, toInventoryNumbers } from "./readBuildModelJson";
@@ -144,8 +144,20 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
 
     // A build of its own. An element can't be a build by itself, so it
     // becomes a new build holding it.
-    const newBuild =
+    const newBuildWithAnyActiveColors =
       imported.kind === "build" ? importedBuildModel : newBuildModelHolding(importedBuildModel, topLevelIds);
+    // A build using no colors arrives with every color active ("all"). It is
+    // stored without being loaded, so that is turned into a list here, from the
+    // inventory as it is now — read afresh, since `appState` was read before
+    // the import's own colors were added — or a color added to the inventory
+    // later would wrongly be active in it too.
+    const newBuild = {
+      ...newBuildWithAnyActiveColors,
+      activeColorIds: resolveActiveColorIds(
+        newBuildWithAnyActiveColors.activeColorIds,
+        useStore.getState().inventoryEntries,
+      ),
+    };
     if (!appState.storageAvailable) {
       // With nowhere to store it, it is opened instead, so the import isn't lost.
       appState.loadBuildModel(newBuild);

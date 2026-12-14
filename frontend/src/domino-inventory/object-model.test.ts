@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  colorableInventoryEntries,
   createSeedInventory,
+  inactiveColorableInventoryEntries,
   isAlteredDefaultColor,
   newGdcid,
   normalizeGdcid,
@@ -21,6 +23,30 @@ describe("newGdcid", () => {
       expect(gdcid).toMatch(new RegExp(`^GDC[0-9a-z]{${RANDOM_GDCID_LENGTH}}$`));
       expect(normalizeGdcid(gdcid)).toBe(gdcid);
     }
+  });
+});
+
+describe("which colors an element can use", () => {
+  const inventory = createSeedInventory();
+  // The first default color's size, and every default color in it.
+  const formFactor = inventory[0].formFactor;
+  const sameSize = inventory.filter((entry) => entry.formFactor === formFactor);
+  // A build that has made its first two colors of that size active, plus a
+  // number for a color no longer in the inventory.
+  const deletedColorNumber = Math.max(...inventory.map((entry) => entry.numericId)) + 1;
+  const activeColorIds = [sameSize[0].numericId, sameSize[1].numericId, deletedColorNumber];
+
+  it("are the build's active colors in the element's size", () => {
+    expect(colorableInventoryEntries(inventory, formFactor, activeColorIds)).toEqual(sameSize.slice(0, 2));
+  });
+
+  it("leave the rest of that size as the inactive ones", () => {
+    expect(inactiveColorableInventoryEntries(inventory, formFactor, activeColorIds)).toEqual(sameSize.slice(2));
+  });
+
+  it("are none at all when the build has no active colors", () => {
+    expect(colorableInventoryEntries(inventory, formFactor, [])).toEqual([]);
+    expect(inactiveColorableInventoryEntries(inventory, formFactor, [])).toEqual(sameSize);
   });
 });
 
@@ -47,8 +73,8 @@ describe("the default colors' GDCIDs", () => {
     expect(red.gdcid).toBe("GDC2");
   });
 
-  it("stay with a default color changed only in name, count, shortcut, notes or switch", () => {
-    const renamed = { ...red, colorName: "Bright Red", available: 3, shortcut: "Q", notes: "x", active: false };
+  it("stay with a default color changed only in name, count, shortcut or notes", () => {
+    const renamed = { ...red, colorName: "Bright Red", available: 3, shortcut: "Q", notes: "x" };
     expect(isAlteredDefaultColor(renamed)).toBe(false);
     expect(withDefaultGdcidChecked(renamed).gdcid).toBe("GDC2");
   });

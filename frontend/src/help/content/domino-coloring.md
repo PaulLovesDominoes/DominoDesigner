@@ -5,7 +5,7 @@
 In this mode you can color dominoes and hide them from the build. This includes:
 
 -  Methods and shapes for selecting and de-selecting dominoes
--  Browsing all available (e.g. "active") domino colors from your inventory
+-  Browsing the domino colors from your inventory that this build uses (its "active" colors)
 -  Applying colors to selected dominoes
 -  Cut, Copy & paste of domino colors
    -  Including fun ways to tile domino color patterns
@@ -13,23 +13,56 @@ In this mode you can color dominoes and hide them from the build. This includes:
 -  The ability to "hide" or "unhide" dominoes from the build
     -  Hidden dominoes will not be included in the build output
 -  [Mapping an image](image-mapping) onto the dominoes to set their colors automatically
+-  Resizing the field without leaving the mode (see below)
 
 To leave domino coloring mode:
 
 -  Click the [Done] button at the top of the build plane window
     .  This saves all your edits
 -  Click [Cancel]
-    .  This abandons all your edits
+    .  This abandons all your edits, including any change to the field's size
     .  Note:  Cancel is un-doable! You will lose all your edits, permanently
+
+## Resizing the field
+
+To make the field bigger or smaller while coloring it, click the **Resize field** button in the
+toolbar. Handles appear around the field; drag one to add or remove rows or dominoes.
+
+-  While resizing, everything else is switched off: you can't select or color dominoes until you
+   finish. Undo and redo still work, and take back one resize at a time.
+-  Your colors are kept. If you shrink the field and then grow it again, the dominoes that come
+   back have the colors they had before.
+-  Press {{esc}} while dragging to put the field back as it was when you started that drag.
+-  When you're done, press {{esc}} or click anywhere outside the field.
+-  Changed your mind? Undo takes back one resize at a time.
 
 ## The sidebar of color swatches
 
-The sidebar shows all active domino colors from your inventory in the element's form factor — the
-inventory's **Size** column. A Lion field only offers your Lion colors, because those are the
-dominoes it will be built from. The same goes for the shortcut keys, and for pasting: a pattern
-copied from one form factor cannot be pasted onto an element of another.
+The sidebar shows the build's active domino colors from your inventory in the element's form
+factor — the inventory's **Size** column. A Lion field only offers your Lion colors, because those
+are the dominoes it will be built from. The same goes for the shortcut keys, and for pasting: a
+pattern copied from one form factor cannot be pasted onto an element of another.
 
 Note that each color swatch also contains a pop-up menu of options for selecting dominoes by color. See below for more information.
+
+### Active and inactive colors
+
+Each build has its own set of **active** colors: the ones its swatches offer. A new build starts
+with every color in your inventory active. A build imported from a file starts with the colors it
+uses, and adding elements from a file makes their colors active too.
+
+-  To put a color aside, choose **Make Inactive** from its swatch's menu. Dominoes already painted
+   that color keep it; the swatch just stops being offered.
+-  Below the swatches, under **Inactive Colors**, are the rest of this size's colors, dimmed.
+   Click one to make it active again.
+-  The **⋮** menu beside that heading changes many colors of this size at once:
+    -  **Activate All** makes every color active.
+    -  **Deactivate All** makes every color inactive.
+    -  **Activate Only In Use** keeps active just the colors your build's dominoes are painted with
+       right now, and makes the rest inactive.
+
+Which colors are active is kept with the build. It isn't part of undo, and it isn't written into
+an exported file.
 
 ### Setting domino colors - The Basic Method
 

@@ -13,7 +13,6 @@ Change them, delete them, or replace the whole list with your own.
 
 Each row is one kind of domino you own.
 
-- **Active** — whether this color is offered when you paint. See below.
 - **Available** — how many you have
 - **Color Name** — what you call it
 - **Color** — the swatch itself; click it to open the color picker
@@ -30,14 +29,14 @@ Click a column heading to sort by it, and click the same heading again to revers
 Sorting by **Color** walks the color wheel — blacks, whites and greys first, then the colors in
 rainbow order — which is usually a better way to find a color than its name.
 
-## Active and inactive colors
+## Which colors a build uses
 
-Only **active** colors appear as swatches when you color dominoes, and only active colors are used
-when mapping an image.
+The inventory doesn't decide which of its colors you paint with: each build does. A build has its
+own set of **active** colors, chosen in the color swatches while [coloring dominoes](domino-coloring),
+so two builds made from the same collection can offer different colors.
 
-An inactive row stays in the list, greyed out, and can be switched back on at any time. This is for
-colors you own but do not want in the build you are working on — switch them off rather than
-deleting them, and the rest of your list is unaffected.
+A new build starts with every color in the inventory active. A color you add to the inventory later
+is not active in the builds you already have, until you make it active there.
 
 ## Shortcuts
 
@@ -80,9 +79,10 @@ new to this build leaves every painted domino without its color, and the dialog 
 commit.
 
 You do not have to write the file yourself from scratch. Only the name and the count are required,
-column headings are matched loosely, and a row with no color value at all comes in grey and
-switched off, ready for you to pick its color in the app. A file with no **Size** column, such as
-one saved before sizes existed, brings every color in as Pro.
+column headings are matched loosely, and a row with no color value at all comes in grey, ready for
+you to pick its color in the app. A file with no **Size** column, such as one saved before sizes
+existed, brings every color in as Pro. An **Active** column, from a file saved before each build
+chose its own colors, is ignored.
 
 ## Counts are not enforced
 

@@ -333,7 +333,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
             </button>
             <button className={styles.item} onClick={runAndClose(deleteImage)} disabled={!image}>
               <RiDeleteBinLine size={ITEM_GLYPH_PX} />
-              Delete
+              Remove Image
             </button>
           </div>
         </>

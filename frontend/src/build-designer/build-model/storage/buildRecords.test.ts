@@ -48,6 +48,7 @@ function makeBuild(rows: Record<number, number[]>): BuildModel {
       [field.id]: field,
     },
     dominoColors: { [field.id]: colorsFor(field, rows) },
+    activeColorIds: [3, 4, 9],
   };
 }
 
@@ -63,6 +64,13 @@ describe("buildModelToRecords and recordsToBuildModel", () => {
     expect(readBack.rootId).toBe(build.rootId);
     expect(readBack.ddObjects).toEqual(build.ddObjects);
     expect(readBack.dominoColors).toEqual(build.dominoColors);
+    expect(readBack.activeColorIds).toEqual(build.activeColorIds);
+  });
+
+  it("read a build stored with every color active, or before builds had active colors, as all", () => {
+    const records = buildModelToRecords({ ...build, activeColorIds: "all" });
+    expect(records.build.activeColorIds).toBeUndefined();
+    expect(recordsToBuildModel(records).activeColorIds).toBe("all");
   });
 
   it("write one record per element, and colors only for an element that has some", () => {
@@ -104,22 +112,37 @@ describe("planBuildSave", () => {
       ["DDO-2", 4],
       ["DDO-3", 0],
     ]),
+    activeColorIds: [1, 2],
   };
   const countsAsSaved = (id: DDObjectId) => baseline.colorChangeCountById.get(id) ?? 0;
+  // The active colors as saved: the same array, so unchanged.
+  const savedColors = baseline.activeColorIds;
 
   it("writes everything for a build not saved before", () => {
-    const plan = planBuildSave(null, "design", ddObjects, countsAsSaved);
+    const plan = planBuildSave(null, "design", ddObjects, savedColors, countsAsSaved);
+    expect(plan.activeColorIdsChanged).toBe(true);
     expect(plan.changedElementIds.sort()).toEqual(["DDO-1", "DDO-2", "DDO-3"]);
     expect(plan.changedColorsIds.sort()).toEqual(["DDO-1", "DDO-2", "DDO-3"]);
   });
 
   it("writes everything when a different build has been loaded", () => {
-    const plan = planBuildSave(baseline, "another design", ddObjects, countsAsSaved);
+    const plan = planBuildSave(baseline, "another design", ddObjects, savedColors, countsAsSaved);
     expect(plan.changedElementIds).toHaveLength(3);
   });
 
   it("writes nothing when nothing changed", () => {
-    expect(planBuildSave(baseline, "design", ddObjects, countsAsSaved)).toEqual({
+    expect(planBuildSave(baseline, "design", ddObjects, savedColors, countsAsSaved)).toEqual({
+      activeColorIdsChanged: false,
+      changedElementIds: [],
+      changedColorsIds: [],
+      removedElementIds: [],
+    });
+  });
+
+  it("counts a change to the active colors as something to save", () => {
+    const plan = planBuildSave(baseline, "design", ddObjects, [1, 2, 3], countsAsSaved);
+    expect(plan).toEqual({
+      activeColorIdsChanged: true,
       changedElementIds: [],
       changedColorsIds: [],
       removedElementIds: [],
@@ -127,20 +150,41 @@ describe("planBuildSave", () => {
   });
 
   it("rewrites only the colors of an element whose colors changed", () => {
-    const plan = planBuildSave(baseline, "design", ddObjects, (id) => countsAsSaved(id) + (id === "DDO-3" ? 1 : 0));
-    expect(plan).toEqual({ changedElementIds: [], changedColorsIds: ["DDO-3"], removedElementIds: [] });
+    const plan = planBuildSave(
+      baseline,
+      "design",
+      ddObjects,
+      savedColors,
+      (id) => countsAsSaved(id) + (id === "DDO-3" ? 1 : 0),
+    );
+    expect(plan).toEqual({
+      activeColorIdsChanged: false,
+      changedElementIds: [],
+      changedColorsIds: ["DDO-3"],
+      removedElementIds: [],
+    });
   });
 
   it("rewrites a changed element along with its colors", () => {
     const moved = { ...fieldA, position: { x: 50, y: 50 } };
-    const plan = planBuildSave(baseline, "design", { ...ddObjects, "DDO-2": moved }, countsAsSaved);
-    expect(plan).toEqual({ changedElementIds: ["DDO-2"], changedColorsIds: ["DDO-2"], removedElementIds: [] });
+    const plan = planBuildSave(baseline, "design", { ...ddObjects, "DDO-2": moved }, savedColors, countsAsSaved);
+    expect(plan).toEqual({
+      activeColorIdsChanged: false,
+      changedElementIds: ["DDO-2"],
+      changedColorsIds: ["DDO-2"],
+      removedElementIds: [],
+    });
   });
 
   it("writes an added element and deletes a removed one", () => {
     const { "DDO-3": _removed, ...withoutFieldB } = ddObjects;
     const fieldC = makeField("DDO-4");
-    const plan = planBuildSave(baseline, "design", { ...withoutFieldB, "DDO-4": fieldC }, countsAsSaved);
-    expect(plan).toEqual({ changedElementIds: ["DDO-4"], changedColorsIds: ["DDO-4"], removedElementIds: ["DDO-3"] });
+    const plan = planBuildSave(baseline, "design", { ...withoutFieldB, "DDO-4": fieldC }, savedColors, countsAsSaved);
+    expect(plan).toEqual({
+      activeColorIdsChanged: false,
+      changedElementIds: ["DDO-4"],
+      changedColorsIds: ["DDO-4"],
+      removedElementIds: ["DDO-3"],
+    });
   });
 });

@@ -10,7 +10,8 @@ app's in-memory side of it.
 **Document state** is the design itself, everything a saved file must hold:
 - `designDescription`, `ddObjects` and `rootId` in this folder's slice (`appStoreSlice.ts`);
 - the domino colors, held in `dominoes/colorMemory.ts` because that store's arrays are changed in
-  place rather than copied (see the root CLAUDE.md's *State*).
+  place rather than copied (see the root CLAUDE.md's *State*);
+- `activeColorIds`, which inventory colors the build offers for coloring — see *Active colors*.
 
 `nextDDObjectNumber` lives in the slice too, but is not part of the document: the spec has no
 counters, so a load works it out afresh from the ids present.
@@ -45,6 +46,26 @@ palette against the inventory (spec §4.6, `file/matchPalette.ts`) belongs to th
 the file, and is done *before* the load. That is also why the color clipboard stays valid across a
 load: every design in the app refers to the one inventory, which belongs to the user rather than to
 any design.
+
+## Active colors
+
+**Which inventory colors a build offers is the build's, not the inventory's**: two builds made
+from one collection want different colors on hand. `activeColorIds` is a sorted list of inventory
+numbers in the slice, changed by `setColorActive`/`setAllColorsActive`/`activateOnlyColorsInUse` and **not undoable** — like
+an inventory edit, it changes no domino. Three decisions a fresh session could reverse:
+
+- **A color added to the inventory later is inactive in existing builds.** That is why the store
+  only ever holds a list, never "every color". The `"all"` form of `ActiveColorIds`
+  (`object-model.ts`) exists only on the way in — a new build, a stored record from before builds
+  had active colors, an import using no colors — because the code making those cannot read the
+  inventory. `loadBuildModel` resolves it against the inventory of that moment.
+- **It is stored in the browser but not written to files.** A file's colors are matched against
+  the *reader's* inventory (§4.6), so the sender's choice would mean nothing there. An import
+  instead makes active the colors it uses (`activeColorIdsForImport`), and `addElementsToBuild` adds
+  the incoming elements' colors to the build's.
+- **A build stored as "all" is written back as a list on opening** (`markOpenBuildAsSaved(false)`),
+  and the import path resolves "all" before `saveWholeBuild`, since that build is stored without
+  being loaded. Otherwise a color added to the inventory before the next save would join it.
 
 ## Loading resets everything except a named list
 
@@ -134,7 +155,7 @@ that a change rewrites only the elements it touched rather than the whole build.
 
 - **One record per build, per element, and per element's colors**, keyed by `designId` and
   `[designId, elementId]` (`buildRecords.ts`). The `builds` record carries copies of the name and
-  counts so Home can list builds without reading their elements.
+  counts so Home can list builds without reading their elements, and the build's active colors.
 - **An element is stored in the file's element form** (`writeElementJson`/`readElementJson`), not
   as a raw DDObject, so a stored build gets the same `typeVersion` upgrades a file does.
 - **There is no palette store.** Stored colors are inventory numbers, the inventory sits in the
@@ -142,7 +163,8 @@ that a change rewrites only the elements it touched rather than the whole build.
   is needed only once a build leaves this browser, in a file.
 - **`autosave.ts` finds what changed without diffing**: an element is rewritten when its DDObject
   is a different object from the last save (the store is copy-on-write), and its colors when
-  `colorMemory.ts`'s per-element change count has moved. A save waits for a pause, writes in one
+  `colorMemory.ts`'s per-element change count has moved; the active colors, when their array is a
+  different one. A save waits for a pause, writes in one
   transaction, and is skipped when nothing changed, so merely opening a build doesn't make it the
   most recently changed. It saves at once when the tab is hidden, before a load, and on leaving
   the designer.

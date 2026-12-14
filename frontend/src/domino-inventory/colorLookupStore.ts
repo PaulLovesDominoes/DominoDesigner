@@ -15,10 +15,10 @@ import type { InventoryEntry } from "./object-model";
  * DEFAULT_DOMINO_COLOR automatically (a lookup miss), with no separate
  * pruning step needed.
  *
- * Built from *every* entry, not just active ones — toggling a color
- * inactive stops it being offered for new assignments (DominoColorPanel
- * filters that), but shouldn't retroactively grey out dominoes already
- * painted with it.
+ * Built from *every* entry, not just a build's active ones — making a color
+ * inactive in a build stops it being offered for new assignments
+ * (colorableInventoryEntries), but shouldn't retroactively grey out dominoes
+ * already painted with it.
  */
 interface ColorLookupStore {
   /** Sparse, indexed by InventoryEntry.numericId. */

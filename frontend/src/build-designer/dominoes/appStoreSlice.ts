@@ -2,11 +2,17 @@ import type { StateCreator } from "zustand";
 
 import type { AppState } from "../../store";
 import type { DDObjectId } from "../object-types/base";
+import { getDominoCellId, type DDObject } from "../object-types/registry";
 import type { InventoryEntry, InventoryEntryId } from "../../domino-inventory/object-model";
 import { pushUndoEdit } from "../history/appStoreSlice";
 import { useDominoSelectionStore } from "./selectionStore";
 import { useDominoDataStore } from "./store";
 import { commitDominoColors } from "./colorWrites";
+import {
+  replaceDominoColorMemory,
+  useDominoColorMemoryStore,
+  type DominoColorsByCell,
+} from "./colorMemory";
 import {
   isHiddenColorId,
   withHiddenColorId,
@@ -263,19 +269,23 @@ export interface DominoColorSlice {
   cancelDominoStroke: () => void;
 
   // ---- Domino coloring mode's cancel snapshot ----
-  // The edited DDObject's whole colorIds column as of entering the mode, and the
-  // restore that puts it back (both no-ops outside the mode). This is what makes
-  // Cancel exact. Replaying the undo stack backwards cannot be: HISTORY_LIMIT
-  // drops entries off the front, so past that many in-mode edits the earliest
-  // ones are simply gone and the field would come back partly painted, with no
-  // indication anything was missed. A snapshot is immune to the cap by
-  // construction.
+  // The edited element as it was on entering the mode, and the restore that puts
+  // it back (both no-ops outside the mode). This is what makes Cancel exact.
+  // Replaying the undo stack backwards cannot be: HISTORY_LIMIT drops entries off
+  // the front, so past that many in-mode edits the earliest ones are simply gone
+  // and the field would come back partly painted, with no indication anything
+  // was missed. A snapshot is immune to the cap by construction.
   //
-  // Deliberately just this one column, because it is the only thing the mode can
-  // change today — a future in-mode feature that moves, adds or deletes dominoes
-  // must widen this to whatever else it touches, or Cancel silently stops being
-  // exact again.
-  dominoColoringSnapshot: Uint32Array | null;
+  // Two parts, because the mode can change two things: the colors, and — through
+  // Resize Field — the element's size, which renumbers its dominoes.
+  //  - `ddObject` is the element itself, written back if it was resized.
+  //  - `colorByCell` is a copy of its map in color memory (colorMemory.ts),
+  //    keyed by cell ids that mean the same domino whatever the size. A copy of
+  //    the live colors, one per domino in order, could not be laid back over a
+  //    field whose dominoes have since been renumbered.
+  // A future in-mode feature that changes anything else must widen this, or
+  // Cancel silently stops being exact again.
+  dominoColoringSnapshot: { ddObject: DDObject; colorByCell: DominoColorsByCell } | null;
   captureDominoColorSnapshot: (parentId: DDObjectId) => void;
   restoreDominoColorSnapshot: () => void;
 
@@ -519,32 +529,60 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   dominoColoringSnapshot: null,
   captureDominoColorSnapshot: (parentId) => {
-    const data = useDominoDataStore.getState().get(parentId);
-    // A plain copy of the live column: the SoA buffers are mutated in place, so
-    // holding the reference would snapshot nothing.
-    set({ dominoColoringSnapshot: data ? data.colorIds.slice() : null });
+    const ddObject = get().ddObjects[parentId];
+    if (!ddObject) {
+      set({ dominoColoringSnapshot: null });
+      return;
+    }
+    // Color memory holds every painted domino's color by cell id (it is kept in
+    // step with every color write), so a copy of its map is a copy of the
+    // colors. A copy, because the map itself goes on being changed in place.
+    const memory = useDominoColorMemoryStore.getState().get(parentId);
+    set({
+      dominoColoringSnapshot: {
+        ddObject,
+        colorByCell: new Map(memory?.colorByCell ?? []),
+      },
+    });
   },
   restoreDominoColorSnapshot: () => {
     const s = get();
     const parentId = s.dominoColoringId;
     const snapshot = s.dominoColoringSnapshot;
     if (!parentId || !snapshot) return;
+    const current = s.ddObjects[parentId];
+    if (!current) return;
+
+    // 1. The remembered colors go back to what they were, including those of
+    //    dominoes a shrink in the mode cut off.
+    replaceDominoColorMemory(current, snapshot.colorByCell);
+
+    // 2. The live dominoes, still laid out at the current size, are brought
+    //    into line with that memory: each takes its cell's remembered color, or
+    //    none. Through commitDominoColors like every other color write. The
+    //    operation it returns is dropped: a cancelled session records no
+    //    history, exactly as a cancelled properties dialog records none.
+    //
+    //    This has to happen even when step 3 then rebuilds the dominoes, because
+    //    a rebuild first takes the live colors back into memory — without this
+    //    it would take back the very colors being cancelled.
     const data = useDominoDataStore.getState().get(parentId);
-    if (!data) return;
+    const cellIdOf = getDominoCellId(current);
+    if (data && cellIdOf) {
+      const targets: [number, number][] = [];
+      // One target per live domino: its cell's color at entry, or unpainted.
+      for (let i = 0; i < data.count; i++) {
+        targets.push([i, snapshot.colorByCell.get(cellIdOf(i)) ?? 0]);
+      }
+      commitDominoColors(parentId, current, data, targets);
+    }
 
-    // min(): the snapshot spans the capacity it was taken at. Nothing can resize
-    // the field from inside the mode today, but a mismatch here must clip rather
-    // than read past either buffer.
-    const n = Math.min(snapshot.length, data.count);
-    const targets: [number, number][] = [];
-    for (let i = 0; i < n; i++) targets.push([i, snapshot[i]]);
-
-    // Through commitDominoColors like every other colour write, so the restore
-    // inherits the colorByCell sync — without it a later regenerate would
-    // repaint the very colors this just discarded. The operation it returns is
-    // dropped: a cancelled session records no history, exactly as a cancelled
-    // properties dialog records none.
-    commitDominoColors(parentId, s.ddObjects[parentId], data, targets);
+    // 3. A field resized in the mode goes back to its size at entry. Its
+    //    modeller then rebuilds the dominoes at that size, taking their colors
+    //    from the memory just restored.
+    if (current !== snapshot.ddObject) {
+      set({ ddObjects: { ...s.ddObjects, [parentId]: snapshot.ddObject } });
+    }
   },
 
   copySelectedDominoColors: () => {

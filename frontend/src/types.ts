@@ -52,3 +52,12 @@ export interface CameraApi {
    */
   frameDDObject: (id: string) => void;
 }
+
+/**
+ * A distance to move the view by, in mm, without changing the zoom. See
+ * store.ts's pendingCameraShift.
+ */
+export interface CameraShift {
+  x: number;
+  y: number;
+}

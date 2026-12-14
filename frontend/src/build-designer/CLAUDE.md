@@ -58,11 +58,26 @@ generic** — it manipulates any DDObject the registry reports as selectable-wit
 names no concrete type. It arms only for the Select tool with no dialog open, so it and
 `CreateByRegionTool` are mutually exclusive.
 
+**It also carries the build plane's own resize handles**, which behave differently from an
+element's in two ways:
+
+- **Nothing is written until the drag ends.** The plane is only outlined at its new size meanwhile
+  (with the size in the mode hint bar, through `buildPlaneDragSize`), and `resizeBuildPlane`
+  applies it on release. Writing live would make the view jump on every frame, for the reason
+  below.
+- **The plane's lower-left corner stays at 0,0**, since every position in a build is measured from
+  it. Growing or shrinking on the west or south side therefore moves every top-level element the
+  other way, each through its own `setBounds` (so a field's anchor, and with it its colors and
+  picture, goes along), and the camera pans by the same amount so nothing moves on screen. The
+  pan goes through `store.ts`'s `pendingCameraShift`, not the camera bridge, so it lands in the
+  same frame as the moved elements; see that field for why. The pure part is
+  `build-model/buildPlaneResize.ts`.
+
 ## Undo/redo
 
 `history/appStoreSlice.ts` holds a single unified `undoStack`/`redoStack` over a discriminated
 `Operation` union (`create` / `delete` / `transform` / `properties` / `addElements` /
-`dominoColors` / `imageMap`)
+`replaceDDObjects` / `dominoColors` / `imageMap`)
 — one stack for every change, not a stack per subsystem. Two independent histories can't preserve
 true chronological ordering without rebuilding one timeline anyway. (`structure-designer/` keeps a
 history of its own, for a different reason: it edits a different document. See its own CLAUDE.md.)
@@ -82,7 +97,9 @@ never itself a commit. The real commits are `saveProperties()` (covering both an
 a creation, branching on `creatingDDObjectId`, so a creation records the finished object as one
 `create` rather than a chain of edits) and `SelectionTool`'s `endDrag(false)` via `recordTransform`.
 `removeDDObject` is the exception, already atomic at both call sites, so it records directly, and
-so are `renameBuild` and `addElementsToBuild` (an import adding elements), each one step. Both
+so are `renameBuild`, `renameDDObject` (the sidebar's rename in place), `addElementsToBuild` (an import adding elements) and `resizeBuildPlane`,
+each one step. `resizeBuildPlane`'s `replaceDDObjects` entry also records how far it panned the
+camera, so undo and redo pan it back and forth with the elements. Both
 commit points diff before/after (`ddObjectsEqual`, a `JSON.stringify` comparison — cheap because it
 only runs at a commit) and push nothing when nothing changed. Cancel and Escape-mid-drag need no
 entries: nothing was pushed for a cancelled session, so there is nothing to invert.
@@ -126,11 +143,19 @@ restoring the field to its state at entry. `ModeHintBar` confirms first, and onl
 cannot be undone, which is literal: the in-mode history is truncated rather than inverted. Three
 load-bearing parts, each explained where it happens in `cancelDominoColoring` (`store.ts`):
 
-- **The colours come back from a snapshot taken on entry, never by replaying undo** until the
-  barrier refuses. Replaying falls short once more in-mode edits have been made than the stack
-  keeps, and leaves the field partly painted with nothing to say so.
+- **The colours and the element come back from a snapshot taken on entry, never by replaying
+  undo** until the barrier refuses. Replaying falls short once more in-mode edits have been made
+  than the stack keeps, and leaves the field partly painted with nothing to say so. The snapshot is
+  the element object plus a copy of its map in color memory, not the live colors, because Resize
+  Field can renumber the dominoes in between; see `restoreDominoColorSnapshot`.
 - **The picture and its target set are discarded too**, because a picture placed during the
   session is part of what Cancel takes back.
 - **The in-mode history is then thrown away rather than inverted.** That is sound only because the
-  colours and the picture are the only things the mode can change, and both have just been put
-  back by hand — which is what `enterDominoColoring`'s reset of `redoStack` secures.
+  colours, the element's size and the picture are the only things the mode can change, and all
+  three have just been put back by hand — which is what `enterDominoColoring`'s reset of
+  `redoStack` secures.
+
+**Resize Field has a barrier of its own** (`fieldResizeSession.undoBarrier`), and
+`activeUndoBarrier` is the one answer to which barrier applies: undo, and the Undo button, read
+it. Inside Resize Field, undo reaches back only to when resizing started, so it only ever takes
+back a size — the one change that sub-mode shows.

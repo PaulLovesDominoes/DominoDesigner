@@ -1,5 +1,4 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { RiCheckboxBlankLine, RiCheckboxCircleFill } from "@remixicon/react";
 
 import { parseNumber, sanitizeNumber } from "../components/PropertyFields";
 import styles from "./TableCells.module.css";
@@ -152,26 +151,5 @@ export function ColorCell({
         onChange={(e) => onChange(e.target.value.toLowerCase())}
       />
     </div>
-  );
-}
-
-export function ActiveToggleCell({
-  active,
-  onChange,
-}: {
-  active: boolean;
-  onChange: (active: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={active ? `${styles.activeToggle} ${styles.on}` : styles.activeToggle}
-      onClick={() => onChange(!active)}
-      aria-pressed={active}
-      aria-label={active ? "Mark inactive" : "Mark active"}
-      title={active ? "Active" : "Inactive"}
-    >
-      {active ? <RiCheckboxCircleFill size={18} /> : <RiCheckboxBlankLine size={18} />}
-    </button>
   );
 }

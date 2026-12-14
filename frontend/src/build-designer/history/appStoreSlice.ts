@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
 
 import type { AppState } from "../../store";
+import type { CameraShift } from "../../types";
 import type { DDObject } from "../object-types/registry";
 import type { DDObjectId } from "../object-types/base";
 import {
@@ -85,6 +86,23 @@ export type UndoEdit =
    * undoEditReferencesId), and come back with the elements.
    */
   | { kind: "addElements"; rootBefore: DDObject; rootAfter: DDObject; addedDDObjects: DDObject[] }
+  /**
+   * One step that rewrote several elements at once, each stored whole on both
+   * sides: the build plane resized from a handle, together with every element
+   * moved to stay where it was on it (build-model/buildPlaneResize.ts's
+   * resizedBuildPlane).
+   *
+   * `cameraShift` is how far, in mm, the step moved everything in the build's
+   * own coordinates. The camera was panned by that much when it happened, so
+   * nothing jumped on screen; undo pans back by it, and redo forward again, for
+   * the same reason.
+   */
+  | {
+      kind: "replaceDDObjects";
+      before: DDObject[];
+      after: DDObject[];
+      cameraShift: CameraShift;
+    }
   | {
       kind: "dominoColors";
       parentId: DDObjectId;
@@ -129,6 +147,25 @@ function imageMapsWith(
   if (!imageMaps[parentId]) return imageMaps;
   const next = { ...imageMaps };
   delete next[parentId];
+  return next;
+}
+
+/**
+ * `pending` (store.ts's pendingCameraShift) with a further (dx, dy) added.
+ * Added rather than replaced, in case a second step lands before the canvas
+ * has caught up with the first.
+ */
+export function withCameraShiftAdded(pending: CameraShift | null, dx: number, dy: number): CameraShift {
+  return { x: (pending?.x ?? 0) + dx, y: (pending?.y ?? 0) + dy };
+}
+
+/** The element table with each of `replacements` put in under its own id. */
+function withDDObjectsReplaced(
+  ddObjects: Record<DDObjectId, DDObject>,
+  replacements: readonly DDObject[],
+): Record<DDObjectId, DDObject> {
+  const next = { ...ddObjects };
+  for (const ddObject of replacements) next[ddObject.id] = ddObject;
   return next;
 }
 
@@ -193,6 +230,8 @@ export function undoEditReferencesId(op: UndoEdit, id: DDObjectId): boolean {
       return op.before.id === id || op.after.id === id;
     case "addElements":
       return op.rootBefore.id === id || op.addedDDObjects.some((d) => d.id === id);
+    case "replaceDDObjects":
+      return op.before.some((d) => d.id === id) || op.after.some((d) => d.id === id);
     case "dominoColors":
     case "imageMap":
       return op.parentId === id;
@@ -239,6 +278,19 @@ export interface HistorySlice {
   recordTransform: (before: DDObject, after: DDObject) => void;
 }
 
+/**
+ * The entry undo may not go below right now, or null for none. Inside Resize
+ * Field it is the entry on top when resizing started, so undo there takes back
+ * only sizes, which are the one thing that sub-mode shows changing; inside
+ * domino coloring mode otherwise it is dominoColoringUndoBarrier. undo() and the
+ * toolbar's Undo button both ask this, so the two can't disagree.
+ */
+export function activeUndoBarrier(
+  s: Pick<AppState, "fieldResizeSession" | "dominoColoringUndoBarrier">,
+): UndoEdit | null {
+  return s.fieldResizeSession ? s.fieldResizeSession.undoBarrier : s.dominoColoringUndoBarrier;
+}
+
 export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = (set, get) => ({
   undoStack: [],
   redoStack: [],
@@ -251,11 +303,10 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
     // stack against the barrier UndoEdit directly is what makes this immune to
     // HISTORY_LIMIT shifting every index out from under it; see the barrier's
     // own declaration. Shares one definition with ModeHintBar's "is there
-    // anything for Cancel to discard" so the two can't drift apart.
-    if (
-      s.dominoColoringUndoBarrier !== null &&
-      !hasUndoEditsSinceBarrier(s.undoStack, s.dominoColoringUndoBarrier)
-    ) {
+    // anything for Cancel to discard" so the two can't drift apart. Inside
+    // Resize Field the limit is that sub-mode's own (activeUndoBarrier).
+    const barrier = activeUndoBarrier(s);
+    if (barrier !== null && !hasUndoEditsSinceBarrier(s.undoStack, barrier)) {
       return;
     }
     const op = s.undoStack[s.undoStack.length - 1];
@@ -321,6 +372,15 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
         });
         break;
       }
+      case "replaceDDObjects":
+        set({
+          ddObjects: withDDObjectsReplaced(s.ddObjects, op.before),
+          undoStack,
+          redoStack,
+          // Moves the view back with the elements, so they stay put on screen.
+          pendingCameraShift: withCameraShiftAdded(s.pendingCameraShift, -op.cameraShift.x, -op.cameraShift.y),
+        });
+        break;
       case "dominoColors": {
         const data = useDominoDataStore.getState().get(op.parentId);
         if (data) {
@@ -412,6 +472,14 @@ export const createHistorySlice: StateCreator<AppState, [], [], HistorySlice> = 
         set({ ddObjects, undoStack, redoStack, selectedDDObjectId: null });
         break;
       }
+      case "replaceDDObjects":
+        set({
+          ddObjects: withDDObjectsReplaced(s.ddObjects, op.after),
+          undoStack,
+          redoStack,
+          pendingCameraShift: withCameraShiftAdded(s.pendingCameraShift, op.cameraShift.x, op.cameraShift.y),
+        });
+        break;
       case "dominoColors": {
         const data = useDominoDataStore.getState().get(op.parentId);
         if (data) {

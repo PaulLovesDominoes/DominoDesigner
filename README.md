@@ -112,7 +112,7 @@ bundle that no longer exists.
 ### Two main screens
 
 - **Domino Inventory** screen — a catalog of the domino colors available to build with (color,
-  material, finish, brand, shortcut, stock count), each toggleable active/inactive.
+  material, finish, brand, shortcut, stock count). Each build chooses which of them are active.
 - **Designer** — a 2D three.js canvas (1 unit = 1 mm) showing the build plane, with
   mouse-wheel (and toolbar button) zoom and right-drag pan. The build's contents are a hierarchy of **DDObjects**
   rooted at the build plane, shown in a left sidebar as a live tree (type icon + name) that

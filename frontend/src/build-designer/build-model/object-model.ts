@@ -1,6 +1,8 @@
-import { createDDObject, type DDObject } from "../object-types/registry";
+import { createDDObject, getDominoColorStorage, type DDObject } from "../object-types/registry";
 import type { DDObjectId } from "../object-types/base";
 import type { ReadonlyDominoColorsByCell } from "../dominoes/colorMemory";
+import { withoutHiddenColorId } from "../dominoes/object-model";
+import type { InventoryEntry } from "../../domino-inventory/object-model";
 
 /**
  * Who and what a design is, as opposed to what is in it — the spec's
@@ -66,6 +68,104 @@ export interface BuildModel {
    * the colors as runs leaves those out, so they are not saved.
    */
   dominoColors: Record<DDObjectId, ReadonlyDominoColorsByCell>;
+  /**
+   * Which inventory colors this build offers for coloring (its *active*
+   * colors), as inventory numbers. See ActiveColorIds for the "all" form.
+   *
+   * It belongs to the build rather than the inventory because two builds
+   * picked from one domino collection want different colors on hand. It is
+   * kept in browser storage with the build, but is not written into files: a
+   * file's colors are matched against whoever opens it's own inventory, so its
+   * sender's choice would mean nothing there (see activeColorIdsForImport).
+   */
+  activeColorIds: ActiveColorIds;
+}
+
+/**
+ * A build's active colors: a list of inventory numbers, or "all" for every
+ * color in the inventory.
+ *
+ * "all" exists only on the way into the app — a new build, a build stored
+ * before builds had their own active colors, or an imported one that uses no
+ * colors — because the code making those cannot read the inventory. Loading
+ * turns it into the list (resolveActiveColorIds), so the store only ever holds
+ * a list. That matters: a color added to the inventory afterwards must *not*
+ * become active in builds that already exist.
+ */
+export type ActiveColorIds = readonly number[] | "all";
+
+/**
+ * Every inventory number the dominoes in `dominoColors` are painted with,
+ * sorted and each listed once. A hidden domino counts for the color under its
+ * hidden flag; unpainted dominoes (0) count for nothing.
+ */
+export function colorIdsUsedIn(dominoColors: Record<DDObjectId, ReadonlyDominoColorsByCell>): number[] {
+  const usedColorIds = new Set<number>();
+  // Each element's colors, then each painted domino in it.
+  for (const colorByCell of Object.values(dominoColors)) {
+    for (const colorId of colorByCell.values()) {
+      const inventoryNumber = withoutHiddenColorId(colorId);
+      if (inventoryNumber !== 0) usedColorIds.add(inventoryNumber);
+    }
+  }
+  return [...usedColorIds].sort((first, second) => first - second);
+}
+
+/**
+ * Every inventory number the build's *current* dominoes are painted with,
+ * sorted and each listed once — the colors "in use". Unlike colorIdsUsedIn,
+ * this leaves out the colors color memory still remembers for dominoes a
+ * shrink cut off, which are not on the build plane and are not saved. Each
+ * element's dominoes are read through its type's color runs, the same walk a
+ * save makes. A hidden domino counts for the color under its hidden flag, as
+ * unhiding it brings that color back.
+ */
+export function colorIdsOnCurrentDominoes(
+  ddObjects: Record<DDObjectId, DDObject>,
+  dominoColors: Record<DDObjectId, ReadonlyDominoColorsByCell>,
+): number[] {
+  const usedColorIds = new Set<number>();
+  // Each element with colors, then each run of its current dominoes, then
+  // each domino in the run.
+  for (const [elementId, colorByCell] of Object.entries(dominoColors)) {
+    const ddObject = ddObjects[elementId];
+    const colorStorage = ddObject && getDominoColorStorage(ddObject);
+    if (!colorStorage) continue;
+    colorStorage.readColorRuns(colorByCell, (_dimensionsIndex, colors, count) => {
+      for (let k = 0; k < count; k++) {
+        const inventoryNumber = withoutHiddenColorId(colors[k]);
+        if (inventoryNumber !== 0) usedColorIds.add(inventoryNumber);
+      }
+    });
+  }
+  return [...usedColorIds].sort((first, second) => first - second);
+}
+
+/**
+ * The active colors of a build arriving from a file: the colors it uses, so the
+ * swatch panel offers exactly what the sender painted with — or every color,
+ * when it uses none and there is nothing to go on.
+ */
+export function activeColorIdsForImport(
+  dominoColors: Record<DDObjectId, ReadonlyDominoColorsByCell>,
+): ActiveColorIds {
+  const usedColorIds = colorIdsUsedIn(dominoColors);
+  return usedColorIds.length > 0 ? usedColorIds : "all";
+}
+
+/**
+ * Turns "all" into the list of every inventory number in `inventoryEntries`,
+ * and a list into a sorted copy of itself. A number for a color no longer in
+ * the inventory is kept: it does no harm, and the color may come back with an
+ * inventory upload that keeps its number.
+ */
+export function resolveActiveColorIds(
+  activeColorIds: ActiveColorIds,
+  inventoryEntries: readonly InventoryEntry[],
+): number[] {
+  const resolvedColorIds =
+    activeColorIds === "all" ? inventoryEntries.map((entry) => entry.numericId) : [...activeColorIds];
+  return resolvedColorIds.sort((first, second) => first - second);
 }
 
 // The spec allows 10–12 characters; the longest is used, since the id is also
@@ -114,6 +214,7 @@ export function nextDDObjectNumberFor(ddObjects: Record<DDObjectId, DDObject>): 
  * A brand-new, empty design: a single build plane (DDO-1) with nothing on it,
  * no colors, and a description with a fresh id. What the app starts with, and
  * what "new design" loads. The build's name is the plane's default name.
+ * Every inventory color is active, which the load resolves into a list.
  */
 export function createEmptyBuildModel(): BuildModel {
   const root = createDDObject("buildPlane", "DDO-1");
@@ -128,5 +229,6 @@ export function createEmptyBuildModel(): BuildModel {
     ddObjects: { [root.id]: root },
     rootId: root.id,
     dominoColors: {},
+    activeColorIds: "all",
   };
 }

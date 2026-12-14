@@ -40,10 +40,18 @@ export interface SavedBuildBaseline {
   ddObjectById: ReadonlyMap<DDObjectId, DDObject>;
   /** Each element's color change count when last saved. */
   colorChangeCountById: ReadonlyMap<DDObjectId, number>;
+  /** The build's active colors as last saved: the very array, compared by identity. */
+  activeColorIds: readonly number[];
 }
 
 /** Which records a save must write or delete. */
 export interface BuildSavePlan {
+  /**
+   * Whether the build's active colors have changed. They live in the build's
+   * own record, which every save rewrites anyway, so this only stops a save
+   * that changes nothing else from being skipped.
+   */
+  activeColorIdsChanged: boolean;
   /** Elements whose own record is rewritten. */
   changedElementIds: DDObjectId[];
   /** Elements whose colors record is rewritten (or deleted, if they no longer have colors). */
@@ -63,11 +71,17 @@ export function planBuildSave(
   baseline: SavedBuildBaseline | null,
   designId: string,
   ddObjects: Readonly<Record<DDObjectId, DDObject>>,
+  activeColorIds: readonly number[],
   colorChangeCountOfElement: (ddObjectId: DDObjectId) => number,
 ): BuildSavePlan {
   const allIds = Object.keys(ddObjects);
   if (!baseline || baseline.designId !== designId) {
-    return { changedElementIds: allIds, changedColorsIds: allIds, removedElementIds: [] };
+    return {
+      activeColorIdsChanged: true,
+      changedElementIds: allIds,
+      changedColorsIds: allIds,
+      removedElementIds: [],
+    };
   }
 
   const changedElementIds: DDObjectId[] = [];
@@ -90,7 +104,14 @@ export function planBuildSave(
     if (!ddObjects[id]) removedElementIds.push(id);
   }
 
-  return { changedElementIds, changedColorsIds, removedElementIds };
+  return {
+    // Every change to the list makes a new array (the store is copy-on-write),
+    // so comparing the arrays themselves is enough.
+    activeColorIdsChanged: baseline.activeColorIds !== activeColorIds,
+    changedElementIds,
+    changedColorsIds,
+    removedElementIds,
+  };
 }
 
 // ── The running autosave ──
@@ -109,10 +130,11 @@ let saveChain: Promise<void> = Promise.resolve();
  * for the same loading-order reason as the other init functions there.
  */
 export function initBuildAutosave(): void {
-  // A change to the elements, or a different build loaded.
+  // A change to the elements or the active colors, or a different build loaded.
   useStore.subscribe((state, previousState) => {
     if (
       state.ddObjects !== previousState.ddObjects ||
+      state.activeColorIds !== previousState.activeColorIds ||
       state.rootId !== previousState.rootId ||
       state.designDescription.id !== previousState.designDescription.id
     ) {
@@ -131,9 +153,22 @@ export function initBuildAutosave(): void {
 /**
  * Records the build on screen as already saved, as it is now — for a build
  * just opened from storage, so that opening it doesn't write it all back again.
+ *
+ * `activeColorIdsStored` is false for a build stored before builds had their
+ * own active colors: loading gave it every color in the inventory, and that
+ * list must be written now, or a color added to the inventory before the next
+ * change would wrongly join it when the build is next opened.
  */
-export function markOpenBuildAsSaved(): void {
-  savedBaseline = currentBaseline();
+export function markOpenBuildAsSaved(activeColorIdsStored: boolean): void {
+  const baseline = currentBaseline();
+  if (activeColorIdsStored) {
+    savedBaseline = baseline;
+    return;
+  }
+  // A new empty array is never the store's own, so the next save sees the
+  // active colors as changed and writes them.
+  savedBaseline = { ...baseline, activeColorIds: [] };
+  scheduleBuildSave();
 }
 
 /**
@@ -165,13 +200,14 @@ export function scheduleBuildSave(): void {
 
 /** The open build as it stands, as a baseline. */
 function currentBaseline(): SavedBuildBaseline {
-  const { designDescription, ddObjects } = useStore.getState();
+  const { designDescription, ddObjects, activeColorIds } = useStore.getState();
   const colorChangeCountById = new Map<DDObjectId, number>();
   for (const id of Object.keys(ddObjects)) colorChangeCountById.set(id, colorChangeCountOf(id));
   return {
     designId: designDescription.id,
     ddObjectById: new Map(Object.entries(ddObjects)),
     colorChangeCountById,
+    activeColorIds,
   };
 }
 
@@ -183,14 +219,15 @@ async function saveOpenBuild(): Promise<void> {
   // Everything is read now, before the first wait, so the save describes one
   // moment; a change arriving while it is being written schedules another.
   const state = useStore.getState();
-  const { designDescription, ddObjects, rootId } = state;
+  const { designDescription, ddObjects, rootId, activeColorIds } = state;
   const designId = designDescription.id;
   const baselineAfterSave = currentBaseline();
-  const plan = planBuildSave(savedBaseline, designId, ddObjects, colorChangeCountOf);
+  const plan = planBuildSave(savedBaseline, designId, ddObjects, activeColorIds, colorChangeCountOf);
   // Nothing to write — opening a stored build schedules a save, for instance —
   // so the build's `updated` stays when it last really changed.
   if (
     savedBaseline?.designId === designId &&
+    !plan.activeColorIdsChanged &&
     plan.changedElementIds.length === 0 &&
     plan.changedColorsIds.length === 0 &&
     plan.removedElementIds.length === 0
@@ -199,7 +236,7 @@ async function saveOpenBuild(): Promise<void> {
   }
 
   const updated = new Date().toISOString();
-  const buildRecord = buildRecordFor({ ...designDescription, updated }, ddObjects, rootId);
+  const buildRecord = buildRecordFor({ ...designDescription, updated }, ddObjects, rootId, activeColorIds);
   const elementRecords = plan.changedElementIds.map((id) => elementRecordFor(designId, ddObjects[id]));
   // Each changed element's colors: a record if it has any, otherwise its old
   // record (if there was one) is deleted.

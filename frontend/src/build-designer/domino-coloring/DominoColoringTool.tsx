@@ -236,16 +236,17 @@ function rectFromIndices(
 
 /**
  * The inventory colours the shortcut keys may pick for the element being
- * coloured: active, and in its form factor. Read from the store at the moment of
- * the keypress, like everything else in the keyboard handler. The swatch panel
- * offers the same set through dominoSwatches, so a key can never pick a colour
- * the panel does not show.
+ * coloured: active in the build, and in its form factor. Read from the store at
+ * the moment of the keypress, like everything else in the keyboard handler. The
+ * swatch panel offers the same set through dominoSwatches, so a key can never
+ * pick a colour the panel does not show — an inactive colour, listed dimmed, is
+ * not offered to the keys.
  */
 function colorableEntriesNow() {
   const s = useStore.getState();
   const edited = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
   return edited
-    ? colorableInventoryEntries(s.inventoryEntries, getDominoFormFactor(edited))
+    ? colorableInventoryEntries(s.inventoryEntries, getDominoFormFactor(edited), s.activeColorIds)
     : [];
 }
 
@@ -420,17 +421,20 @@ export default function DominoColoringTool() {
   const shapeSelectId = useStore((s) => s.dominoShapeSelectId);
   const shapeDefinition = shapeSelectId ? getShapeSelect(shapeSelectId) : undefined;
 
-  // The two image sub-modes, either of which takes the canvas away from this
-  // tool entirely: while one is on, this draws only the mode outline and handles
-  // no input at all. See the early return below.
+  // The three sub-modes, any of which takes the canvas away from this tool
+  // entirely: while one is on, this draws only the mode outline and handles no
+  // input at all. See the early return below.
   //
   // They take it for different reasons. Image mapping is a whole mode of its own
   // and switches every domino tool off. Resize and Move is smaller but needs the
   // presses: it is ImageTransformTool that must receive them, and only one of
-  // the two can, since both cover the canvas at the same height.
+  // the two can, since both cover the canvas at the same height. Resize Field
+  // is both: it switches everything else off, and FieldResizeTool needs the
+  // presses for its handles.
   const imageMapActive = useStore((s) => s.imageMapActive);
   const imageTransformActive = useStore((s) => s.imageTransformActive);
-  const imageOwnsCanvas = imageMapActive || imageTransformActive;
+  const fieldResizing = useStore((s) => s.fieldResizeSession !== null);
+  const subModeOwnsCanvas = imageMapActive || imageTransformActive || fieldResizing;
 
   // Which paint brush is armed, if any, and how big its nib currently is. Both
   // primitives, so no useShallow needed, and the definition is resolved outside
@@ -645,7 +649,7 @@ export default function DominoColoringTool() {
   // handler reads fresh state imperatively (getState()), so dominoColoringId is
   // the only thing that needs to be a dependency.
   useEffect(() => {
-    if (!dominoColoringId || imageOwnsCanvas) return;
+    if (!dominoColoringId || subModeOwnsCanvas) return;
 
     /**
      * Picks a swatch from the keyboard, and makes its button look pressed for a
@@ -896,22 +900,23 @@ export default function DominoColoringTool() {
       window.clearTimeout(swatchPressTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dominoColoringId, imageOwnsCanvas]);
+  }, [dominoColoringId, subModeOwnsCanvas]);
 
   if (!dominoColoringId || !fieldBounds || !rootBounds) return null;
 
-  // Either image sub-mode owns the canvas for as long as it is on, so this tool
-  // keeps only the frame round the element being edited and gives up everything
-  // else — no catch plane, no rubber band, no shape or brush preview.
+  // A sub-mode owns the canvas for as long as it is on, so this tool keeps only
+  // the frame round the element being edited and gives up everything else — no
+  // catch plane, no rubber band, no shape or brush preview.
   //
   // Dropping the catch plane is what hands pointer events cleanly to
-  // ImageTransformTool: the one-catch-plane rule this file documents holds
-  // because the two are never mounted at the same time, rather than being broken
-  // by a second plane competing for the same pointerdown. Note the picture is
-  // drawn in plenty of situations this test does not catch — showing one no
-  // longer means giving up the canvas, which is the whole point of tracing —
-  // and in those this tool carries on exactly as if there were no picture.
-  if (imageOwnsCanvas) {
+  // ImageTransformTool or FieldResizeTool: the one-catch-plane rule this file
+  // documents holds because two are never mounted at the same time, rather than
+  // being broken by a second plane competing for the same pointerdown. Note the
+  // picture is drawn in plenty of situations this test does not catch — showing
+  // one no longer means giving up the canvas, which is the whole point of
+  // tracing — and in those this tool carries on exactly as if there were no
+  // picture.
+  if (subModeOwnsCanvas) {
     if (!outlineRect) return null;
     return (
       <lineSegments

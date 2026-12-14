@@ -95,18 +95,3 @@
   border: none;
   border-radius: 3px;
 }
-
-.activeToggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  background: none;
-  border: none;
-  color: var(--color-text-dim);
-  cursor: pointer;
-}
-
-.activeToggle.on {
-  color: #4caf50;
-}

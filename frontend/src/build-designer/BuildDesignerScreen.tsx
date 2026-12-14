@@ -43,6 +43,14 @@ export default function BuildDesignerScreen() {
       if (s.editingDDObjectId !== null) return;
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
+      // Resize Field switches everything in domino coloring mode off but undo
+      // and redo, so the clipboard, select-all and the picture shortcut are
+      // swallowed here. preventDefault too, or Ctrl+A would fall through to the
+      // browser and select the page.
+      if (s.fieldResizeSession && ["c", "x", "v", "a", "i"].includes(key)) {
+        e.preventDefault();
+        return;
+      }
       if (key === "z" && !e.shiftKey) {
         e.preventDefault();
         useStore.getState().undo();

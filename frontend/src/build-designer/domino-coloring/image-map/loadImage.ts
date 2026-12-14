@@ -59,6 +59,9 @@ export async function loadImageForElement(ddObjectId: DDObjectId): Promise<void>
     // explains why the other order would lose the replaced picture's pixels.
     store.recordImageMapChange(ddObjectId, before, after);
     store.setImageMap(ddObjectId, after);
+    // Straight into Resize and Move: the first thing anyone does with a new
+    // picture is line it up, so its grips are there without a trip to the menu.
+    store.setImageTransformActive(true);
   } catch (error) {
     useStore.getState().setImageMapMessage((error as Error).message);
   }

@@ -25,7 +25,7 @@ import {
   withHiddenColorId,
   withoutHiddenColorId,
 } from "../../dominoes/object-model";
-import type { BuildModel, DesignDescription } from "../object-model";
+import { activeColorIdsForImport, type BuildModel, type DesignDescription } from "../object-model";
 import {
   BUILD_MODEL_FORMAT,
   BUILT_IN_TYPE_PREFIX,
@@ -123,6 +123,8 @@ export function toInventoryNumbers(
     ddObjects: buildModel.ddObjects,
     rootId: buildModel.rootId,
     dominoColors,
+    // A file carries no active colors: the colors it uses become the active ones.
+    activeColorIds: activeColorIdsForImport(dominoColors),
   };
 }
 

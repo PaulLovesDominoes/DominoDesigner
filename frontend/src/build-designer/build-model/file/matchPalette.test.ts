@@ -24,7 +24,6 @@ function makeInventoryEntry(numericId: number, fields: Partial<InventoryEntry> =
     id: `INV-${numericId}` as InventoryEntryId,
     numericId,
     gdcid: `GDCtest${numericId}`,
-    active: true,
     colorName: `Color ${numericId}`,
     color: "#808080",
     formFactor: "dd:pro",
@@ -83,14 +82,14 @@ const proposeForOnePaletteEntry = (paletteEntry: BuildModelJsonPaletteEntry, inv
 // ── Proposing ──
 
 describe("proposeInventoryEntriesForAllPaletteColors", () => {
-  it("matches the same GDCID first, even an inactive inventory entry of another hex and name", () => {
+  it("matches the same GDCID first, even an inventory entry of another hex, name and finish", () => {
     const inventoryEntries = [
       makeInventoryEntry(1, { color: "#e80000" }),
-      makeInventoryEntry(2, { gdcid: "GDCmine", active: false }),
+      makeInventoryEntry(2, { gdcid: "GDCmine", finish: "dd:metallic" }),
     ];
     const inventoryProposal = proposeForOnePaletteEntry(makePaletteEntry({ gdcid: "GDCmine" }), inventoryEntries);
     expect(inventoryProposal).toMatchObject({ matchReason: "gdcid", proposedInventoryNumber: 2 });
-    // An inactive match isn't among the ordinary selectable entries, so it is put first.
+    // A match of another finish isn't among the ordinary selectable entries, so it is put first.
     expect(inventoryProposal.selectableInventoryEntries[0].numericId).toBe(2);
   });
 
@@ -111,11 +110,6 @@ describe("proposeInventoryEntriesForAllPaletteColors", () => {
 
   it("requires the same finish", () => {
     const inventoryEntries = [makeInventoryEntry(1, { color: "#e80000", finish: "dd:metallic" })];
-    expect(proposeForOnePaletteEntry(makePaletteEntry(), inventoryEntries).matchReason).toBe("new");
-  });
-
-  it("doesn't match an inactive inventory entry except by GDCID", () => {
-    const inventoryEntries = [makeInventoryEntry(1, { color: "#e80000", active: false })];
     expect(proposeForOnePaletteEntry(makePaletteEntry(), inventoryEntries).matchReason).toBe("new");
   });
 
@@ -263,7 +257,6 @@ describe("buildImportPlan", () => {
         id: "INV-50",
         numericId: 50,
         gdcid: "GDCtheirs",
-        active: true,
         colorName: "Cyan",
         color: "#00ffff",
         formFactor: "dd:pro",

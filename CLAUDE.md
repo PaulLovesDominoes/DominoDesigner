@@ -142,9 +142,10 @@ These are load-bearing for correctness and are easy to get backwards:
   code and the build model format say `formFactor` for *which kind* of domino, and keep "size" for its
   measurements in mm; on screen the same thing is called "Size" (the inventory) or "Domino Size"
   (a field's dialog), because "form factor" means nothing to most builders.
-- **An inventory color belongs to one form factor, and an element is colored only from its own.**
-  `colorableInventoryEntries` (`domino-inventory/object-model.ts`) is the one filter every
-  coloring route reads. An element's form factor is chosen when it is created and cannot be
+- **An inventory color belongs to one form factor, and an element is colored only from its own,
+  and only from the build's active colors.** `colorableInventoryEntries`
+  (`domino-inventory/object-model.ts`) is the one filter every coloring route reads. Which colors
+  are active is the build's to say (`activeColorIds`), not the inventory's. An element's form factor is chosen when it is created and cannot be
   changed afterwards, since its colors would then mean nothing.
 
 ## Architecture

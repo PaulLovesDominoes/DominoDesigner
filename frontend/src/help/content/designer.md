@@ -16,7 +16,7 @@ This is the page where you can edit your overall domino build:
     -  Currently, the only element available is a domino field
 - You can modify elements:  Move, resize, delete
 - Double-click an element to edit its domino colors
-    -  Do this by double clicking the element either on the sidebar or in the build
+    -  Do this by double clicking the element on the build plane
     -  For more information go to [Coloring Dominoes](domino-coloring)
 
 Display controls available in the Build Designer:
@@ -33,6 +33,9 @@ Display controls available in the Build Designer:
 
 The sidebar shows a list of all elements in your build.
 
+- Click an element's name to select it. Click the name again, once it is selected, to rename it
+  in place: type the new name and press Enter, or {{esc}} to leave the name as it was
+- Double-click an element to open its Properties
 - Hover over an element in the sidebar to see a three-dot menu
     - Use this menu to delete the element or edit its properties
     - For an element that holds dominoes, this menu also prints its
@@ -44,11 +47,16 @@ The build plane is the floor space of your build. It can hold multiple elements,
 
 The top line of the sidebar is your build's name. Click it to rename the build.
 
-You can edit the size of the build plane by:
+You can change the size of the build plane in two ways:
 
-1. Clicking on the three-dot menu to the right of the build's name, at the top of the sidebar
-2. Select "Properties"
-3. Specify the new size of the build plane
+- Click-drag one of the grey squares at its corners and edges. While you drag, the bar above the
+  build plane shows its new width, height and area, and {{esc}} cancels. The build plane can't be
+  made smaller than the elements on it, and growing it to the left or downwards leaves your
+  elements where they are.
+- Or, to type in an exact size:
+    1. Click on the three-dot menu to the right of the build's name, at the top of the sidebar
+    2. Select "Properties"
+    3. Specify the new size of the build plane
 
 ## Export and import
 
@@ -84,9 +92,8 @@ Once the element is selected, you can:
 
 ## Editing domino colors
 
-Double-click on an element to edit its colors.
-
-You can double-click on the element on the build plane, or in the element list sidebar.
+Double-click on an element on the build plane to edit its colors. (Double-clicking an element in
+the sidebar's list opens its Properties instead.)
 
 ---
 

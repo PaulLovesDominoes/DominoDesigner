@@ -48,7 +48,73 @@ export const roundDisplay = (value: number, unit: LengthUnit) => {
   return Math.round(value * factor) / factor;
 };
 
-export const roundMmToDisplayToMm = (value: number, unit: LengthUnit) => {
+/** The finest fraction of an inch formatLength shows, as the number of parts an inch is split into. */
+const INCH_FRACTION_PARTS = 8;
+const INCHES_PER_FOOT = 12;
+
+/** The greatest common divisor of two whole numbers, for putting a fraction in its lowest terms. */
+function greatestCommonDivisor(first: number, second: number): number {
+  return second === 0 ? first : greatestCommonDivisor(second, first % second);
+}
+
+/**
+ * A count of fractional inch parts written as whole inches and a fraction in
+ * lowest terms: with eighths, 27 parts is `3 3/8`, 28 is `3 1/2`, 24 is `3`.
+ */
+function wholeAndFractionalInches(inchParts: number): string {
+  const wholeInches = Math.floor(inchParts / INCH_FRACTION_PARTS);
+  const leftoverParts = inchParts % INCH_FRACTION_PARTS;
+  if (leftoverParts === 0) return `${wholeInches}`;
+  const divisor = greatestCommonDivisor(leftoverParts, INCH_FRACTION_PARTS);
+  const fraction = `${leftoverParts / divisor}/${INCH_FRACTION_PARTS / divisor}`;
+  return wholeInches === 0 ? fraction : `${wholeInches} ${fraction}`;
+}
+
+/**
+ * A length for reading rather than editing, written the way a builder working
+ * in `unit` would write it:
+ *
+ * - metres to the centimetre, always with both decimals (`2.40 m`), so the
+ *   figure doesn't change width as it is dragged;
+ * - feet as feet, inches and a fraction of an inch (`7' 3 1/2"`);
+ * - inches as inches and a fraction (`87 3/8"`);
+ * - millimetres whole (`2400 mm`).
+ *
+ * The fraction is to the nearest INCH_FRACTION_PARTS-th of an inch, in lowest
+ * terms. Feet and inches are rounded to it before being split up, so a length
+ * a hair under a whole foot reads `8' 0"` rather than `7' 12"`.
+ */
+export function formatLength(mm: number, unit: LengthUnit): string {
+  switch (unit) {
+    case "m":
+      return `${fromMm(mm, "m").toFixed(2)} m`;
+    case "mm":
+      return `${Math.round(mm)} mm`;
+    case "in": {
+      const inchParts = Math.round(fromMm(mm, "in") * INCH_FRACTION_PARTS);
+      return `${wholeAndFractionalInches(inchParts)}"`;
+    }
+    case "ft": {
+      const inchParts = Math.round(fromMm(mm, "in") * INCH_FRACTION_PARTS);
+      const partsPerFoot = INCHES_PER_FOOT * INCH_FRACTION_PARTS;
+      const wholeFeet = Math.floor(inchParts / partsPerFoot);
+      return `${wholeFeet}' ${wholeAndFractionalInches(inchParts % partsPerFoot)}"`;
+    }
+  }
+}
+
+/**
+ * An area given in square millimetres, in `unit` squared: to two decimals for
+ * metres and feet, whole for inches and millimetres, whose squares are small
+ * enough that decimals would only be noise.
+ */
+export function formatArea(squareMm: number, unit: LengthUnit): string {
+  const squareUnits = squareMm / toMm(1, unit) ** 2;
+  const decimals = unit === "m" || unit === "ft" ? 2 : 0;
+  return `${squareUnits.toFixed(decimals)} ${unit}²`;
+}
+
+export const roundMmToDisplayToMm =(value: number, unit: LengthUnit) => {
   return toMm(roundDisplay(fromMm(value,unit),unit),unit);
 }
 

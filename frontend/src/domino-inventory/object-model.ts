@@ -62,26 +62,46 @@ export const formFactorLabel = (id: FormFactorId): string => getFormFactorLabel(
 
 /**
  * The inventory colours that can be used on an element made of `formFactor`
- * dominoes: the active ones in that form factor. This is the one answer every
- * colouring route reads — the swatch panel, the shortcut keys, and an image
- * mapping run's palette — so none of them can offer a colour the element could
- * not really be built in.
+ * dominoes: those in that form factor that the build has made active
+ * (`activeColorIds`, inventory numbers — the build model slice's). This is the
+ * one answer every colouring route reads — the swatch panel, the shortcut keys,
+ * and an image mapping run's palette — so none of them can offer a colour the
+ * element could not really be built in, or one the build has put aside.
+ *
+ * A number in `activeColorIds` for a colour since deleted from the inventory
+ * simply matches nothing.
  */
 export function colorableInventoryEntries(
   entries: readonly InventoryEntry[],
   formFactor: FormFactorId,
+  activeColorIds: readonly number[],
 ): InventoryEntry[] {
-  return entries.filter((e) => e.active && e.formFactor === formFactor);
+  const active = new Set(activeColorIds);
+  return entries.filter((e) => e.formFactor === formFactor && active.has(e.numericId));
 }
 
 /**
- * The form factors the inventory has at least one active colour in, in the
- * registry's order. An element can only be coloured from its own form factor's
- * entries, so these are the sizes worth making an element in; a field's Size
- * dropdown offers the rest greyed out.
+ * The rest of `formFactor`'s inventory colours: those the build has not made
+ * active, which the swatch panel offers to make active.
+ */
+export function inactiveColorableInventoryEntries(
+  entries: readonly InventoryEntry[],
+  formFactor: FormFactorId,
+  activeColorIds: readonly number[],
+): InventoryEntry[] {
+  const active = new Set(activeColorIds);
+  return entries.filter((e) => e.formFactor === formFactor && !active.has(e.numericId));
+}
+
+/**
+ * The form factors the inventory has at least one colour in, in the registry's
+ * order. An element can only be coloured from its own form factor's entries, so
+ * these are the sizes worth making an element in; a field's Size dropdown
+ * offers the rest greyed out. Every colour counts here, active in the build or
+ * not, since a build can make any of them active.
  */
 export function inventoryFormFactors(entries: readonly InventoryEntry[]): FormFactorId[] {
-  const present = new Set(entries.filter((e) => e.active).map((e) => e.formFactor));
+  const present = new Set(entries.map((e) => e.formFactor));
   return FORM_FACTOR_IDS.filter((id) => present.has(id));
 }
 
@@ -89,8 +109,8 @@ export function inventoryFormFactors(entries: readonly InventoryEntry[]): FormFa
  * The form factor a new element starts with: `preferred` (the one last chosen)
  * if the inventory still has colours in it, otherwise the first that it does —
  * so a new field is never made in a size it could not be coloured in. Falls
- * back to the default form factor only for an inventory with no active colours
- * at all, where every size is equally uncolourable.
+ * back to the default form factor only for an empty inventory, where every size
+ * is equally uncolourable.
  */
 export function startingFormFactor(
   preferred: FormFactorId,
@@ -127,7 +147,6 @@ export interface InventoryEntry {
    * about it since.
    */
   gdcid: string;
-  active: boolean;
   colorName: string;
   /** "#rrggbb", lowercase — the same shape ColorField already speaks. */
   color: string;
@@ -148,7 +167,6 @@ export interface InventoryEntry {
 }
 
 export type InventorySortColumn =
-  | "active"
   | "colorName"
   | "color"
   | "formFactor"
@@ -226,7 +244,6 @@ export function createSeedInventory(): InventoryEntry[] {
     id: `INV-${i + 1}` as InventoryEntryId,
     numericId: i + 1,
     gdcid,
-    active: true,
     colorName,
     color,
     formFactor: DEFAULT_FORM_FACTOR_ID,
@@ -433,8 +450,6 @@ export function compareInventoryEntries(
   column: InventorySortColumn,
 ): number {
   switch (column) {
-    case "active":
-      return Number(a.active) - Number(b.active);
     case "color":
       return compareColor(a.color, b.color);
     case "available":

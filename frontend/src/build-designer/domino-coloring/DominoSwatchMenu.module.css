@@ -36,8 +36,14 @@
   cursor: pointer;
 }
 
-.item:hover {
+.item:hover:not(:disabled) {
   background: var(--color-chrome);
+}
+
+/* Used by InactiveColorsMenu, whose items can have nothing to act on. */
+.item:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* Sets Unhide apart: it edits dominoes, where everything below only selects. */

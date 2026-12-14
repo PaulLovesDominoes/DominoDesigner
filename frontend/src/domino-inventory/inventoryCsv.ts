@@ -48,7 +48,6 @@ import {
 type InventoryCsvField =
   | "id"
   | "gdcid"
-  | "active"
   | "available"
   | "colorName"
   | "color"
@@ -88,7 +87,9 @@ const COLUMNS: ColumnSpec[] = [
   // Optional for the same reason; a row without one is given a new one (see
   // resolveGdcids).
   { field: "gdcid", header: "gdcid", aliases: ["globaldominocolorid"], required: false },
-  { field: "active", header: "active", aliases: [], required: false },
+  // There is no "active" column any more: which colours are active is each
+  // build's own choice, not the inventory's. A file written before that still
+  // has one, and loads quietly, because a column not listed here is ignored.
   { field: "available", header: "available", aliases: ["count"], required: true },
   { field: "colorName", header: "color name", aliases: ["name"], required: true },
   // Optional, and often genuinely absent: plenty of builders keep a list of
@@ -163,8 +164,6 @@ export function encodeInventoryCsv(entries: readonly InventoryEntry[]): string {
           switch (column.field) {
             case "id":
               return entry.id;
-            case "active":
-              return entry.active ? "true" : "false";
             case "available":
               return String(entry.available);
             case "formFactor":
@@ -208,7 +207,7 @@ export interface InventoryImport {
   newCount: number;
   /**
    * Colours that arrived with no usable colour value and so came in as
-   * DEFAULT_UPLOAD_COLOR and inactive. Worth telling the user as one figure,
+   * DEFAULT_UPLOAD_COLOR. Worth telling the user as one figure,
    * since a whole inventory of names and counts is a perfectly normal thing to
    * upload and the result would otherwise look broken.
    */
@@ -233,7 +232,6 @@ interface ParsedRow {
    */
   colorWasDefaulted: boolean;
   available: number;
-  active: boolean;
   formFactor: FormFactorId;
   material: InventoryMaterial;
   finish: InventoryFinish;
@@ -377,11 +375,6 @@ export function parseInventoryCsv(
       color: parsedColor ?? DEFAULT_UPLOAD_COLOR,
       colorWasDefaulted,
       available: parseAvailable(cellFor("available"), repair),
-      // A colour nobody has chosen yet must not be paintable — both the swatch
-      // panel and the keyboard shortcuts offer active entries only — so a
-      // defaulted colour comes in switched off whatever the file said, and is
-      // switched back on by hand once its colour has been set.
-      active: colorWasDefaulted ? false : parseActive(cellFor("active"), repair),
       formFactor: parseOption(cellFor("formFactor"), {
         options: FORM_FACTOR_IDS,
         labelOf: formFactorLabel,
@@ -442,7 +435,6 @@ export function parseInventoryCsv(
       id: `INV-${numericId}` as InventoryEntryId,
       numericId,
       gdcid: gdcids[index],
-      active: parsed.active,
       colorName: parsed.colorName,
       color: parsed.color,
       formFactor: parsed.formFactor,
@@ -678,18 +670,6 @@ function parseAvailable(raw: string, repair: (message: string) => void): number 
     return 0;
   }
   return Math.floor(value);
-}
-
-const TRUE_WORDS = ["true", "yes", "y", "1", "active"];
-const FALSE_WORDS = ["false", "no", "n", "0", "inactive"];
-
-/** Whether the colour is one currently in use. Anything unclear counts as in use. */
-function parseActive(raw: string, repair: (message: string) => void): boolean {
-  const word = raw.trim().toLowerCase();
-  if (word === "" || TRUE_WORDS.includes(word)) return true;
-  if (FALSE_WORDS.includes(word)) return false;
-  repair(`active "${truncateForMessage(raw.trim())}" is not a yes or no, used yes`);
-  return true;
 }
 
 /** How parseOption reads one dropdown column. */

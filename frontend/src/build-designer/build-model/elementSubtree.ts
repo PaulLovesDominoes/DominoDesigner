@@ -14,6 +14,7 @@ import { grownToHold, type BuildPlaneDDObject } from "../object-types/buildPlane
 import type { ReadonlyDominoColorsByCell } from "../dominoes/colorMemory";
 import type { Bounds } from "../../types";
 import {
+  activeColorIdsForImport,
   createEmptyBuildModel,
   newDesignId,
   nextDDObjectNumberFor,
@@ -54,6 +55,8 @@ export function buildModelForElement(buildModel: BuildModel, elementId: DDObject
     ddObjects,
     rootId: elementId,
     dominoColors,
+    // Never written to a file, so this only keeps the build model whole.
+    activeColorIds: buildModel.activeColorIds,
   };
 }
 
@@ -177,6 +180,8 @@ export function newBuildModelHolding(incoming: BuildModel, topLevelIds: readonly
     },
     rootId,
     dominoColors: merged.dominoColors,
+    // The colors the elements use, as for any import.
+    activeColorIds: activeColorIdsForImport(merged.dominoColors),
   };
 }
 

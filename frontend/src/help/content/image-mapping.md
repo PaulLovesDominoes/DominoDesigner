@@ -26,7 +26,7 @@ Notes:
 -  **Show Over** - Displays the image over ALL dominoes vs just over the unassigned dominoes
 -  **Reset Size** - Resets any sizing changes to show the full image as uploaded
 -  **New Image...** - Allows you to choose a new image
--  **Delete** - Removes the image entirely
+-  **Remove Image** - Removes the image entirely
 
 ## Using an Image as Tracing Paper
 
@@ -76,7 +76,7 @@ This chooses how "closest color" is decided. Different answers suit different pi
 
 -  **Greyscale** uses only the black, white and grey dominoes in your inventory, matching each patch of the picture on lightness alone.
 
-Only colors marked **active** in your inventory, and in the element's form factor (the inventory's **Size**), are ever used, and you can narrow that further by choosing colors for image mapping.
+Only the build's **active** colors (see [Coloring Dominoes](domino-coloring)) in the element's form factor (the inventory's **Size**) are ever used, and you can narrow that further by choosing colors for image mapping.
 
 ## Choosing Colors to Use for Image Mapping
 

@@ -220,8 +220,7 @@ export default function InventoryEntryPicker({
   );
 }
 
-/** How an inventory entry is listed: its name and brand, and whether it is inactive. */
+/** How an inventory entry is listed: its name and brand. */
 function describeInventoryChoice(inventoryEntry: InventoryEntry): string {
-  const inactiveNote = inventoryEntry.active ? "" : " — inactive";
-  return `${inventoryEntry.colorName} (${brandLabel(inventoryEntry.brand)})${inactiveNote}`;
+  return `${inventoryEntry.colorName} (${brandLabel(inventoryEntry.brand)})`;
 }

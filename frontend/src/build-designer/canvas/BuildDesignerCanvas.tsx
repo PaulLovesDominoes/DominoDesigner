@@ -11,6 +11,7 @@ import SelectionTool from "./SelectionTool";
 import DominoColoringTool from "@/build-designer/domino-coloring/DominoColoringTool";
 import ImageMapModeller from "../domino-coloring/image-map/modeller";
 import ImageTransformTool from "../domino-coloring/image-map/ImageTransformTool";
+import FieldResizeTool from "../domino-coloring/FieldResizeTool";
 import { useStore } from "../../store";
 
 /**
@@ -59,6 +60,9 @@ export default function BuildDesignerCanvas() {
       <ImageMapModeller />
       <DominoColoringTool />
       <ImageTransformTool />
+      {/* Resize Field. Never armed at the same time as ImageTransformTool:
+          turning it on leaves Resize and Move. */}
+      <FieldResizeTool />
 
       <OrbitControls
         makeDefault

@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
 import { RiEyeLine } from "@remixicon/react";
 
 import { useStore } from "@/store";
 import type { DominoSwatch } from "./dominoSwatches";
+import { useMenuPosition } from "./useMenuPosition";
 import styles from "./DominoSwatchMenu.module.css";
 
 interface Props {
@@ -13,8 +13,9 @@ interface Props {
 }
 
 /**
- * The per-swatch command menu: select the dominoes of this swatch, and — for the
- * Hide swatch only — unhide the ones currently selected.
+ * The per-swatch command menu: select the dominoes of this swatch; for the Hide
+ * swatch only, unhide the ones currently selected; and for an inventory color,
+ * make it inactive in this build.
  *
  * Structured after DDObjectMenu, including the reason for `position: fixed`:
  * the sidebar sets overflow-y, which makes overflow-x compute to auto as well,
@@ -23,24 +24,12 @@ interface Props {
 export default function DominoSwatchMenu({ swatch, anchor, onClose }: Props) {
   const selectDominoesBySwatch = useStore((s) => s.selectDominoesBySwatch);
   const unhideSelectedDominoes = useStore((s) => s.unhideSelectedDominoes);
+  const setColorActive = useStore((s) => s.setColorActive);
+  // Copied into a constant so TypeScript keeps knowing it isn't null inside
+  // the click handler below.
+  const inventoryNumber = swatch.inventoryNumber;
 
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
-
-  // Keep the menu on screen: nudge it left of the viewport edge and flip it
-  // above the caret when there is no room below.
-  useLayoutEffect(() => {
-    const rect = menuRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    const left = Math.min(anchor.left, window.innerWidth - rect.width - 8);
-    const top =
-      anchor.bottom + 4 + rect.height > window.innerHeight
-        ? anchor.top - rect.height - 4
-        : anchor.bottom + 4;
-
-    setPos((p) => (p.left === left && p.top === top ? p : { left, top }));
-  }, [anchor]);
+  const { menuRef, menuPosition } = useMenuPosition(anchor);
 
   const run = (action: () => void) => () => {
     action();
@@ -50,7 +39,7 @@ export default function DominoSwatchMenu({ swatch, anchor, onClose }: Props) {
   return (
     <>
       <div className={styles.backdrop} onClick={onClose} />
-      <div ref={menuRef} className={styles.menu} style={pos} role="menu">
+      <div ref={menuRef} className={styles.menu} style={menuPosition} role="menu">
         {/* Hide only. Acts on the selection rather than on every hidden domino,
             so it pairs with this menu's own Select: select the hidden ones,
             then unhide them.
@@ -102,6 +91,21 @@ export default function DominoSwatchMenu({ swatch, anchor, onClose }: Props) {
         >
           Deselect others
         </button>
+        {/* Inventory colors only: the two specials are always offered. The
+            dominoes already this color keep it; the swatch moves down to the
+            inactive colors, where one click makes it active again. */}
+        {inventoryNumber !== null && (
+          <>
+            <div className={styles.separator} />
+            <button
+              className={styles.item}
+              role="menuitem"
+              onClick={run(() => setColorActive(inventoryNumber, false))}
+            >
+              Make Inactive
+            </button>
+          </>
+        )}
       </div>
     </>
   );

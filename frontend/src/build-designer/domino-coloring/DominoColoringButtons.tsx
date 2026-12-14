@@ -1,4 +1,5 @@
 import {
+  RiAspectRatioLine,
   RiCheckboxMultipleLine,
   RiCollapseDiagonalLine,
   RiContrastFill,
@@ -39,6 +40,9 @@ export default function DominoColoringButtons() {
   // Resize and Move, the other thing that can own a canvas drag. Read only so
   // Rectangle can tell whether it is the gesture a drag currently draws.
   const imageTransformActive = useStore((s) => s.imageTransformActive);
+  const fieldResizing = useStore((s) => s.fieldResizeSession !== null);
+  const startFieldResize = useStore((s) => s.startFieldResize);
+  const finishFieldResize = useStore((s) => s.finishFieldResize);
 
   if (!dominoColoringId) return null;
 
@@ -47,18 +51,20 @@ export default function DominoColoringButtons() {
   // to expand into.
   const canExpand = !!ddObject && !!getDominoExpansion(ddObject);
   // A picture is placed against the element's footprint, so a type reporting
-  // none can't have one at all.
-  const canHoldImage = !!ddObject && !!getDDObjectBounds(ddObject);
+  // none can't have one at all. The same footprint is what Resize Field puts
+  // its handles round.
+  const hasFootprint = !!ddObject && !!getDDObjectBounds(ddObject);
 
-  // Everything except the image control is disabled while colours are being
-  // mapped — disabled rather than hidden, so the user can see what the mode has
-  // switched off and where it comes back. Unlike an armed shape or brush, that
-  // mode takes the whole toolbar rather than only what a canvas drag does.
+  // Everything except Expand and the image control is disabled while colours
+  // are being mapped — disabled rather than hidden, so the user can see what the
+  // mode has switched off and where it comes back. Unlike an armed shape or
+  // brush, that mode takes the whole toolbar rather than only what a canvas drag
+  // does. Resize Field takes even more: everything but its own button.
   //
   // Note this is *not* about a picture being on screen. Showing one leaves
   // everything here working, which is the whole point of being able to trace
-  // over it; only the mapping mode switches things off.
-  const off = imageMapActive;
+  // over it; only the two sub-modes switch things off.
+  const off = imageMapActive || fieldResizing;
 
   return (
     <>
@@ -105,7 +111,7 @@ export default function DominoColoringButtons() {
         // *drawn*: a mapping run measures each domino's patch from the type's own
         // dominoExpansion rather than from this toggle, so what it paints is the
         // same either way.
-        disabled={!canExpand}
+        disabled={!canExpand || fieldResizing}
       />
 
       {/* The picture, immediately to the right of Expand. A fixed control in the
@@ -119,7 +125,22 @@ export default function DominoColoringButtons() {
           entry in the menu. Like Expand it stays live in that mode, since the
           transparency and layer controls are the ones a user reaches for most
           while lining a picture up. */}
-      <ImageOverlayButton disabled={!canHoldImage} />
+      <ImageOverlayButton disabled={!hasFootprint || fieldResizing} />
+
+      {/* Resize Field: handles on the element, with everything else in the mode
+          switched off until it is turned off again (here, Escape, or a click
+          outside the element). Not available while colours are being mapped, which takes the
+          toolbar too. A fixed control, so it sits with the others in front of
+          the groups that grow. */}
+      {hasFootprint && (
+        <ToolButton
+          label="Resize field"
+          Icon={RiAspectRatioLine}
+          active={fieldResizing}
+          onClick={fieldResizing ? finishFieldResize : startFieldResize}
+          disabled={imageMapActive}
+        />
+      )}
 
       <span className={styles.separator} aria-hidden="true" />
 
@@ -154,7 +175,8 @@ export default function DominoColoringButtons() {
           dominoShapeSelectId === null &&
           dominoBrushId === null &&
           !imageMapActive &&
-          !imageTransformActive
+          !imageTransformActive &&
+          !fieldResizing
         }
         onClick={() => setDominoShapeSelect(null)}
         disabled={off}

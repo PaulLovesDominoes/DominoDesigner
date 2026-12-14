@@ -32,7 +32,6 @@ export const greyscaleDistance: ColorDistanceDefinition<GreyColor, number> = {
   prepare: (entries) => {
     const greys: GreyColor[] = [];
     for (const entry of entries) {
-      if (!entry.active) continue;
       const [r, g, b] = hexToRgbBytes(entry.color);
       const spread = Math.max(r, g, b) - Math.min(r, g, b);
       if (spread > GREY_TOLERANCE_BYTES) continue;
@@ -53,6 +52,5 @@ export const greyscaleDistance: ColorDistanceDefinition<GreyColor, number> = {
     return dl * dl;
   },
 
-  emptyMessage:
-    "There are no active black, white or grey colors in the domino inventory.",
+  emptyMessage: "None of the colors this run may use is black, white or grey.",
 };
