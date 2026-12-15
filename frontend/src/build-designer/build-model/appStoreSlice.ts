@@ -229,9 +229,8 @@ export const createBuildModelSlice: StateCreator<
         const activeColorIds = active
           ? [...s.activeColorIds, inventoryNumber].sort((first, second) => first - second)
           : s.activeColorIds.filter((colorId) => colorId !== inventoryNumber);
-        // A swatch is keyed by the inventory entry's "INV-n" id, the same number
-        // in string form.
-        const swatchWasThisColor = s.dominoSelectedSwatchId === `INV-${inventoryNumber}`;
+        // An inventory color's swatch id is its inventory number.
+        const swatchWasThisColor = s.dominoSelectedSwatchId === inventoryNumber;
         return {
           activeColorIds,
           ...(!active && swatchWasThisColor ? { dominoSelectedSwatchId: null } : {}),
@@ -242,7 +241,7 @@ export const createBuildModelSlice: StateCreator<
       set((s) => {
         // The inventory numbers of every color in this form factor.
         const formFactorColorIds = new Set(
-          s.inventoryEntries.filter((entry) => entry.formFactor === formFactor).map((entry) => entry.numericId),
+          s.inventoryEntries.filter((entry) => entry.formFactor === formFactor).map((entry) => entry.inventoryNumber),
         );
         // Every other form factor's active colors stay as they are.
         const otherColorIds = s.activeColorIds.filter((colorId) => !formFactorColorIds.has(colorId));
@@ -250,10 +249,11 @@ export const createBuildModelSlice: StateCreator<
           ? [...otherColorIds, ...formFactorColorIds].sort((first, second) => first - second)
           : otherColorIds;
         // The selected swatch goes if it was one of the colors just made
-        // inactive. Swatches are keyed by "INV-n", as in setColorActive.
+        // inactive. An inventory color's swatch id is its inventory number.
         const selectedColorDeactivated =
           !active &&
-          [...formFactorColorIds].some((colorId) => s.dominoSelectedSwatchId === `INV-${colorId}`);
+          typeof s.dominoSelectedSwatchId === "number" &&
+          formFactorColorIds.has(s.dominoSelectedSwatchId);
         return {
           activeColorIds,
           ...(selectedColorDeactivated ? { dominoSelectedSwatchId: null } : {}),
@@ -268,18 +268,20 @@ export const createBuildModelSlice: StateCreator<
       set((s) => {
         // The inventory numbers of every color in this form factor.
         const formFactorColorIds = new Set(
-          s.inventoryEntries.filter((entry) => entry.formFactor === formFactor).map((entry) => entry.numericId),
+          s.inventoryEntries.filter((entry) => entry.formFactor === formFactor).map((entry) => entry.inventoryNumber),
         );
         // Every other form factor's active colors stay as they are; of this
         // one's, only those in use.
         const otherColorIds = s.activeColorIds.filter((colorId) => !formFactorColorIds.has(colorId));
         const formFactorColorIdsInUse = [...formFactorColorIds].filter((colorId) => colorIdsInUse.has(colorId));
         const activeColorIds = [...otherColorIds, ...formFactorColorIdsInUse].sort((first, second) => first - second);
-        // The selected swatch goes if its color was just made inactive.
-        // Swatches are keyed by "INV-n", as in setColorActive.
-        const selectedColorDeactivated = [...formFactorColorIds].some(
-          (colorId) => !colorIdsInUse.has(colorId) && s.dominoSelectedSwatchId === `INV-${colorId}`,
-        );
+        // The selected swatch goes if its color was just made inactive. An
+        // inventory color's swatch id is its inventory number.
+        const selectedSwatchId = s.dominoSelectedSwatchId;
+        const selectedColorDeactivated =
+          typeof selectedSwatchId === "number" &&
+          formFactorColorIds.has(selectedSwatchId) &&
+          !colorIdsInUse.has(selectedSwatchId);
         return {
           activeColorIds,
           ...(selectedColorDeactivated ? { dominoSelectedSwatchId: null } : {}),

@@ -3,10 +3,7 @@ import { RiArrowDownSLine, RiMore2Fill } from "@remixicon/react";
 
 import { useStore } from "@/store";
 import type { DominoSwatchId } from "@/build-designer/dominoes/swatches";
-import {
-  colorableInventoryEntries,
-  type InventoryEntryId,
-} from "@/domino-inventory/object-model";
+import { colorableInventoryEntries } from "@/domino-inventory/object-model";
 import { DEFAULT_FORM_FACTOR_ID } from "@/form-factors/registry";
 import { getDominoFormFactor } from "@/build-designer/object-types/registry";
 import { isImageMapColorPicked } from "./image-map/palette";
@@ -108,7 +105,7 @@ export default function DominoColorPanel() {
     [inventoryEntries, formFactor, activeColorIds],
   );
   // How many active colors there are to deactivate, the two specials aside.
-  const activeColorSwatchCount = swatches.filter((swatch) => swatch.inventoryNumber !== null).length;
+  const activeColorSwatchCount = swatches.filter((swatch) => typeof swatch.id === "number").length;
 
   // Which swatch is hovered, and where it sits on screen. The tip is rendered
   // once outside the grid rather than inside each button, so it can escape the
@@ -125,7 +122,7 @@ export default function DominoColorPanel() {
     ? new Set(
         colorableInventoryEntries(inventoryEntries, formFactor, activeColorIds)
           .filter((e) => e.shortcut.toUpperCase().startsWith(dominoColorShortcut))
-          .map((e) => e.id as DominoSwatchId),
+          .map((e) => e.inventoryNumber),
       )
     : null;
 
@@ -153,7 +150,7 @@ export default function DominoColorPanel() {
         // selected swatch is a paint brush's colour, and no brush can be armed
         // while image mapping is on.
         const isHighlighted = picking
-          ? isImageMapColorPicked(imageMapExcludedColorIds, swatch.id as InventoryEntryId)
+          ? isImageMapColorPicked(imageMapExcludedColorIds, swatch.id as number)
           : !inert &&
             (shortcutCandidates
               ? shortcutCandidates.has(swatch.id)
@@ -194,7 +191,7 @@ export default function DominoColorPanel() {
                 // inventory entry.
                 onClick={
                   picking
-                    ? () => toggleImageMapColor(swatch.id as InventoryEntryId)
+                    ? () => toggleImageMapColor(swatch.id as number)
                     : inert
                       ? undefined
                       : () => pickDominoSwatch(swatch.id)
@@ -263,8 +260,9 @@ export default function DominoColorPanel() {
       {showActiveColorControls && inactiveSwatches.length > 0 && (
         <div className={styles.grid}>
           {inactiveSwatches.map((swatch) => {
-            // Each inactive swatch is an inventory color, so this is never null.
-            const inventoryNumber = swatch.inventoryNumber!;
+            // Each inactive swatch is an inventory color, so its id is its
+            // inventory number.
+            const inventoryNumber = swatch.id as number;
             return (
               <div key={swatch.id} className={styles.cell}>
                 <div className={styles.swatchRow}>

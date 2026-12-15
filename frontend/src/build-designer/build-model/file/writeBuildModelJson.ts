@@ -46,7 +46,7 @@ export function writeBuildModelJson(
     elements[id] = writeElementJson(ddObject);
   }
 
-  const inventoryByNumber = new Map(inventoryEntries.map((entry) => [entry.numericId, entry]));
+  const inventoryByNumber = new Map(inventoryEntries.map((entry) => [entry.inventoryNumber, entry]));
   const paletteNumbersUsed = new Set<number>();
 
   const colors: Record<DDObjectId, BuildModelJsonColors> = {};

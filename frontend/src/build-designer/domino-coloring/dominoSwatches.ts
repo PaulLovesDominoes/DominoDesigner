@@ -27,6 +27,10 @@ import type { FormFactorId } from "../../form-factors/registry";
  * dominoes/appStoreSlice.ts.
  */
 export interface DominoSwatch {
+  /**
+   * An inventory color's inventory number, or one of the two specials' names.
+   * `typeof id === "number"` is the test for "an inventory color".
+   */
   id: DominoSwatchId;
   /** Caption under the chip. */
   name: string;
@@ -39,12 +43,6 @@ export interface DominoSwatch {
   tip: string | null;
   /** Whether the swatch's menu offers Unhide above the selection commands. */
   canUnhide: boolean;
-  /**
-   * The inventory number of an inventory color's swatch, which is what the
-   * build's active colors are listed by; null for the two specials, which
-   * are always offered.
-   */
-  inventoryNumber: number | null;
 }
 
 // Diagonal hatch: reads as "not a color" next to a grid of flat colors, without
@@ -57,7 +55,7 @@ const UNASSIGNED_COLOR = rgbBytesToHex(DEFAULT_DOMINO_COLOR);
 /** The swatch for one inventory color. */
 function inventorySwatchFor(entry: InventoryEntry): DominoSwatch {
   return {
-    id: entry.id,
+    id: entry.inventoryNumber,
     name: entry.colorName,
     shortcutLabel: entry.shortcut,
     background: entry.color,
@@ -66,7 +64,6 @@ function inventorySwatchFor(entry: InventoryEntry): DominoSwatch {
       `${entry.colorName} — ${materialLabel(entry.material)}, ${finishLabel(entry.finish)}, ` +
       brandLabel(entry.brand),
     canUnhide: false,
-    inventoryNumber: entry.numericId,
   };
 }
 
@@ -118,7 +115,6 @@ export function dominoSwatches(
       textColor: "var(--color-text)",
       tip: null,
       canUnhide: true,
-      inventoryNumber: null,
     },
     {
       id: UNASSIGNED_SWATCH_ID,
@@ -130,7 +126,6 @@ export function dominoSwatches(
       textColor: readableTextColor(UNASSIGNED_COLOR),
       tip: null,
       canUnhide: false,
-      inventoryNumber: null,
     },
     ...inventorySwatches,
   ];

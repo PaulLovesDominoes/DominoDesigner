@@ -174,7 +174,7 @@ export default function ModeHintBar() {
           <span>{dominoShapeSelectHint}</span>
         ) : dominoBrushId ? (
           <span>
-            {dominoSelectedSwatchId
+            {dominoSelectedSwatchId !== null
               ? getDominoBrush(dominoBrushId).hint
               : "Click a color swatch in the sidebar to choose what this brush paints."}
           </span>

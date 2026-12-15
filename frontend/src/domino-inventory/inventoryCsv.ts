@@ -23,7 +23,6 @@ import {
   normalizeGdcid,
   type InventoryBrand,
   type InventoryEntry,
-  type InventoryEntryId,
   type InventoryFinish,
   type InventoryMaterial,
 } from "./object-model";
@@ -144,9 +143,9 @@ const DEFAULT_UPLOAD_COLOR_AS_REPORTED = "grey";
 // ---- Writing ----
 
 /**
- * The inventory as CSV text, including each entry's "INV-{n}" id so that
- * re-uploading the file keeps every colour attached to the dominoes already
- * painted with it.
+ * The inventory as CSV text, including each entry's inventory number in the
+ * id column, so that re-uploading the file keeps every colour attached to the
+ * dominoes already painted with it.
  *
  * `entries` is written in the order given — the screen passes the order the
  * table is currently sorted in, so the file matches what the user is looking at.
@@ -163,7 +162,9 @@ export function encodeInventoryCsv(entries: readonly InventoryEntry[]): string {
         COLUMNS.map((column) => {
           switch (column.field) {
             case "id":
-              return entry.id;
+              // A bare number. Files written by earlier versions say "INV-7";
+              // reading accepts both (parseExplicitId).
+              return String(entry.inventoryNumber);
             case "available":
               return String(entry.available);
             case "formFactor":
@@ -199,7 +200,7 @@ export interface InventoryImportProblem {
 export interface InventoryImport {
   /** The inventory to replace the current one with. Empty if `fatal` is set. */
   entries: InventoryEntry[];
-  /** What the store's "INV-{n}" counter must become. See resolveIds. */
+  /** What the store's inventory number counter must become. See resolveIds. */
   nextInventoryNumber: number;
   /** Colours that came away holding an id an existing entry already had. */
   preservedCount: number;
@@ -239,8 +240,8 @@ interface ParsedRow {
   /** Uppercased and cut to length; "" means "make one up". */
   shortcut: string;
   notes: string;
-  /** The number out of an "INV-{n}" or bare-number id column, if it held one. */
-  explicitNumericId?: number;
+  /** The number out of the id column ("7", or "INV-7" in an older file), if it held one. */
+  explicitInventoryNumber?: number;
   /** The row's GDCID in its standard form, if it held a usable one. */
   gdcid?: string;
 }
@@ -409,7 +410,7 @@ export function parseInventoryCsv(
       }),
       shortcut,
       notes,
-      explicitNumericId: parseExplicitId(cellFor("id"), repair),
+      explicitInventoryNumber: parseExplicitId(cellFor("id"), repair),
       gdcid: parseGdcid(cellFor("gdcid"), repair),
     });
   }
@@ -422,18 +423,17 @@ export function parseInventoryCsv(
     };
   }
 
-  const numericIds = resolveIds(parsedRows, existingEntries, nextInventoryNumber);
+  const inventoryNumbers = resolveIds(parsedRows, existingEntries, nextInventoryNumber);
   const shortcuts = resolveShortcuts(parsedRows, repairs);
   const gdcids = resolveGdcids(parsedRows, repairs);
 
-  const existingNumericIds = new Set(existingEntries.map((entry) => entry.numericId));
+  const existingInventoryNumbers = new Set(existingEntries.map((entry) => entry.inventoryNumber));
   let preservedCount = 0;
   const entries = parsedRows.map((parsed, index) => {
-    const numericId = numericIds[index];
-    if (existingNumericIds.has(numericId)) preservedCount++;
+    const inventoryNumber = inventoryNumbers[index];
+    if (existingInventoryNumbers.has(inventoryNumber)) preservedCount++;
     return {
-      id: `INV-${numericId}` as InventoryEntryId,
-      numericId,
+      inventoryNumber: inventoryNumber,
       gdcid: gdcids[index],
       colorName: parsed.colorName,
       color: parsed.color,
@@ -465,9 +465,9 @@ export function parseInventoryCsv(
 // ---- Id mapping ----
 
 /**
- * Which "INV-{n}" number each row comes away with, one per row of `parsedRows`.
+ * Which inventory number each row comes away with, one per row of `parsedRows`.
  *
- * A domino's colour is a live reference to an entry's numericId rather than a
+ * A domino's colour is a live reference to an entry's inventoryNumber rather than a
  * copy of its RGB (see CLAUDE.md's "Domino data"), so an upload that minted
  * fresh numbers throughout would silently blank every painted domino. Carrying
  * the old numbers onto the rows that plainly mean the same colour is what keeps
@@ -491,19 +491,19 @@ function resolveIds(
   existingEntries: readonly InventoryEntry[],
   nextInventoryNumber: number,
 ): number[] {
-  const numericIds: (number | undefined)[] = parsedRows.map(() => undefined);
+  const inventoryNumbers: (number | undefined)[] = parsedRows.map(() => undefined);
   const claimed = new Set<number>();
 
-  const claim = (index: number, numericId: number) => {
-    numericIds[index] = numericId;
-    claimed.add(numericId);
+  const claim = (index: number, inventoryNumber: number) => {
+    inventoryNumbers[index] = inventoryNumber;
+    claimed.add(inventoryNumber);
   };
 
   // Pass 1 — ids stated in the file.
   parsedRows.forEach((parsed, index) => {
-    if (parsed.explicitNumericId === undefined) return;
-    if (claimed.has(parsed.explicitNumericId)) return; // two rows named it; first wins
-    claim(index, parsed.explicitNumericId);
+    if (parsed.explicitInventoryNumber === undefined) return;
+    if (claimed.has(parsed.explicitInventoryNumber)) return; // two rows named it; first wins
+    claim(index, parsed.explicitInventoryNumber);
   });
 
   // Passes 2 to 4 — matched against the inventory being replaced. Names are
@@ -522,10 +522,10 @@ function resolveIds(
 
   const matchPass = (keyOf: (parsed: ParsedRow) => string, lookup: Map<string, InventoryEntry>) => {
     parsedRows.forEach((parsed, index) => {
-      if (numericIds[index] !== undefined) return;
+      if (inventoryNumbers[index] !== undefined) return;
       const match = lookup.get(keyOf(parsed));
-      if (!match || claimed.has(match.numericId)) return;
-      claim(index, match.numericId);
+      if (!match || claimed.has(match.inventoryNumber)) return;
+      claim(index, match.inventoryNumber);
     });
   };
   // A row with no GDCID gets a key nothing can match.
@@ -541,9 +541,9 @@ function resolveIds(
   // nextInventoryNumber gives.
   let next = Math.max(
     nextInventoryNumber,
-    ...[...claimed].map((numericId) => numericId + 1),
+    ...[...claimed].map((inventoryNumber) => inventoryNumber + 1),
   );
-  return numericIds.map((numericId) => numericId ?? next++);
+  return inventoryNumbers.map((inventoryNumber) => inventoryNumber ?? next++);
 }
 
 // ---- GDCIDs ----
@@ -748,20 +748,21 @@ function orList(values: readonly string[]): string {
 }
 
 /**
- * The number out of an id column — "INV-7" as this app writes it, or a bare "7"
- * for anyone typing one in. Undefined means the row stated no id and should be
- * matched against the old inventory instead.
+ * The number out of an id column — a bare "7" as this app writes it, or "INV-7"
+ * as it wrote it before inventory numbers lost their prefix, so older files
+ * still keep their colours attached. Undefined means the row stated no id and
+ * should be matched against the old inventory instead.
  */
 function parseExplicitId(raw: string, repair: (message: string) => void): number | undefined {
   const written = raw.trim();
   if (written === "") return undefined;
   const match = /^(?:inv-)?(\d+)$/i.exec(written);
-  const numericId = match ? Number(match[1]) : NaN;
-  if (!Number.isInteger(numericId) || numericId < 1) {
+  const inventoryNumber = match ? Number(match[1]) : NaN;
+  if (!Number.isInteger(inventoryNumber) || inventoryNumber < 1) {
     repair(`id "${truncateForMessage(written)}" is not an inventory id, matched by name instead`);
     return undefined;
   }
-  return numericId;
+  return inventoryNumber;
 }
 
 /**

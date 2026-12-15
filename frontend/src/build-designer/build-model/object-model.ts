@@ -164,7 +164,7 @@ export function resolveActiveColorIds(
   inventoryEntries: readonly InventoryEntry[],
 ): number[] {
   const resolvedColorIds =
-    activeColorIds === "all" ? inventoryEntries.map((entry) => entry.numericId) : [...activeColorIds];
+    activeColorIds === "all" ? inventoryEntries.map((entry) => entry.inventoryNumber) : [...activeColorIds];
   return resolvedColorIds.sort((first, second) => first - second);
 }
 

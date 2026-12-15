@@ -5,7 +5,7 @@ import { hexToRgbBytes } from "../utils/color";
 import type { InventoryEntry } from "./object-model";
 
 /**
- * A precomputed numericId -> [r,g,b] table, rebuilt once whenever the
+ * A precomputed inventoryNumber -> [r,g,b] table, rebuilt once whenever the
  * inventory changes rather than resolved per-domino at draw time. This is
  * what lets dominoes/modeller.tsx turn a domino's colorId into pixels with a
  * single array index — no hex-parsing in that hot path — and is also what
@@ -21,7 +21,7 @@ import type { InventoryEntry } from "./object-model";
  * already painted with it.
  */
 interface ColorLookupStore {
-  /** Sparse, indexed by InventoryEntry.numericId. */
+  /** Sparse, indexed by InventoryEntry.inventoryNumber. */
   rgbById: ([number, number, number] | undefined)[];
 }
 
@@ -31,7 +31,7 @@ export const useColorLookupStore = create<ColorLookupStore>(() => ({
 
 function buildLookup(entries: InventoryEntry[]): ([number, number, number] | undefined)[] {
   const rgbById: ([number, number, number] | undefined)[] = [];
-  for (const e of entries) rgbById[e.numericId] = hexToRgbBytes(e.color);
+  for (const e of entries) rgbById[e.inventoryNumber] = hexToRgbBytes(e.color);
   return rgbById;
 }
 

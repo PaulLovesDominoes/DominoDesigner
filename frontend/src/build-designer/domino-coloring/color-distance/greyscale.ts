@@ -35,7 +35,7 @@ export const greyscaleDistance: ColorDistanceDefinition<GreyColor, number> = {
       const [r, g, b] = hexToRgbBytes(entry.color);
       const spread = Math.max(r, g, b) - Math.min(r, g, b);
       if (spread > GREY_TOLERANCE_BYTES) continue;
-      greys.push({ numericId: entry.numericId, lightness: srgbToLab(r, g, b).lightness });
+      greys.push({ inventoryNumber: entry.inventoryNumber, lightness: srgbToLab(r, g, b).lightness });
     }
     return greys;
   },

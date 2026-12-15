@@ -40,25 +40,32 @@ export async function loadSavedInventory(): Promise<void> {
   if (!database) return;
   const saved = await database.get("inventory", MY_INVENTORY_KEY);
   if (saved) {
-    useStore.getState().replaceInventory(withoutActiveFlag(saved.entries), saved.nextInventoryNumber);
+    useStore.getState().replaceInventory(withoutRetiredInventoryColumns(saved.entries), saved.nextInventoryNumber);
   } else {
     await saveInventory();
   }
 }
 
 /**
- * Drops the `active` flag an inventory saved before each build kept its own
- * active colors still carries. Which colors are active is now the build's to
- * say (BuildModel.activeColorIds), so the flag is dead weight that would
- * otherwise be written back on every save. The record keeps its shape
- * otherwise, which is why this needs no database version change.
+ * Drops the inventory columns an earlier version of the app saved on each
+ * entry and this one no longer uses:
+ * - `active`, from before each build kept its own active colors — which
+ *   colors are active is now the build's to say (BuildModel.activeColorIds);
+ * - `id`, the "INV-{n}" text form of `inventoryNumber`, from before the number alone
+ *   was an entry's identity.
+ * Either would otherwise be written back on every save. The record keeps its
+ * shape otherwise, which is why this needs no database version change.
  */
-export function withoutActiveFlag(entries: readonly InventoryEntry[]): InventoryEntry[] {
-  // Each entry is copied without the flag; an entry that never had one is kept as it is.
+export function withoutRetiredInventoryColumns(entries: readonly InventoryEntry[]): InventoryEntry[] {
+  // Each entry is copied without them; an entry that has neither is kept as it is.
   return entries.map((entry) => {
-    if (!("active" in entry)) return entry;
-    const { active: _droppedActiveFlag, ...entryWithoutFlag } = entry as InventoryEntry & { active?: unknown };
-    return entryWithoutFlag;
+    if (!("active" in entry) && !("id" in entry)) return entry;
+    const {
+      active: _droppedActiveFlag,
+      id: _droppedIdText,
+      ...entryWithoutRetiredColumns
+    } = entry as InventoryEntry & { active?: unknown; id?: unknown };
+    return entryWithoutRetiredColumns;
   });
 }
 

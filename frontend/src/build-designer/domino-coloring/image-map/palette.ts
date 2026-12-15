@@ -1,8 +1,4 @@
-import {
-  colorableInventoryEntries,
-  type InventoryEntry,
-  type InventoryEntryId,
-} from "../../../domino-inventory/object-model";
+import { colorableInventoryEntries, type InventoryEntry } from "../../../domino-inventory/object-model";
 import type { FormFactorId } from "../../../form-factors/registry";
 
 /**
@@ -26,14 +22,11 @@ export type ImageMapColorScope = "all" | "selected";
  * exclusions needs neither, and it also means a colour added to the inventory
  * later starts out included, which is the right default.
  */
-export type ImageMapExcludedColorIds = Record<InventoryEntryId, true>;
+export type ImageMapExcludedColorIds = Record<number, true>;
 
-/** Whether this inventory entry is ticked. */
-export function isImageMapColorPicked(
-  excluded: ImageMapExcludedColorIds,
-  entryId: InventoryEntryId,
-): boolean {
-  return excluded[entryId] !== true;
+/** Whether the inventory color numbered `inventoryNumber` is ticked. */
+export function isImageMapColorPicked(excluded: ImageMapExcludedColorIds, inventoryNumber: number): boolean {
+  return excluded[inventoryNumber] !== true;
 }
 
 /**
@@ -59,6 +52,6 @@ export function imageMapPaletteEntries(
   excluded: ImageMapExcludedColorIds,
 ): InventoryEntry[] {
   return colorableInventoryEntries(entries, formFactor, activeColorIds).filter(
-    (entry) => scope === "all" || isImageMapColorPicked(excluded, entry.id),
+    (entry) => scope === "all" || isImageMapColorPicked(excluded, entry.inventoryNumber),
   );
 }

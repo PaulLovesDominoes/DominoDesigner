@@ -77,7 +77,7 @@ export function colorableInventoryEntries(
   activeColorIds: readonly number[],
 ): InventoryEntry[] {
   const active = new Set(activeColorIds);
-  return entries.filter((e) => e.formFactor === formFactor && active.has(e.numericId));
+  return entries.filter((e) => e.formFactor === formFactor && active.has(e.inventoryNumber));
 }
 
 /**
@@ -90,7 +90,7 @@ export function inactiveColorableInventoryEntries(
   activeColorIds: readonly number[],
 ): InventoryEntry[] {
   const active = new Set(activeColorIds);
-  return entries.filter((e) => e.formFactor === formFactor && !active.has(e.numericId));
+  return entries.filter((e) => e.formFactor === formFactor && !active.has(e.inventoryNumber));
 }
 
 /**
@@ -127,21 +127,17 @@ export const MAX_COLOR_NAME_LENGTH = 20;
 export const MAX_SHORTCUT_LENGTH = 3;
 export const MAX_NOTES_LENGTH = 100;
 
-export type InventoryEntryId = `INV-${number}`;
-
 export interface InventoryEntry {
-  id: InventoryEntryId;
   /**
-   * The same number embedded in `id` ("INV-{n}"), carried alongside it so
-   * nothing performance-sensitive ever has to parse it back out — used
-   * directly as the array index in DominoData.colorIds and
-   * colorLookupStore.ts's rgbById table. Always minted together with `id`
-   * from the same source number, so the two can never drift.
+   * The entry's inventory number: its identity within this inventory, and what
+   * a painted domino stores as its color (DominoData.colorIds), and the index
+   * into colorLookupStore.ts's rgbById table. Never reused once minted — see
+   * the inventory slice's nextInventoryNumber.
    */
-  numericId: number;
+  inventoryNumber: number;
   /**
-   * This colour's Global Domino Color ID — see "GDCID" below. Unlike `id` and
-   * `numericId`, which only mean something inside this one inventory, it goes
+   * This colour's Global Domino Color ID — see "GDCID" below. Unlike
+   * `inventoryNumber`, which only means something inside this one inventory, it goes
    * wherever the colour goes (a CSV, a saved design, another builder's
    * inventory), so a design can find the colour again whatever has changed
    * about it since.
@@ -241,8 +237,7 @@ const SEED_ROWS: Array<[gdcid: string, name: string, hex: string, shortcut: stri
 /** Fresh seed inventory: called once from appStoreSlice.ts's initial state. */
 export function createSeedInventory(): InventoryEntry[] {
   return SEED_ROWS.map(([gdcid, colorName, color, shortcut], i) => ({
-    id: `INV-${i + 1}` as InventoryEntryId,
-    numericId: i + 1,
+    inventoryNumber: i + 1,
     gdcid,
     colorName,
     color,
@@ -359,8 +354,8 @@ export function withDefaultGdcidChecked<T extends GdcidDefiningFields>(entry: T)
 }
 
 /**
- * The "INV-{n}" counter value that follows a set of entries: one past the
- * highest numericId present, so a newly minted id can never collide with an
+ * The inventory number that follows a set of entries: one past the highest
+ * inventoryNumber present, so a newly minted number can never collide with an
  * existing row.
  *
  * Derived rather than stated alongside the seed data, because the two would
@@ -370,7 +365,7 @@ export function withDefaultGdcidChecked<T extends GdcidDefiningFields>(entry: T)
  * necessarily be numbered 1..N, or be contiguous.
  */
 export function nextInventoryNumberFor(entries: readonly InventoryEntry[]): number {
-  return entries.reduce((max, entry) => Math.max(max, entry.numericId), 0) + 1;
+  return entries.reduce((max, entry) => Math.max(max, entry.inventoryNumber), 0) + 1;
 }
 
 // ---- Color-wheel sort ----

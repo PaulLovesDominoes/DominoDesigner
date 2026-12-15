@@ -23,10 +23,10 @@ which is how an element type *can* report a footprint without duplicating layout
 no type does today, and `fieldElement`'s `bounds()` deliberately reports something else (its
 boundary rectangle, which is not the dominoes' bounding box — see *The field's anchor model*).
 
-**A domino's color is a live reference, not a copy.** `colorIds[i]` holds the `numericId` of a
+**A domino's color is a live reference, not a copy.** `colorIds[i]` holds the `inventoryNumber` of a
 domino-inventory `InventoryEntry` (`0` = unpainted). Nothing resolves that to actual RGB until
 draw time, via `domino-inventory/colorLookupStore.ts`'s `rgbById` table — a plain array indexed
-by `numericId`, rebuilt once whenever `inventoryEntries` changes (not per field, not per domino),
+by `inventoryNumber`, rebuilt once whenever `inventoryEntries` changes (not per field, not per domino),
 so `dominoes/modeller.tsx`'s copy effect never parses hex in its hot path, just indexes into it.
 Three things fall out of this for free, with no extra code beyond the lookup table itself:
 editing an inventory color's RGB immediately updates every domino painted with it; an undo/redo
@@ -34,10 +34,10 @@ entry recording "domino 4812 was color id 7" never drifts even if id 7's RGB cha
 (unlike a baked-in RGB snapshot would); and deleting an in-use inventory color immediately falls
 back to `DEFAULT_DOMINO_COLOR` for every domino that referenced it, since `rgbById[deletedId]`
 is simply `undefined` after the table rebuilds — the same fallback path the `0` sentinel already
-uses, so no separate pruning subsystem was needed. `InventoryEntry` carries both `id`
-("INV-{n}", for display/debugging/future persistence) and `numericId` (the same `{n}`, minted
-together so they can't drift) specifically so nothing performance-sensitive ever parses the
-string form.
+uses, so no separate pruning subsystem was needed. An `InventoryEntry`'s only identity is
+`inventoryNumber`, its inventory number; a swatch for an inventory color uses the same number as its
+`DominoSwatchId`, so the number a domino holds, the swatch that paints it and the inventory row
+are one value with nothing to convert between them.
 
 **A painted domino must display the exact hex color it was assigned**, matching its inventory
 swatch pixel-for-pixel — this took two coordinated fixes, both required together:
@@ -62,11 +62,11 @@ and the mode's cancel snapshot all move `colorIds` around opaquely, so every one
 supported hiding the day it landed with no changes. Three consequences are load-bearing:
 
 - **Painting unhides, and there is no code that does it.** Every write path stores a raw
-  `numericId` or `0`, both far below the flag, so assigning any color to a hidden domino clears
+  `inventoryNumber` or `0`, both far below the flag, so assigning any color to a hidden domino clears
   the bit as a side effect. A hidden domino's low bits are therefore frozen — they are what it
   returns to, and only unhiding reveals them.
 - **"Visible dominoes of color X" is plain equality on the raw value, and needs no masking** —
-  a hidden value can never equal a small `numericId` or `0`. That is the whole implementation of
+  a hidden value can never equal a small `inventoryNumber` or `0`. That is the whole implementation of
   the swatch menus' select-by-color skipping hidden dominoes (see *Domino color editing*).
   Don't "fix" those predicates by masking; it would silently reverse the behaviour.
 - **Use arithmetic, never `|`/`&`.** JS bitwise operators coerce to signed int32. This flag sits

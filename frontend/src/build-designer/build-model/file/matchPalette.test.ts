@@ -4,7 +4,6 @@ import {
   createSeedInventory,
   MAX_COLOR_NAME_LENGTH,
   type InventoryEntry,
-  type InventoryEntryId,
 } from "../../../domino-inventory/object-model";
 import type { ReadonlyDominoColorsByCell } from "../../dominoes/colorMemory";
 import { HIDDEN_COLOR_FLAG } from "../../dominoes/object-model";
@@ -19,12 +18,11 @@ import {
 // ── Helpers ──
 
 /** One of the user's inventory entries, plain unless told otherwise. */
-function makeInventoryEntry(numericId: number, fields: Partial<InventoryEntry> = {}): InventoryEntry {
+function makeInventoryEntry(inventoryNumber: number, fields: Partial<InventoryEntry> = {}): InventoryEntry {
   return {
-    id: `INV-${numericId}` as InventoryEntryId,
-    numericId,
-    gdcid: `GDCtest${numericId}`,
-    colorName: `Color ${numericId}`,
+    inventoryNumber: inventoryNumber,
+    gdcid: `GDCtest${inventoryNumber}`,
+    colorName: `Color ${inventoryNumber}`,
     color: "#808080",
     formFactor: "dd:pro",
     material: "dd:plastic",
@@ -90,7 +88,7 @@ describe("proposeInventoryEntriesForAllPaletteColors", () => {
     const inventoryProposal = proposeForOnePaletteEntry(makePaletteEntry({ gdcid: "GDCmine" }), inventoryEntries);
     expect(inventoryProposal).toMatchObject({ matchReason: "gdcid", proposedInventoryNumber: 2 });
     // A match of another finish isn't among the ordinary selectable entries, so it is put first.
-    expect(inventoryProposal.selectableInventoryEntries[0].numericId).toBe(2);
+    expect(inventoryProposal.selectableInventoryEntries[0].inventoryNumber).toBe(2);
   });
 
   it("doesn't match a GDCID in another form factor", () => {
@@ -254,8 +252,7 @@ describe("buildImportPlan", () => {
     );
     expect(importPlan.addedInventoryEntries).toEqual([
       expect.objectContaining({
-        id: "INV-50",
-        numericId: 50,
+        inventoryNumber: 50,
         gdcid: "GDCtheirs",
         colorName: "Cyan",
         color: "#00ffff",

@@ -58,7 +58,7 @@ export function resolveDitherAmplitude(
   const winners = new Set<number>();
   for (let level = 0; level <= 255; level++) {
     const nearest = nearestColor(metric, candidates, level, level, level);
-    if (nearest) winners.add(nearest.numericId);
+    if (nearest) winners.add(nearest.inventoryNumber);
   }
   if (winners.size < 2) return 0;
   return FULL_RANGE_BYTES / (winners.size - 1);

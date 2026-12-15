@@ -27,7 +27,6 @@ import {
   getPatchSample,
   type PatchSampleId,
 } from "./patch-sample/registry";
-import type { InventoryEntryId } from "../../../domino-inventory/object-model";
 import { getImageAsset } from "./assetStore";
 import { makeDominoUnderImageTest } from "./coverage";
 import {
@@ -276,8 +275,8 @@ export interface ImageMapSlice {
   setDither(id: DitherId): void;
   setDitherStrength(strength: number): void;
   setImageMapColorScope(scope: ImageMapColorScope): void;
-  /** Tick or untick one swatch. */
-  toggleImageMapColor(entryId: InventoryEntryId): void;
+  /** Tick or untick one swatch: the inventory color numbered `inventoryNumber`. */
+  toggleImageMapColor(inventoryNumber: number): void;
   /** Tick every active swatch, or none of them — the Select All / None buttons. */
   setAllImageMapColors(picked: boolean): void;
   setImageMapMessage(message: string | null): void;
@@ -450,7 +449,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
       // this session may colour: the ones with no colour right now. The single
       // `=== 0` test is all the filtering needed, and needs no masking — a hidden
       // domino's value is at least HIDDEN_COLOR_FLAG and a painted one is a small
-      // numericId, so neither can be mistaken for unassigned.
+      // inventoryNumber, so neither can be mistaken for unassigned.
       let imageMapTargets = get().imageMapTargets;
       // The same pass also answers "will this achieve anything at all", which is
       // worth knowing before the user presses the button rather than after. Both
@@ -601,11 +600,11 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
     setImageMapColorScope: (imageMapColorScope) =>
       set({ imageMapColorScope, imageMapMessage: null }),
 
-    toggleImageMapColor: (entryId) =>
+    toggleImageMapColor: (inventoryNumber) =>
       set((s) => {
         const imageMapExcludedColorIds = { ...s.imageMapExcludedColorIds };
-        if (imageMapExcludedColorIds[entryId]) delete imageMapExcludedColorIds[entryId];
-        else imageMapExcludedColorIds[entryId] = true;
+        if (imageMapExcludedColorIds[inventoryNumber]) delete imageMapExcludedColorIds[inventoryNumber];
+        else imageMapExcludedColorIds[inventoryNumber] = true;
         return { imageMapExcludedColorIds, imageMapMessage: null };
       }),
 
@@ -618,7 +617,7 @@ export const createImageMapSlice: StateCreator<AppState, [], [], ImageMapSlice> 
         const imageMapExcludedColorIds: ImageMapExcludedColorIds = {};
         if (!picked) {
           // Each inventory entry, marked as turned off.
-          for (const entry of s.inventoryEntries) imageMapExcludedColorIds[entry.id] = true;
+          for (const entry of s.inventoryEntries) imageMapExcludedColorIds[entry.inventoryNumber] = true;
         }
         return { imageMapExcludedColorIds, imageMapMessage: null };
       }),

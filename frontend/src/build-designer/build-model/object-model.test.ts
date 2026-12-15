@@ -72,7 +72,7 @@ describe("resolveActiveColorIds", () => {
   const inventory = createSeedInventory();
 
   it("turns every color into the inventory's numbers as they are now", () => {
-    const everyNumber = inventory.map((entry) => entry.numericId).sort((first, second) => first - second);
+    const everyNumber = inventory.map((entry) => entry.inventoryNumber).sort((first, second) => first - second);
     expect(resolveActiveColorIds("all", inventory)).toEqual(everyNumber);
   });
 

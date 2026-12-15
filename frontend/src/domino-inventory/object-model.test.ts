@@ -33,8 +33,8 @@ describe("which colors an element can use", () => {
   const sameSize = inventory.filter((entry) => entry.formFactor === formFactor);
   // A build that has made its first two colors of that size active, plus a
   // number for a color no longer in the inventory.
-  const deletedColorNumber = Math.max(...inventory.map((entry) => entry.numericId)) + 1;
-  const activeColorIds = [sameSize[0].numericId, sameSize[1].numericId, deletedColorNumber];
+  const deletedColorNumber = Math.max(...inventory.map((entry) => entry.inventoryNumber)) + 1;
+  const activeColorIds = [sameSize[0].inventoryNumber, sameSize[1].inventoryNumber, deletedColorNumber];
 
   it("are the build's active colors in the element's size", () => {
     expect(colorableInventoryEntries(inventory, formFactor, activeColorIds)).toEqual(sameSize.slice(0, 2));

@@ -3,7 +3,7 @@ import type { StateCreator } from "zustand";
 import type { AppState } from "../../store";
 import type { DDObjectId } from "../object-types/base";
 import { getDominoCellId, type DDObject } from "../object-types/registry";
-import type { InventoryEntry, InventoryEntryId } from "../../domino-inventory/object-model";
+import type { InventoryEntry } from "../../domino-inventory/object-model";
 import { pushUndoEdit } from "../history/appStoreSlice";
 import { useDominoSelectionStore } from "./selectionStore";
 import { useDominoDataStore } from "./store";
@@ -115,9 +115,12 @@ function swatchTargets(
     // clipboard write, which is the whole reason that isn't just Ctrl+X.
     targetFor = () => 0;
   } else {
-    const entry = inventoryEntries.find((e) => e.id === swatchId);
-    if (!entry) return undefined;
-    targetFor = () => entry.numericId;
+    // An inventory color, whose swatch id is its inventory number. Only if it
+    // is still in the inventory: a color deleted while its swatch was selected
+    // must not go on being painted.
+    const inventoryNumber = swatchId;
+    if (!inventoryEntries.some((entry) => entry.inventoryNumber === inventoryNumber)) return undefined;
+    targetFor = () => inventoryNumber;
   }
 
   const targets: [number, number][] = [];
@@ -210,10 +213,10 @@ export interface DominoColorSlice {
   // clear a field you have just painted.
   pickDominoSwatch: (swatchId: DominoSwatchId) => void;
   // Recolors every currently-selected domino (in the field currently being
-  // domino-edited) to `entryId`'s color. Note this *unhides* any hidden domino
-  // it touches, for free: it writes a raw numericId, which is below
-  // HIDDEN_COLOR_FLAG (see object-model.ts).
-  applyColorToSelectedDominoes: (entryId: InventoryEntryId) => void;
+  // domino-edited) to the inventory color numbered `inventoryNumber`. Note this
+  // *unhides* any hidden domino it touches, for free: it writes a raw inventory
+  // number, which is below HIDDEN_COLOR_FLAG (see object-model.ts).
+  applyColorToSelectedDominoes: (inventoryNumber: number) => void;
   // Clears every currently-selected domino back to unpainted (the 0 sentinel),
   // which likewise unhides. Backspace, and the Unassigned swatch. Distinct from
   // cut, which does the same clear but also overwrites the clipboard.
@@ -336,7 +339,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
     else s.applyColorToSelectedDominoes(swatchId);
   },
 
-  applyColorToSelectedDominoes: (entryId) => applySwatchToSelection(set, get, entryId),
+  applyColorToSelectedDominoes: (inventoryNumber) => applySwatchToSelection(set, get, inventoryNumber),
 
   // 0 is the unpainted sentinel — see swatchTargets.
   clearSelectedDominoColors: () => applySwatchToSelection(set, get, UNASSIGNED_SWATCH_ID),
@@ -375,7 +378,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
     // Plain equality on the stored colorId, deliberately unmasked: a hidden
     // value is at or above HIDDEN_COLOR_FLAG, so it can never equal a small
-    // numericId or 0. That is the whole of "a color swatch selects only the
+    // inventoryNumber or 0. That is the whole of "a color swatch selects only the
     // visible dominoes of that color" — no filtering needed on top.
     let matches: (colorId: number) => boolean;
     if (swatchId === HIDE_SWATCH_ID) {
@@ -383,9 +386,10 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
     } else if (swatchId === UNASSIGNED_SWATCH_ID) {
       matches = (colorId) => colorId === 0;
     } else {
-      const entry = s.inventoryEntries.find((e) => e.id === swatchId);
-      if (!entry) return;
-      matches = (colorId) => colorId === entry.numericId;
+      // An inventory color's swatch id is its inventory number, which is what
+      // its dominoes hold.
+      const inventoryNumber = swatchId;
+      matches = (colorId) => colorId === inventoryNumber;
     }
 
     // Built in one pass, then combined — rather than mutating the previous
@@ -439,7 +443,7 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
 
   beginDominoStroke: () => {
     const s = get();
-    if (!s.dominoColoringId || !s.dominoSelectedSwatchId) return;
+    if (!s.dominoColoringId || s.dominoSelectedSwatchId === null) return;
     set({ dominoStroke: { parentId: s.dominoColoringId, before: new Map() } });
   },
 
@@ -447,7 +451,8 @@ export const createDominoColorSlice: StateCreator<AppState, [], [], DominoColorS
     const s = get();
     const stroke = s.dominoStroke;
     const swatchId = s.dominoSelectedSwatchId;
-    if (!stroke || !swatchId) return;
+    // Compared with null, not tested for truth: a swatch id can be a number.
+    if (!stroke || swatchId === null) return;
     const data = useDominoDataStore.getState().get(stroke.parentId);
     if (!data) return;
 

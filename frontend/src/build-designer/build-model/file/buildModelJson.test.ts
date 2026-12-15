@@ -136,7 +136,7 @@ describe("writeBuildModelJson", () => {
   });
 
   it("writes a color deleted from the inventory as unassigned", () => {
-    const withoutRed = inventory.filter((entry) => entry.numericId !== 3);
+    const withoutRed = inventory.filter((entry) => entry.inventoryNumber !== 3);
     const written = writeBuildModelJson(makeDesign({ 0: [3, 1, 3, 0] }), withoutRed, "build");
     expect(written.colors["DDO-2"].runs).toEqual([["0:2", [0, 1, 0, 0]]]);
     expect(Object.keys(written.palette)).toEqual(["1"]);

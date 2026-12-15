@@ -23,6 +23,26 @@ describe("the inventory CSV and active colors", () => {
   });
 });
 
+describe("the inventory CSV's id column", () => {
+  it("is written as each color's bare inventory number", () => {
+    const [headerLine, firstRowLine] = encodeInventoryCsv(defaults).split(/\r?\n/);
+    expect(headerLine).toMatch(/^﻿?id,/);
+    expect(firstRowLine.split(",")[0]).toBe(String(defaults[0].inventoryNumber));
+  });
+
+  it("keeps every color's number when a downloaded file is uploaded again", () => {
+    const result = parse(encodeInventoryCsv(defaults));
+    expect(result.entries.map((entry) => entry.inventoryNumber)).toEqual(defaults.map((entry) => entry.inventoryNumber));
+    expect(result.preservedCount).toBe(defaults.length);
+  });
+
+  it("still reads the INV- form older files were written with", () => {
+    const result = parse("id,color name,available\nINV-40,Sky,5\n");
+    expect(result.entries[0].inventoryNumber).toBe(40);
+    expect(result.repairs).toEqual([]);
+  });
+});
+
 describe("the inventory CSV's GDCID column", () => {
   it("is written, and read back unchanged", () => {
     const text = encodeInventoryCsv(defaults);
@@ -74,6 +94,6 @@ describe("the inventory CSV's GDCID column", () => {
     // GDCID says this row is Red.
     const result = parse("gdcid,color name,available,color\nGDC2,Scarlet,5,#ff2200\n");
     const red = defaults.find((entry) => entry.gdcid === "GDC2")!;
-    expect(result.entries[0].numericId).toBe(red.numericId);
+    expect(result.entries[0].inventoryNumber).toBe(red.inventoryNumber);
   });
 });

@@ -179,7 +179,7 @@ Select All/None, a third sidebar sibling between `ImageMapPanel` and `DominoColo
 - **The two special swatches are dropped whenever `imageMapActive`**, via `dominoSwatches`'
   `includeSpecials` parameter rather than a filter in the panel's JSX. Neither means anything to a
   palette, and their absence is also what lets the panel treat every swatch it draws in that mode as
-  an inventory entry (the one `as InventoryEntryId` cast in `DominoColorPanel`).
+  an inventory entry (the `swatch.id as number` casts in `DominoColorPanel`).
 - **Ticked swatches are never dimmed.** The `.inert` dim belongs to scope *All* only; `.noCaret` was
   split out of it because both mapping states draw a swatch with no caret and so need its closed-up
   right edge, while only one of them may hide the colour the user is choosing between. A tick sits
@@ -285,7 +285,7 @@ Four consequences, each load-bearing:
   Note `clearImageMap` (DEL on the picture) deliberately does *not*: the target set belongs to the
   session, not to the picture.
 - **`colorIds[i] === 0` needs no masking**, the same property the swatch menus rely on: a hidden
-  domino is at least `HIDDEN_COLOR_FLAG` and a painted one is a small `numericId`, so one equality
+  domino is at least `HIDDEN_COLOR_FLAG` and a painted one is a small `inventoryNumber`, so one equality
   excludes both.
 - **A run clears its whole target set to `0` before mapping into it**, folded into the same
   `before` map the chunks write to, so the clear and the mapping land in one undo entry. Not

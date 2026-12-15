@@ -38,7 +38,6 @@ import {
   newGdcid,
   type InventoryBrand,
   type InventoryEntry,
-  type InventoryEntryId,
   type InventoryFinish,
   type InventoryMaterial,
 } from "../../../domino-inventory/object-model";
@@ -138,7 +137,7 @@ export function proposeInventoryEntriesForAllPaletteColors(
 ): InventoryProposalForPaletteColor[] {
   const dominoCountPerPaletteNumber = countDominoesPerPaletteNumber(buildModelInPaletteNumbers);
   const inventoryEntryByNumber = new Map(
-    inventoryEntries.map((inventoryEntry) => [inventoryEntry.numericId, inventoryEntry]),
+    inventoryEntries.map((inventoryEntry) => [inventoryEntry.inventoryNumber, inventoryEntry]),
   );
   // Every inventory entry's color converted to OKLab once, here,
   // rather than again for every palette color it is measured against.
@@ -188,7 +187,7 @@ export function proposeInventoryEntriesForAllPaletteColors(
     const paletteColorInOklab = perceptualOklabDistance.sample(...hexToRgbBytes(`#${paletteEntry.hex}`));
     const sameSizeAndFinishInventoryEntries: InventoryCandidate[] = preparedInventoryColors
       .map((preparedInventoryColor) => ({
-        inventoryEntry: inventoryEntryByNumber.get(preparedInventoryColor.numericId)!,
+        inventoryEntry: inventoryEntryByNumber.get(preparedInventoryColor.inventoryNumber)!,
         distanceFromPaletteColor: perceptualOklabDistance.distanceTo(
           preparedInventoryColor,
           paletteColorInOklab,
@@ -216,7 +215,7 @@ export function proposeInventoryEntriesForAllPaletteColors(
     ): InventoryProposalForPaletteColor => ({
       ...proposalBasics,
       matchReason,
-      proposedInventoryNumber: inventoryEntry.numericId,
+      proposedInventoryNumber: inventoryEntry.inventoryNumber,
       selectableInventoryEntries,
     });
 
@@ -332,7 +331,7 @@ function compareInventoryCandidates(
     differsFromPalette(first.inventoryEntry, "brand") - differsFromPalette(second.inventoryEntry, "brand") ||
     differsFromPalette(first.inventoryEntry, "material") -
       differsFromPalette(second.inventoryEntry, "material") ||
-    first.inventoryEntry.numericId - second.inventoryEntry.numericId
+    first.inventoryEntry.inventoryNumber - second.inventoryEntry.inventoryNumber
   );
 }
 
@@ -446,10 +445,8 @@ export function buildImportPlan(
       const addedGdcid =
         paletteGdcid !== undefined && !gdcidsInInventory.has(paletteGdcid) ? paletteGdcid : newGdcid();
       gdcidsInInventory.add(addedGdcid);
-      const numericId = nextNumberToGive++;
       addedInventoryEntry = {
-        id: `INV-${numericId}` as InventoryEntryId,
-        numericId,
+        inventoryNumber: nextNumberToGive++,
         gdcid: addedGdcid,
         colorName,
         color: `#${paletteEntry.hex}`,
@@ -464,7 +461,7 @@ export function buildImportPlan(
       addedInventoryEntryBySamePaletteColorKey.set(samePaletteColorKey, addedInventoryEntry);
       addedInventoryEntries.push(addedInventoryEntry);
     }
-    inventoryNumberByPaletteNumber.set(paletteNumber, addedInventoryEntry.numericId);
+    inventoryNumberByPaletteNumber.set(paletteNumber, addedInventoryEntry.inventoryNumber);
   }
 
   return { inventoryNumberByPaletteNumber, addedInventoryEntries, nextInventoryNumber: nextNumberToGive };

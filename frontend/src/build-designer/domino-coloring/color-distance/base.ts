@@ -23,11 +23,11 @@ import type { InventoryEntry } from "../../../domino-inventory/object-model";
 
 /**
  * What every metric's prepared candidate must carry: the inventory entry's
- * numericId, which is what actually gets written into DominoData.colorIds.
+ * inventoryNumber, which is what actually gets written into DominoData.colorIds.
  * Everything else a metric precomputes is its own business.
  */
 export interface PreparedColor {
-  numericId: number;
+  inventoryNumber: number;
 }
 
 export interface ColorDistanceDefinition<TPrepared extends PreparedColor, TSample> {

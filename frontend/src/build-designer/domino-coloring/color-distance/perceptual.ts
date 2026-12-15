@@ -26,7 +26,7 @@ export const perceptualDistance: ColorDistanceDefinition<PerceptualColor, LabCol
   prepare: (entries) =>
     entries.map((entry) => {
       const [r, g, b] = hexToRgbBytes(entry.color);
-      return { numericId: entry.numericId, ...srgbToLab(r, g, b) };
+      return { inventoryNumber: entry.inventoryNumber, ...srgbToLab(r, g, b) };
     }),
 
   sample: srgbToLab,

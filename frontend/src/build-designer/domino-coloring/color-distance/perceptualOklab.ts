@@ -29,7 +29,7 @@ export const perceptualOklabDistance: ColorDistanceDefinition<
   prepare: (entries) =>
     entries.map((entry) => {
       const [r, g, b] = hexToRgbBytes(entry.color);
-      return { numericId: entry.numericId, ...srgbToOklab(r, g, b) };
+      return { inventoryNumber: entry.inventoryNumber, ...srgbToOklab(r, g, b) };
     }),
 
   sample: srgbToOklab,

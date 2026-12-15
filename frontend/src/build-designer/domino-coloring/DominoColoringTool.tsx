@@ -852,7 +852,7 @@ export default function DominoColoringTool() {
           const exact = colorableEntriesNow().find(
             (en) => en.shortcut.toUpperCase() === st.dominoColorShortcut,
           );
-          if (exact) pickSwatchFromKeyboard(exact.id);
+          if (exact) pickSwatchFromKeyboard(exact.inventoryNumber);
           st.setDominoColorShortcut("");
           window.clearTimeout(shortcutTimerRef.current);
         }
@@ -886,7 +886,7 @@ export default function DominoColoringTool() {
           // Typing a shortcut is the keyboard equivalent of clicking the swatch,
           // and goes through the same helper to stay that way — same action, same
           // pressed-button flash.
-          pickSwatchFromKeyboard(matches[0].id);
+          pickSwatchFromKeyboard(matches[0].inventoryNumber);
           st.setDominoColorShortcut("");
           window.clearTimeout(shortcutTimerRef.current);
         }
@@ -955,7 +955,7 @@ export default function DominoColoringTool() {
     if (!brushDefinition) return;
     // No selected swatch, no nib — the brush shows nothing at all rather than
     // hovering with nothing to lay down.
-    if (!useStore.getState().dominoSelectedSwatchId) return;
+    if (useStore.getState().dominoSelectedSwatchId === null) return;
 
     setBrushCursor({ x: worldPoint.x, y: worldPoint.y, painting: brushPaintingRef.current });
     invalidate();
@@ -1091,7 +1091,7 @@ export default function DominoColoringTool() {
       // nothing — so a press must not put it into painting mode either. This
       // stays ahead of the clear below: an inert brush has no business throwing
       // away a selection the user built up.
-      if (!useStore.getState().dominoSelectedSwatchId) return;
+      if (useStore.getState().dominoSelectedSwatchId === null) return;
       // Starting to paint is what discards the selection. Up to this moment it
       // survives everything — arming the brush, moving the pointer over the
       // field, clicking swatches — so Ctrl+A then Backspace clears a field, and

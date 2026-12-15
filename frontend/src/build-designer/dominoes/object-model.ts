@@ -37,8 +37,8 @@ export interface DominoData {
   /** ORIENTATION per domino */
   orientations: Uint8Array;
   /**
-   * A domino's assigned color, as the *numericId* of a domino-inventory
-   * entry (InventoryEntry.numericId) — a live reference, not a baked-in RGB
+   * A domino's assigned color, as the *inventoryNumber* of a domino-inventory
+   * entry (InventoryEntry.inventoryNumber) — a live reference, not a baked-in RGB
    * copy, so editing an inventory color's RGB or deleting it is immediately
    * reflected wherever it's painted (see colorLookupStore.ts, which
    * resolves this to actual pixels at draw time). 0 is a sentinel meaning
@@ -66,12 +66,12 @@ export const DEFAULT_DOMINO_COLOR: readonly [number, number, number] = [0xBB, 0x
  * read colorIds:
  *
  * - **Painting unhides, with no code to make it so.** Every write path stores a
- *   raw inventory numericId, or 0 to unpaint — all far below the flag — so
+ *   raw inventory inventoryNumber, or 0 to unpaint — all far below the flag — so
  *   assigning any color to a hidden domino clears the hidden bit as a side
  *   effect. A hidden domino's low bits are therefore frozen: they are the color
  *   it returns to, and nothing but unhiding can reveal them.
  * - **"Visible dominoes of color X" is plain equality**, needing no masking:
- *   a hidden value can never equal a small numericId or 0.
+ *   a hidden value can never equal a small inventoryNumber or 0.
  *
  * Use arithmetic, never `|`/`&`. JS bitwise operators coerce to *signed* int32.
  * This flag sits safely below 2^31 so `|` would happen to work today, but a

@@ -279,7 +279,7 @@ is the menu's separate command, and painting a hidden domino unhides it for free
 the mode, something selected, dominoes exist) and the commit-then-push tail they had copied between
 them. Underneath it, `swatchTargets` is the one place answering *what a swatch means as a colour
 write* — Hide adds the flag to whatever colour the domino returns to, Unassigned is `0`, anything
-else is the entry's `numericId`. It takes `data` only because Hide's answer is per-domino where the
+else is the entry's `inventoryNumber`. It takes `data` only because Hide's answer is per-domino where the
 other two are one value for every index. **A paint stroke shares `swatchTargets` but deliberately
 not `applySwatchToSelection`**, needing the same resolution while pushing nothing per frame.
 

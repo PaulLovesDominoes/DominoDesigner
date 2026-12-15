@@ -122,15 +122,15 @@ export function buildPlanModel(
 
   const half = dominoFootprintHalfExtents(ddObject);
 
-  // Look up by numericId across *every* entry, active or not: an inventory
+  // Look up by inventoryNumber across *every* entry, active or not: an inventory
   // colour can be deactivated while dominoes still carry it, and the canvas goes
   // on drawing those dominoes in it (colorLookupStore builds its table from all
   // entries too). The plan must show what the build plane shows.
-  const entryByNumericId = new Map<number, InventoryEntry>();
-  for (const entry of inventoryEntries) entryByNumericId.set(entry.numericId, entry);
+  const entryByInventoryNumber = new Map<number, InventoryEntry>();
+  for (const entry of inventoryEntries) entryByInventoryNumber.set(entry.inventoryNumber, entry);
 
   // First pass: name every domino, tally the colours, and measure the element.
-  // The tally is keyed by numericId, with 0 standing for "no colour" — which
+  // The tally is keyed by inventoryNumber, with 0 standing for "no colour" — which
   // covers both an unpainted domino and one painted with a colour that has since
   // been deleted from the inventory, since `rgbById` misses in exactly the same
   // way and both draw in DEFAULT_DOMINO_COLOR.
@@ -165,8 +165,8 @@ export function buildPlanModel(
     if (hidden) {
       skipCount++;
     } else {
-      const entry = entryByNumericId.get(storedColorId);
-      colorKey = entry ? entry.numericId : UNASSIGNED_KEY;
+      const entry = entryByInventoryNumber.get(storedColorId);
+      colorKey = entry ? entry.inventoryNumber : UNASSIGNED_KEY;
       const existing = tally.get(colorKey);
       if (existing) {
         existing.count++;

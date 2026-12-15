@@ -42,7 +42,7 @@ export default function InventoryEntryPicker({
   const pickerOptions: PickerOption[] = [
     { userChoice: "new", swatchColor: null, label: "Add New Color" },
     ...selectableInventoryEntries.map((inventoryEntry) => ({
-      userChoice: inventoryEntry.numericId,
+      userChoice: inventoryEntry.inventoryNumber,
       swatchColor: inventoryEntry.color,
       label: describeInventoryChoice(inventoryEntry),
     })),

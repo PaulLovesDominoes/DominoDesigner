@@ -52,7 +52,7 @@ export interface ColorMappingSettings {
   /** The panel's Dither Strength slider, 0 to 1. */
   ditherStrength: number;
   /**
-   * numericId -> sRGB bytes, from domino-inventory/colorLookupStore.ts. Only a
+   * inventoryNumber -> sRGB bytes, from domino-inventory/colorLookupStore.ts. Only a
    * diffusing dither reads it, to find out what colour the domino it just chose
    * actually is so it can measure the shortfall.
    *
@@ -226,7 +226,7 @@ export function createColorMappingJob(
 
         const nearest = nearestColor(metric, candidates, wanted.r, wanted.g, wanted.b);
         if (!nearest) continue;
-        writes.push([i, nearest.numericId]);
+        writes.push([i, nearest.inventoryNumber]);
 
         // Tell the dither what the domino came out as. A pattern ignores this; a
         // diffusing one measures how far the choice missed and hands the
@@ -234,7 +234,7 @@ export function createColorMappingJob(
         // never miss — the candidate came from the inventory — but a colour
         // whose bytes cannot be found is skipped rather than reported as a
         // shortfall of pure black.
-        const chosenRgb = rgbById[nearest.numericId];
+        const chosenRgb = rgbById[nearest.inventoryNumber];
         if (rowColOf && chosenRgb) {
           chosen.r = chosenRgb[0];
           chosen.g = chosenRgb[1];

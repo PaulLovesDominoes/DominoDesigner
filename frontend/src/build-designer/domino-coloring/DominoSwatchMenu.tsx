@@ -25,9 +25,10 @@ export default function DominoSwatchMenu({ swatch, anchor, onClose }: Props) {
   const selectDominoesBySwatch = useStore((s) => s.selectDominoesBySwatch);
   const unhideSelectedDominoes = useStore((s) => s.unhideSelectedDominoes);
   const setColorActive = useStore((s) => s.setColorActive);
-  // Copied into a constant so TypeScript keeps knowing it isn't null inside
+  // An inventory color's inventory number, or null for the two specials.
+  // Copied into a constant so TypeScript keeps knowing it is a number inside
   // the click handler below.
-  const inventoryNumber = swatch.inventoryNumber;
+  const inventoryNumber = typeof swatch.id === "number" ? swatch.id : null;
 
   const { menuRef, menuPosition } = useMenuPosition(anchor);
 

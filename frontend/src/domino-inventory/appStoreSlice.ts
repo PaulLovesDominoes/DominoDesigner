@@ -13,14 +13,13 @@ import {
   newGdcid,
   withDefaultGdcidChecked,
   type InventoryEntry,
-  type InventoryEntryId,
   type InventorySortColumn,
 } from "./object-model";
 
 /**
  * The Domino Inventory screen's slice of the app store (store.ts's AppState),
  * as opposed to a store of its own: `applyColorToSelectedDominoes` resolves a
- * swatch to a numericId by reading `inventoryEntries` directly off the same
+ * swatch to a inventoryNumber by reading `inventoryEntries` directly off the same
  * state, and colorLookupStore.ts subscribes to it there. Splitting it out into
  * a separate store would turn both of those into cross-store reads for no gain
  * — this is ordinary copy-on-write state, so it doesn't meet the bar that makes
@@ -36,7 +35,7 @@ export interface InventorySlice {
   // put in at startup (inventoryStorage.ts).
   inventoryEntries: InventoryEntry[];
   /**
-   * Next counter value for minting "INV-#" ids. It only ever goes up — deleting
+   * The number the next new inventory entry gets. It only ever goes up — deleting
    * a colour never hands its number back — because dominoes on the build plane
    * hold colour numbers, and a reissued number would recolour them. That makes
    * it state in its own right rather than something derivable from the entries,
@@ -47,9 +46,9 @@ export interface InventorySlice {
   // default to the current mode across existing entries.
   addInventoryEntry: () => void;
   // The single write path for inline cell edits.
-  updateInventoryEntry: (id: InventoryEntryId, patch: Partial<InventoryEntry>) => void;
+  updateInventoryEntry: (inventoryNumber: number, patch: Partial<InventoryEntry>) => void;
   // Bulk delete (the trash-can button), called only after the confirm dialog.
-  removeInventoryEntries: (ids: readonly InventoryEntryId[]) => void;
+  removeInventoryEntries: (inventoryNumbers: readonly number[]) => void;
   /**
    * Swaps the whole catalog out, for an uploaded CSV. Called only after the
    * confirm dialog, and — like every other action here — records no undo entry:
@@ -70,11 +69,11 @@ export interface InventorySlice {
    */
   addInventoryEntries: (entries: readonly InventoryEntry[], nextNumber: number) => void;
 
-  // Row ids checked via the Select column, for bulk delete.
-  inventorySelectedIds: Record<InventoryEntryId, true>;
-  toggleInventorySelected: (id: InventoryEntryId) => void;
+  // The inventory numbers of the rows checked in the Select column, for bulk delete.
+  inventorySelectedIds: Record<number, true>;
+  toggleInventorySelected: (inventoryNumber: number) => void;
   // Used by the Select column header's select-all/none checkbox.
-  setAllInventorySelected: (ids: readonly InventoryEntryId[], selected: boolean) => void;
+  setAllInventorySelected: (inventoryNumbers: readonly number[], selected: boolean) => void;
 
   // Single active sort key + direction; null column = unsorted (seed/insertion order).
   inventorySortColumn: InventorySortColumn | null;
@@ -101,11 +100,8 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
     nextInventoryNumber: nextInventoryNumberFor(seedEntries),
     addInventoryEntry: () =>
       set((s) => {
-        const numericId = s.nextInventoryNumber;
-        const id: InventoryEntryId = `INV-${numericId}`;
         const entry: InventoryEntry = {
-          id,
-          numericId,
+          inventoryNumber: s.nextInventoryNumber,
           gdcid: newGdcid(),
           colorName: "New Color",
           color: NEW_ENTRY_COLOR,
@@ -122,19 +118,19 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
           nextInventoryNumber: s.nextInventoryNumber + 1,
         };
       }),
-    updateInventoryEntry: (id, patch) =>
+    updateInventoryEntry: (inventoryNumber, patch) =>
       set((s) => ({
         // An edit that changes a default colour into something else also takes
         // away its default GDCID (see isAlteredDefaultColor).
         inventoryEntries: s.inventoryEntries.map((e) =>
-          e.id === id ? withDefaultGdcidChecked({ ...e, ...patch }) : e,
+          e.inventoryNumber === inventoryNumber ? withDefaultGdcidChecked({ ...e, ...patch }) : e,
         ),
       })),
-    removeInventoryEntries: (ids) =>
+    removeInventoryEntries: (inventoryNumbers) =>
       set((s) => {
-        const doomed = new Set(ids);
+        const doomed = new Set(inventoryNumbers);
         return {
-          inventoryEntries: s.inventoryEntries.filter((e) => !doomed.has(e.id)),
+          inventoryEntries: s.inventoryEntries.filter((e) => !doomed.has(e.inventoryNumber)),
           inventorySelectedIds: {},
         };
       }),
@@ -152,18 +148,18 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
       })),
 
     inventorySelectedIds: {},
-    toggleInventorySelected: (id) =>
+    toggleInventorySelected: (inventoryNumber) =>
       set((s) => {
         const next = { ...s.inventorySelectedIds };
-        if (next[id]) delete next[id];
-        else next[id] = true;
+        if (next[inventoryNumber]) delete next[inventoryNumber];
+        else next[inventoryNumber] = true;
         return { inventorySelectedIds: next };
       }),
-    setAllInventorySelected: (ids, selected) =>
+    setAllInventorySelected: (inventoryNumbers, selected) =>
       set(() => {
         if (!selected) return { inventorySelectedIds: {} };
-        const next: Record<InventoryEntryId, true> = {};
-        for (const id of ids) next[id] = true;
+        const next: Record<number, true> = {};
+        for (const inventoryNumber of inventoryNumbers) next[inventoryNumber] = true;
         return { inventorySelectedIds: next };
       }),
 

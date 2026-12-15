@@ -36,7 +36,7 @@ export const weightedRgbDistance: ColorDistanceDefinition<WeightedRgbColor, RgbS
   prepare: (entries) =>
     entries.map((entry) => {
       const [red, green, blue] = hexToRgbBytes(entry.color);
-      return { numericId: entry.numericId, red, green, blue };
+      return { inventoryNumber: entry.inventoryNumber, red, green, blue };
     }),
 
   // Nothing to precompute — this metric works on the bytes as they arrive.

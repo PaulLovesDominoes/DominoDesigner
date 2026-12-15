@@ -17,7 +17,6 @@ import {
   materialLabel,
   sortInventoryEntries,
   type InventoryEntry,
-  type InventoryEntryId,
   type InventorySortColumn,
 } from "./object-model";
 import styles from "./InventoryTable.module.css";
@@ -62,7 +61,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
   const toggleSelected = useStore((s) => s.toggleInventorySelected);
   const update = useStore((s) => s.updateInventoryEntry);
 
-  const patch = (p: Partial<InventoryEntry>) => update(entry.id, p);
+  const patch = (p: Partial<InventoryEntry>) => update(entry.inventoryNumber, p);
 
   return (
     <tr className={styles.row}>
@@ -70,7 +69,7 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         <input
           type="checkbox"
           checked={selected}
-          onChange={() => toggleSelected(entry.id)}
+          onChange={() => toggleSelected(entry.inventoryNumber)}
           aria-label={`Select ${entry.colorName}`}
         />
       </td>
@@ -155,8 +154,9 @@ export default function InventoryTable() {
     [entries, sortColumn, sortDirection],
   );
 
-  const allIds = useMemo(() => entries.map((e) => e.id), [entries]);
-  const allSelected = allIds.length > 0 && allIds.every((id) => selectedIds[id]);
+  const allInventoryNumbers = useMemo(() => entries.map((e) => e.inventoryNumber), [entries]);
+  const allSelected =
+    allInventoryNumbers.length > 0 && allInventoryNumbers.every((inventoryNumber) => selectedIds[inventoryNumber]);
 
   const headerProps = { sortColumn, sortDirection, onSort: setSort };
 
@@ -181,7 +181,7 @@ export default function InventoryTable() {
               <input
                 type="checkbox"
                 checked={allSelected}
-                onChange={(e) => setAllSelected(allIds, e.target.checked)}
+                onChange={(e) => setAllSelected(allInventoryNumbers, e.target.checked)}
                 aria-label="Select all"
               />
             </th>
@@ -198,7 +198,7 @@ export default function InventoryTable() {
         </thead>
         <tbody>
           {sorted.map((entry) => (
-            <InventoryRow key={entry.id} entry={entry} selected={!!selectedIds[entry.id as InventoryEntryId]} />
+            <InventoryRow key={entry.inventoryNumber} entry={entry} selected={!!selectedIds[entry.inventoryNumber]} />
           ))}
         </tbody>
       </table>
