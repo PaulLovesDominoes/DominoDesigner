@@ -202,6 +202,32 @@ describe("readBuildModelJson", () => {
     expect(read.ddObjects["DDO-1"].name).toBe("My Build");
   });
 
+  it("reads a file from before the id prefix and origins, adding the prefix to its id", () => {
+    // As the live site (v0.3.0) wrote them: an older schema, a bare id, no origins.
+    const json = writeAsJson(makeDesign({}));
+    json.schemaVersion = "0.1";
+    json.description.id = "k3v9x0q2m7ab";
+    const read = readBuildModelJson(json);
+    expect(read.description.id).toBe("DDk3v9x0q2m7ab");
+    expect(read.ddObjects["DDO-2"]).not.toHaveProperty("origin");
+  });
+
+  it("keeps an element's origin through a write and a read", () => {
+    const design = makeDesign({});
+    const origin = {
+      designId: "DDp2t5y7u9s3ef",
+      elementId: "DDO-7",
+      elementName: "Spiral",
+      buildName: "Maryland Domino Day",
+      designer: "Someone Else",
+      date: "2026-12-03T09:41:07.000Z",
+    };
+    design.ddObjects["DDO-2"] = { ...design.ddObjects["DDO-2"], origin };
+    const json = writeAsJson(design);
+    expect(json.elements["DDO-2"].origin).toEqual(origin);
+    expect(readBuildModelJson(json).ddObjects["DDO-2"].origin).toEqual(origin);
+  });
+
   it("reads a single element's file, the element as its root", () => {
     const design = makeDesign({ 0: [1, 0, 3, 0] });
     const json = writeAsJson(buildModelForElement(design, "DDO-2"), "element");
@@ -242,7 +268,7 @@ describe("readBuildModelJson refuses malformed input", () => {
   const cases: [string, (json: Json) => unknown, RegExp][] = [
     ["something that isn't a design", () => 42, /not a Domino Designer design/],
     ["a different format", (json) => ({ ...json, format: "other" }), /not a Domino Designer design/],
-    ["a newer minor schema version", (json) => ({ ...json, schemaVersion: "0.2" }), /newer version/],
+    ["a newer minor schema version", (json) => ({ ...json, schemaVersion: "0.99" }), /newer version/],
     ["a newer major schema version", (json) => ({ ...json, schemaVersion: "1.0" }), /newer version/],
     ["a malformed schema version", (json) => ({ ...json, schemaVersion: "1" }), /version like "1.0"/],
     ["an unknown kind", (json) => ({ ...json, kind: "palette" }), /"kind" must be "build" or "element"/],
@@ -271,6 +297,14 @@ describe("readBuildModelJson refuses malformed input", () => {
       json.elements["DDO-2"].rows = 2.5;
       return json;
     }, /DDO-2: "rows" must be a whole number of 0 or more/],
+    ["an origin that isn't a record", (json) => {
+      json.elements["DDO-2"].origin = "from somewhere";
+      return json;
+    }, /DDO-2's origin is not in the expected form/],
+    ["an origin missing a field", (json) => {
+      json.elements["DDO-2"].origin = { designId: "DDabc", elementId: "DDO-3" };
+      return json;
+    }, /DDO-2's origin/],
     ["an unknown form factor", (json) => {
       json.elements["DDO-2"].formFactor = "dd:giant";
       return json;

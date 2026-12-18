@@ -2,7 +2,7 @@ import { createDDObject, getDominoColorStorage, type DDObject } from "../object-
 import type { DDObjectId } from "../object-types/base";
 import type { ReadonlyDominoColorsByCell } from "../dominoes/colorMemory";
 import { withoutHiddenColorId } from "../dominoes/object-model";
-import type { InventoryEntry } from "../../domino-inventory/object-model";
+import { ownedInventoryEntries, type InventoryEntry } from "../../domino-inventory/object-model";
 
 /**
  * Who and what a design is, as opposed to what is in it — the spec's
@@ -22,11 +22,17 @@ export interface DesignDescription {
   /** When the design was first created, as an ISO-8601 date and time. */
   created: string;
   /**
-   * When the design last changed, in the same form. Nothing keeps this up to
-   * date yet; saving to browser storage will be the first thing that does.
+   * When the design last changed, in the same form. Each save to browser
+   * storage brings it up to date (storage/autosave.ts).
    */
   updated: string;
-  /** Who made it. `providedName` is whatever the designer typed — unverified. */
+  /**
+   * Who made it. `providedName` is whatever the designer typed — unverified.
+   * Empty means "the user's own": a build the user makes keeps it empty, and
+   * Your Name is filled in only when it is written to a file
+   * (buildModelForExport, elementOrigin.ts), so changing Your Name changes it
+   * in all of them.
+   */
   designer: { providedName: string };
 }
 
@@ -154,9 +160,10 @@ export function activeColorIdsForImport(
 }
 
 /**
- * Turns "all" into the list of every inventory number in `inventoryEntries`,
- * and a list into a sorted copy of itself. A number for a color no longer in
- * the inventory is kept: it does no harm, and the color may come back with an
+ * Turns "all" into the list of every color the user owns in `inventoryEntries`
+ * — Other Dominoes are left out, being colors the user doesn't have — and a
+ * list into a sorted copy of itself. A number for a color no longer in the
+ * inventory is kept: it does no harm, and the color may come back with an
  * inventory upload that keeps its number.
  */
 export function resolveActiveColorIds(
@@ -164,17 +171,27 @@ export function resolveActiveColorIds(
   inventoryEntries: readonly InventoryEntry[],
 ): number[] {
   const resolvedColorIds =
-    activeColorIds === "all" ? inventoryEntries.map((entry) => entry.inventoryNumber) : [...activeColorIds];
+    activeColorIds === "all"
+      ? ownedInventoryEntries(inventoryEntries).map((entry) => entry.inventoryNumber)
+      : [...activeColorIds];
   return resolvedColorIds.sort((first, second) => first - second);
 }
 
-// The spec allows 10–12 characters; the longest is used, since the id is also
-// what keeps an unlisted share link from being guessed.
-const DESIGN_ID_LENGTH = 12;
+/**
+ * What every design id starts with, so a quoted id says what kind of thing it
+ * is and can't be mistaken for a GDCID. Element ids ("DDO-3") have a hyphen,
+ * which tells the two apart.
+ */
+export const DESIGN_ID_PREFIX = "DD";
+
+// How many random characters follow the prefix. The longest the spec allows,
+// since the id is also what keeps an unlisted share link from being guessed.
+export const DESIGN_ID_LENGTH = 12;
 const DESIGN_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
 /**
- * A new global id for a design: random lowercase letters and digits.
+ * A new global id for a design: DESIGN_ID_PREFIX, then random lowercase
+ * letters and digits.
  *
  * The random bytes come from `crypto.getRandomValues`, the browser's
  * cryptographic random number source, rather than `Math.random`, whose output
@@ -186,9 +203,20 @@ const DESIGN_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 export function newDesignId(): string {
   const bytes = new Uint8Array(DESIGN_ID_LENGTH);
   crypto.getRandomValues(bytes);
-  let id = "";
+  let id = DESIGN_ID_PREFIX;
   for (const byte of bytes) id += DESIGN_ID_ALPHABET[byte % DESIGN_ID_ALPHABET.length];
   return id;
+}
+
+/**
+ * A design id read from a file, with DESIGN_ID_PREFIX added if it lacks it:
+ * files written before the prefix existed (v0.3.0) have bare ids.
+ *
+ * Only an exact uppercase prefix counts. The random part is lowercase only, so
+ * a bare id that happens to begin "dd" is still bare, and gets the prefix too.
+ */
+export function withDesignIdPrefix(designId: string): string {
+  return designId.startsWith(DESIGN_ID_PREFIX) ? designId : DESIGN_ID_PREFIX + designId;
 }
 
 /**

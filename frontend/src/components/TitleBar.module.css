@@ -67,8 +67,9 @@
   cursor: default;
 }
 
-/* Pushes Help, and the menu after it, to the far right. */
-.helpButton {
+/* Pushes Help, and the menu after it, to the far right — or on Home, Your Name
+   and everything after it. */
+.pushedRight {
   margin-left: auto;
 }
 

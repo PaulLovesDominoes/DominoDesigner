@@ -80,27 +80,10 @@ export default function DDObjectMenu({ ddObjectId, anchor, onClose, extraCommand
     <>
       <div className={styles.backdrop} onClick={onClose} />
       <div ref={menuRef} className={styles.menu} style={pos} role="menu">
-        <button
-          className={styles.item}
-          role="menuitem"
-          // The build plane is the root of the hierarchy — there is nothing to
-          // hold its children, so it cannot be deleted.
-          disabled={ddObjectId === rootId}
-          onClick={run(() => removeDDObject(ddObjectId))}
-        >
-          <RiDeleteBinLine size={16} />
-          Delete
-        </button>
-        <button
-          className={styles.item}
-          role="menuitem"
-          onClick={run(() => openProperties(ddObjectId))}
-        >
-          <RiPencilLine size={16} />
-          Properties
-        </button>
-        {/* The named way into domino coloring mode. Double-clicking the row or
-            the element on the canvas does the same thing; this is the one that
+        {/* The most used first, and Delete last of the three, away from the
+            pointer's first landing place. */}
+        {/* The named way into domino coloring mode. Double-clicking the
+            element on the canvas does the same thing; this is the one that
             says so. Hidden rather than disabled when the type has no such mode,
             matching the build-plan items below. */}
         {canColorDominoes && (
@@ -113,6 +96,25 @@ export default function DDObjectMenu({ ddObjectId, anchor, onClose, extraCommand
             Color Dominoes
           </button>
         )}
+        <button
+          className={styles.item}
+          role="menuitem"
+          onClick={run(() => openProperties(ddObjectId))}
+        >
+          <RiPencilLine size={16} />
+          Properties
+        </button>
+        <button
+          className={styles.item}
+          role="menuitem"
+          // The build plane is the root of the hierarchy — there is nothing to
+          // hold its children, so it cannot be deleted.
+          disabled={ddObjectId === rootId}
+          onClick={run(() => removeDDObject(ddObjectId))}
+        >
+          <RiDeleteBinLine size={16} />
+          Delete
+        </button>
         {/* One item per registered build plan — this menu names none of them, so
             a third document is a folder plus a line in the registry. */}
         {canBuildPlan && <hr className={styles.separator} />}

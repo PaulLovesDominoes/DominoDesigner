@@ -68,6 +68,12 @@ You can change the size of the build plane in two ways:
     1. Match the file's colors to the colors in your inventory
     2. Import, adding any new colors to your inventory
 
+**An element remembers where it came from.** An element brought in from someone else's file, or
+from another of your builds, shows a line at the top of its Properties saying the build it was made in,
+who made it, and when. It stays with the element through every later export and import, so the
+person who made it is always credited. Elements you make yourself have none until they leave the
+build, and are credited to [Your Name](my-builds) when you export them.
+
 To open a different build, or to import a file as a build of its own, go back to
 [My Builds](my-builds) with the house button in the title bar. Your build is saved as you work,
 so there is nothing to save first.

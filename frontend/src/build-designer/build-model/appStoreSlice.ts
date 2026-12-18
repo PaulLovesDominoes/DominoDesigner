@@ -187,6 +187,9 @@ const KEPT_ACROSS_DESIGN_LOAD: readonly (keyof AppState)[] = [
   "storageAvailable",
   "saveProblem",
 
+  // The user's own settings (settings/appStoreSlice.ts).
+  "yourName",
+
   // Preferences the user set once and expects to stay set.
   "newElementFormFactor",
   "dominoBrushSizes",

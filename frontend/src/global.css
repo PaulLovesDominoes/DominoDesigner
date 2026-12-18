@@ -14,6 +14,9 @@
   --color-accent-dim: #2f4a7a;
   --color-canvas-bg: #14161a;
   --color-input-bg: #1f2329;
+  /* Worth noticing without being an error: the badge on a swatch from Other
+     Dominoes. Dark text reads on it (see DominoColorPanel.module.css). */
+  --color-caution: #e8c547;
 
   color-scheme: dark;
 }

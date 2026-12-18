@@ -22,7 +22,9 @@ const INVENTORY_SAVE_DELAY_MS = 500;
  * goes back down (see InventorySlice's nextInventoryNumber).
  *
  * If InventoryEntry's shape ever changes, the database's version must go up,
- * with an upgrade step for these records (database.ts).
+ * with an upgrade step for these records (database.ts). A new optional field
+ * whose absence means what old records meant needs neither — `inOtherDominoes`,
+ * absent on every colour saved before there were Other Dominoes, is one.
  */
 export interface InventoryRecord {
   entries: InventoryEntry[];
@@ -40,33 +42,10 @@ export async function loadSavedInventory(): Promise<void> {
   if (!database) return;
   const saved = await database.get("inventory", MY_INVENTORY_KEY);
   if (saved) {
-    useStore.getState().replaceInventory(withoutRetiredInventoryColumns(saved.entries), saved.nextInventoryNumber);
+    useStore.getState().replaceInventory(saved.entries, saved.nextInventoryNumber);
   } else {
     await saveInventory();
   }
-}
-
-/**
- * Drops the inventory columns an earlier version of the app saved on each
- * entry and this one no longer uses:
- * - `active`, from before each build kept its own active colors — which
- *   colors are active is now the build's to say (BuildModel.activeColorIds);
- * - `id`, the "INV-{n}" text form of `inventoryNumber`, from before the number alone
- *   was an entry's identity.
- * Either would otherwise be written back on every save. The record keeps its
- * shape otherwise, which is why this needs no database version change.
- */
-export function withoutRetiredInventoryColumns(entries: readonly InventoryEntry[]): InventoryEntry[] {
-  // Each entry is copied without them; an entry that has neither is kept as it is.
-  return entries.map((entry) => {
-    if (!("active" in entry) && !("id" in entry)) return entry;
-    const {
-      active: _droppedActiveFlag,
-      id: _droppedIdText,
-      ...entryWithoutRetiredColumns
-    } = entry as InventoryEntry & { active?: unknown; id?: unknown };
-    return entryWithoutRetiredColumns;
-  });
 }
 
 /**

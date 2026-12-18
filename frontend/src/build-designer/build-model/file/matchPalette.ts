@@ -28,6 +28,8 @@
 import { hexToRgbBytes } from "../../../utils/color";
 import { FORM_FACTOR_IDS, type FormFactorId } from "../../../form-factors/registry";
 import { generateInventoryShortcut } from "../../../domino-inventory/shortcuts";
+// How near a palette color and an inventory color must be to count as "close".
+import { CLOSE_COLOR_DISTANCE } from "../../../domino-inventory/closeColors";
 import {
   BRAND_OPTIONS,
   FINISH_OPTIONS,
@@ -44,14 +46,6 @@ import {
 import { perceptualOklabDistance } from "../../domino-coloring/color-distance/perceptualOklab";
 import { isHiddenColorId, withoutHiddenColorId } from "../../dominoes/object-model";
 import type { BuildModelInPaletteNumbers, BuildModelJsonPaletteEntry } from "./buildModelJson";
-
-/**
- * How near a palette color and an inventory color must be to count as
- * "close": the furthest apart they can be, in OKLab (the image-mapping
- * default, so "near" means the same thing in both places), and still be
- * matched without the user picking. Tuned by eye.
- */
-const CLOSE_COLOR_DISTANCE = 0.09;
 
 /**
  * Why a palette color was given the inventory entry it was proposed.
@@ -169,7 +163,8 @@ export function proposeInventoryEntriesForAllPaletteColors(
 
     // The inventory entry with the palette color's GDCID, if there is one —
     // the same inventory row, wherever it has got to since. Same form factor
-    // only, which is the one thing a GDCID match still has to agree on.
+    // only, which is the one thing a GDCID match still has to agree on. It may
+    // be a color in Other Dominoes, which stays there.
     const paletteGdcid = trustedPaletteGdcid(paletteEntry);
     const gdcidInventoryMatch =
       paletteGdcid === undefined
@@ -193,8 +188,11 @@ export function proposeInventoryEntriesForAllPaletteColors(
           paletteColorInOklab,
         ),
       }))
+      // Only the colors the user owns are matched or offered here. A color in
+      // Other Dominoes is found only by the GDCID match above.
       .filter(
         ({ inventoryEntry }) =>
+          !inventoryEntry.inOtherDominoes &&
           inventoryEntry.formFactor === paletteEntry.formFactor &&
           inventoryEntry.finish === paletteEntry.finish,
       )
@@ -374,8 +372,8 @@ export interface ImportPlan {
  * `userChoiceByPaletteNumber` holds the rows the user changed; every other row
  * keeps its proposal.
  *
- * Every palette color set to "new" becomes a new inventory entry: none
- * available, with `addedColorComment` as its notes, a shortcut no other entry
+ * Every palette color set to "new" becomes a new inventory entry in Other
+ * Dominoes: none available, with `addedColorComment` as its notes, a shortcut no other entry
  * has, and the palette entry's GDCID — unless the inventory already has that
  * GDCID (the user chose "new" even though it matched by GDCID, or the
  * inventory has it in another form factor), in which case it gets a new one,
@@ -457,6 +455,9 @@ export function buildImportPlan(
         available: 0,
         shortcut,
         notes: addedColorNotes,
+        // A color a build brought in is someone else's until the user says
+        // otherwise, by restoring it to My Dominoes.
+        inOtherDominoes: true,
       };
       addedInventoryEntryBySamePaletteColorKey.set(samePaletteColorKey, addedInventoryEntry);
       addedInventoryEntries.push(addedInventoryEntry);
@@ -464,7 +465,11 @@ export function buildImportPlan(
     inventoryNumberByPaletteNumber.set(paletteNumber, addedInventoryEntry.inventoryNumber);
   }
 
-  return { inventoryNumberByPaletteNumber, addedInventoryEntries, nextInventoryNumber: nextNumberToGive };
+  return {
+    inventoryNumberByPaletteNumber,
+    addedInventoryEntries,
+    nextInventoryNumber: nextNumberToGive,
+  };
 }
 
 /** The value if the app knows it, otherwise Other — which every one of these lists has. */

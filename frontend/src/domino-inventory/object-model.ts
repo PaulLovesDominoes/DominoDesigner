@@ -69,7 +69,9 @@ export const formFactorLabel = (id: FormFactorId): string => getFormFactorLabel(
  * element could not really be built in, or one the build has put aside.
  *
  * A number in `activeColorIds` for a colour since deleted from the inventory
- * simply matches nothing.
+ * simply matches nothing. A colour in Other Dominoes is included like any
+ * other: the build may be painted with it (see InventoryEntry's
+ * `inOtherDominoes`).
  */
 export function colorableInventoryEntries(
   entries: readonly InventoryEntry[],
@@ -97,11 +99,13 @@ export function inactiveColorableInventoryEntries(
  * The form factors the inventory has at least one colour in, in the registry's
  * order. An element can only be coloured from its own form factor's entries, so
  * these are the sizes worth making an element in; a field's Size dropdown
- * offers the rest greyed out. Every colour counts here, active in the build or
- * not, since a build can make any of them active.
+ * offers the rest greyed out. Every owned colour counts here, active in the
+ * build or not, since a build can make any of them active. Other Dominoes
+ * don't: a size the user owns no colours in is not one to start a new element
+ * in.
  */
 export function inventoryFormFactors(entries: readonly InventoryEntry[]): FormFactorId[] {
-  const present = new Set(entries.map((e) => e.formFactor));
+  const present = new Set(ownedInventoryEntries(entries).map((e) => e.formFactor));
   return FORM_FACTOR_IDS.filter((id) => present.has(id));
 }
 
@@ -160,6 +164,44 @@ export interface InventoryEntry {
   shortcut: string;
   /** At most MAX_NOTES_LENGTH characters. */
   notes: string;
+  /**
+   * Set on a colour listed under Other Dominoes rather than My Dominoes: one
+   * the user doesn't own, or no longer does — deleted from My Dominoes, left
+   * out of an uploaded inventory, or brought in by an imported build. It keeps
+   * its number and everything describing it, so builds painted with it still
+   * draw, export and plan with it. Only the Other Dominoes tab's trash can
+   * removes it for good, and only once no stored build uses it.
+   *
+   * Inside a build it is a colour like any other — it can be made active,
+   * painted with, and its dominoes selected — and is marked wherever a swatch
+   * is drawn. Absent on every colour the user owns.
+   */
+  inOtherDominoes?: true;
+}
+
+/** The colours the user owns: My Dominoes, every entry not in Other Dominoes. */
+export function ownedInventoryEntries(entries: readonly InventoryEntry[]): InventoryEntry[] {
+  return entries.filter((entry) => !entry.inOtherDominoes);
+}
+
+/** The colours listed under Other Dominoes. */
+export function otherDominoesEntries(entries: readonly InventoryEntry[]): InventoryEntry[] {
+  return entries.filter((entry) => entry.inOtherDominoes);
+}
+
+/**
+ * The entry moved to Other Dominoes. Its available count is kept, so putting
+ * it back in My Dominoes — after a delete made by mistake, say — gives the
+ * count back too.
+ */
+export function movedToOtherDominoes(entry: InventoryEntry): InventoryEntry {
+  return { ...entry, inOtherDominoes: true };
+}
+
+/** The entry back in My Dominoes. */
+export function movedToMyDominoes(entry: InventoryEntry): InventoryEntry {
+  const { inOtherDominoes: _otherDominoesFlag, ...ownedEntry } = entry;
+  return ownedEntry;
 }
 
 export type InventorySortColumn =

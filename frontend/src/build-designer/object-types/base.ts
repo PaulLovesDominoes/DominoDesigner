@@ -9,6 +9,7 @@ import type {
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import type { Bounds } from "../../types";
 import type { FormFactorId } from "../../form-factors/registry";
+import type { ElementOrigin } from "../build-model/elementOrigin";
 
 /** System-generated unique id for a DDObject in the hierarchy, e.g. "DDO-1". */
 export type DDObjectId = string;
@@ -21,6 +22,13 @@ export interface DDObjectBase {
   name: string;
   /** Registry key / discriminant identifying the DDObject's type. */
   type: string;
+  /**
+   * Where the element came from, when it was made in another build; absent
+   * for one made here. Common to every type, like `name`, so the shared file
+   * reader and writer handle it rather than each type (build-model/elementOrigin.ts
+   * has the rules).
+   */
+  origin?: ElementOrigin;
 }
 
 /**

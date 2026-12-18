@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, type KeyboardEvent } from "react";
 import { RiArrowDownSLine, RiArrowUpSLine } from "@remixicon/react";
 
 import { useStore } from "../store";
-import { ColorCell, NumberCell, SelectCell, TextCell } from "./TableCells";
-import { FORM_FACTOR_IDS } from "../form-factors/registry";
+import type { BuildUsingColor } from "../build-designer/build-model/storage/buildStorage";
+import { listInWords } from "../utils/listInWords";
+import { ColorCell, NumberCell, ReadOnlyCell, SelectCell, TextCell } from "./TableCells";
+import { FORM_FACTOR_IDS, type FormFactorId } from "../form-factors/registry";
 import {
   BRAND_OPTIONS,
   FINISH_OPTIONS,
@@ -15,6 +17,7 @@ import {
   finishLabel,
   formFactorLabel,
   materialLabel,
+  ownedInventoryEntries,
   sortInventoryEntries,
   type InventoryEntry,
   type InventorySortColumn,
@@ -57,7 +60,63 @@ function SortableHeader({
   );
 }
 
-function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: boolean }) {
+/**
+ * The Size cell. A color's size can't change once a build uses it: every field
+ * painted with it is of that size, and an element is colored only from its own
+ * size's colors. So a color in use shows its size as plain text, and Duplicate
+ * is the way to get the same color in another size.
+ */
+function SizeCell({
+  entry,
+  buildsUsingColor,
+  onChange,
+}: {
+  entry: InventoryEntry;
+  /** The builds using this color; null while they are still being looked up. */
+  buildsUsingColor: readonly BuildUsingColor[] | null;
+  onChange: (formFactor: FormFactorId) => void;
+}) {
+  // Until the lookup has answered, it isn't known whether changing the size is
+  // safe, so the dropdown stays switched off — and stays so if the lookup failed.
+  if (buildsUsingColor === null) {
+    return (
+      <SelectCell
+        value={entry.formFactor}
+        options={FORM_FACTOR_IDS}
+        labelOf={formFactorLabel}
+        onChange={onChange}
+        disabled
+        title="Checking which builds use this color…"
+      />
+    );
+  }
+  if (buildsUsingColor.length > 0) {
+    const buildNames = listInWords(buildsUsingColor.map((build) => build.name));
+    return (
+      <ReadOnlyCell
+        text={formFactorLabel(entry.formFactor)}
+        title={
+          `Used in ${buildNames}. ` +
+          "Duplicate this row if you need to use this color with a different size domino."
+        }
+      />
+    );
+  }
+  return (
+    <SelectCell value={entry.formFactor} options={FORM_FACTOR_IDS} labelOf={formFactorLabel} onChange={onChange} />
+  );
+}
+
+function InventoryRow({
+  entry,
+  selected,
+  buildsUsingColor,
+}: {
+  entry: InventoryEntry;
+  selected: boolean;
+  /** The builds using this color; null while they are still being looked up. */
+  buildsUsingColor: readonly BuildUsingColor[] | null;
+}) {
   const toggleSelected = useStore((s) => s.toggleInventorySelected);
   const update = useStore((s) => s.updateInventoryEntry);
 
@@ -87,10 +146,9 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
         <ColorCell value={entry.color} onChange={(color) => patch({ color })} />
       </td>
       <td>
-        <SelectCell
-          value={entry.formFactor}
-          options={FORM_FACTOR_IDS}
-          labelOf={formFactorLabel}
+        <SizeCell
+          entry={entry}
+          buildsUsingColor={buildsUsingColor}
           onChange={(formFactor) => patch({ formFactor })}
         />
       </td>
@@ -137,8 +195,22 @@ function InventoryRow({ entry, selected }: { entry: InventoryEntry; selected: bo
   );
 }
 
-export default function InventoryTable() {
-  const entries = useStore((s) => s.inventoryEntries);
+/**
+ * The My Dominoes tab: every color the user owns. Other Dominoes have a table of their own.
+ *
+ * `buildsByInventoryNumber` is which stored builds use each color, read by the
+ * screen when it opens; null until then, or if it couldn't be read. It can't
+ * miss a build's last edits: this screen is reached only from Home, and leaving
+ * the Build Designer for Home waits for the build's save to finish
+ * (openBuild.ts's leaveBuildDesigner).
+ */
+export default function InventoryTable({
+  buildsByInventoryNumber,
+}: {
+  buildsByInventoryNumber: ReadonlyMap<number, readonly BuildUsingColor[]> | null;
+}) {
+  const allEntries = useStore((s) => s.inventoryEntries);
+  const entries = useMemo(() => ownedInventoryEntries(allEntries), [allEntries]);
   const sortColumn = useStore((s) => s.inventorySortColumn);
   const sortDirection = useStore((s) => s.inventorySortDirection);
   const setSort = useStore((s) => s.setInventorySort);
@@ -160,8 +232,16 @@ export default function InventoryTable() {
 
   const headerProps = { sortColumn, sortDirection, onSort: setSort };
 
+  // Escape that no cell used for itself (see TableCells' useEnterAndEscapeKeys)
+  // takes the focus out of the table, as clicking outside it would. A dropdown
+  // whose list is open never gets this far: the browser closes the list instead.
+  const leaveTableOnEscape = (keyEvent: KeyboardEvent<HTMLDivElement>) => {
+    if (keyEvent.key !== "Escape" || keyEvent.defaultPrevented) return;
+    if (keyEvent.target instanceof HTMLElement) keyEvent.target.blur();
+  };
+
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} onKeyDown={leaveTableOnEscape}>
       <table className={styles.table}>
         <colgroup>
           <col className={styles.colSelect} />
@@ -198,7 +278,15 @@ export default function InventoryTable() {
         </thead>
         <tbody>
           {sorted.map((entry) => (
-            <InventoryRow key={entry.inventoryNumber} entry={entry} selected={!!selectedIds[entry.inventoryNumber]} />
+            <InventoryRow
+              key={entry.inventoryNumber}
+              entry={entry}
+              selected={!!selectedIds[entry.inventoryNumber]}
+              // A color missing from the map is in no build.
+              buildsUsingColor={
+                buildsByInventoryNumber === null ? null : (buildsByInventoryNumber.get(entry.inventoryNumber) ?? [])
+              }
+            />
           ))}
         </tbody>
       </table>

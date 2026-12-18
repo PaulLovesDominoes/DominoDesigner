@@ -10,6 +10,7 @@ import type { DDObjectId } from "../../object-types/base";
 import { buildModelForElement, importedTopLevelIds, newBuildModelHolding } from "../elementSubtree";
 import { saveWholeBuild, withUnusedDesignId } from "../storage/buildStorage";
 import { resolveActiveColorIds, type BuildModel } from "../object-model";
+import { buildModelForExport, withOriginsFromFile } from "../elementOrigin";
 import { BuildFileError, type BuildModelInPaletteNumbers, type BuildModelJsonKind } from "./buildModelJson";
 import { writeBuildModelJson } from "./writeBuildModelJson";
 import { readBuildModelJson, toInventoryNumbers } from "./readBuildModelJson";
@@ -58,11 +59,11 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
   const [importSession, setImportSession] = useState<ImportSession | null>(null);
 
   const exportBuildDesign = useCallback(() => {
-    downloadBuildModel(useStore.getState().readBuildModel(), "build");
+    downloadBuildModel(useStore.getState().readBuildModel());
   }, []);
 
   const exportElement = useCallback((ddObjectId: DDObjectId) => {
-    downloadBuildModel(buildModelForElement(useStore.getState().readBuildModel(), ddObjectId), "element");
+    downloadBuildModel(useStore.getState().readBuildModel(), ddObjectId);
   }, []);
 
   // Read one file and, if it is a build or element file, open the wizard on it.
@@ -134,7 +135,12 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
     }
 
     const imported = session.buildModelInPaletteNumbers;
-    const importedBuildModel = toInventoryNumbers(imported, importPlan.inventoryNumberByPaletteNumber);
+    // Every element keeps the origin it arrives with, and one from a file
+    // written before origins existed is given one here, wherever the import goes.
+    const importedBuildModel = withOriginsFromFile(
+      toInventoryNumbers(imported, importPlan.inventoryNumberByPaletteNumber),
+      imported.kind,
+    );
     const topLevelIds = importedTopLevelIds(imported, imported.kind);
 
     if (destination === "currentBuild") {
@@ -151,8 +157,13 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
     // inventory as it is now — read afresh, since `appState` was read before
     // the import's own colors were added — or a color added to the inventory
     // later would wrongly be active in it too.
+    //
+    // Its last-changed time becomes now, so it shows on Home as just changed
+    // and at the top of the list, rather than with whenever the sender last
+    // edited it. When it was created stays as the file says.
     const newBuild = {
       ...newBuildWithAnyActiveColors,
+      description: { ...newBuildWithAnyActiveColors.description, updated: new Date().toISOString() },
       activeColorIds: resolveActiveColorIds(
         newBuildWithAnyActiveColors.activeColorIds,
         useStore.getState().inventoryEntries,
@@ -203,10 +214,22 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
   return { dialog, exportBuildDesign, exportElement, importBuildModelFile, importDroppedFiles };
 }
 
-/** Writes `buildModel` as a file and starts its download, named after its root element. */
-export function downloadBuildModel(buildModel: BuildModel, kind: BuildModelJsonKind) {
-  const buildModelJson = writeBuildModelJson(buildModel, useStore.getState().inventoryEntries, kind);
-  const fileName = buildModelFileName(buildModel.ddObjects[buildModel.rootId].name);
+/**
+ * Writes a build as a file and starts its download — the whole build, or with
+ * `elementId`, just that element and everything beneath it. The file is named
+ * after what it holds.
+ *
+ * Every export goes through here, so every file credits the user's own work to
+ * Your Name (buildModelForExport, elementOrigin.ts). That is done before the
+ * element is cut out, so the element's origin names the build it was made in.
+ */
+export function downloadBuildModel(build: BuildModel, elementId?: DDObjectId) {
+  const { inventoryEntries, yourName } = useStore.getState();
+  const buildForExport = buildModelForExport(build, yourName);
+  const kind: BuildModelJsonKind = elementId === undefined ? "build" : "element";
+  const exported = elementId === undefined ? buildForExport : buildModelForElement(buildForExport, elementId);
+  const buildModelJson = writeBuildModelJson(exported, inventoryEntries, kind);
+  const fileName = buildModelFileName(exported.ddObjects[exported.rootId].name);
   downloadFile(encodeBuildModelFile(buildModelJson), fileName);
 }
 

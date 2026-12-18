@@ -90,8 +90,8 @@ the nib covers as hovered, and, when a stroke is open, paints it. Load-bearing d
   brush that isn't in hand. Once a guard
   inside the effect filters those out you can no longer tell which dependency fired, which is what
   forced two effects before. Note it resets only the brush's own view — the nib, the stroke, the
-  hover — and deliberately leaves the selection alone, which is what lets dominoes picked out
-  before a brush was reached for survive being armed.
+  hover. Clearing the selection on arming is `setDominoBrush`'s job (below), because this effect
+  also fires when a colour arrives for a brush already in hand.
 - **`onPointerLeave` commits a stroke rather than ignoring it.** Nothing captures the pointer, so a
   button released outside the canvas never reaches this component; an earlier version bailed out
   while painting and the brush stayed in painting mode, silently resuming the moment the pointer
@@ -113,13 +113,16 @@ conflation would bring all of them back at once, so it is worth naming what the 
 
 - A selection survives being hovered over, so Ctrl+A then Backspace clears a field the way it does
   in any other mode — the case that prompted this.
-- A selection survives *arming a brush*, so reaching for one is not a way to lose work.
 - `pickDominoSwatch` needs no brush guard, and Escape's rung 2 needs no skip. Both were deleted.
 - A swatch click no longer has to fear recolouring a stale footprint, so `onPointerLeave`'s clear
   is ordinary tidiness rather than a correctness fix.
 
-**Only a press to paint discards the selection** (`onPointerDown`'s brush branch), and it sits
-*after* the no-swatch early return: an inert brush must not throw away work when pressed.
+**Arming a brush clears the domino selection** (`setDominoBrush`, on every pick from the brush's
+menu, a size change included). The next step after picking up a brush is usually picking its colour,
+and a swatch click also paints the selection, so a selection left standing was recoloured by
+accident. A selection made *after* arming (Ctrl+A, a swatch menu's Select) survives until the next
+press to paint (`onPointerDown`'s brush branch), which sits *after* the no-swatch early return so an
+inert brush throws nothing away when pressed.
 
 **`hoverVersions` is a separate counter from `versions`, and must stay separate.** A brush
 rewrites its hover on nearly every pointermove, and `DominoColoringTool` subscribes to `versions` to
@@ -141,8 +144,8 @@ the whole feature look unimplemented.
 while a colour is already chosen paints straight away. Adding a clear to `setDominoBrush` is the
 obvious-looking change and it is a trap: `DominoBrushButton`'s size menu calls that action again
 for a brush already in hand, so a clear would drop the colour on every size change, and again on
-every swap between brushes. Nothing extra is needed to clear the *dominoes* selected on arming —
-`brushId` changes, so `resetBrushView` above fires and starts the brush on a clean plane.
+every swap between brushes. The *dominoes* selected are a different matter, and are cleared there
+(above).
 
 `domino-coloring/DominoBrushButton.tsx` is one control per brush, and **the button only opens the size
 menu; the menu arms the brush.** Clicking an armed brush is therefore not a disarm — it just reopens

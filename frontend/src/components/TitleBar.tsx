@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import { RiHome4Line, RiMenuLine, RiQuestionLine } from "@remixicon/react";
 
 import { useStore } from "../store";
 import { leaveBuildDesigner } from "../build-designer/build-model/storage/openBuild";
 import HamburgerMenu from "./HamburgerMenu";
+import YourNameField from "../home/YourNameField";
 import HelpPanel from "./HelpPanel";
 import Toolbar from "../build-designer/toolbar/Toolbar";
 import StructureToolbar from "../structure-designer/StructureToolbar";
@@ -19,6 +21,12 @@ const SCREEN_TITLES: Partial<Record<ScreenId, string>> = {
   dominoInventory: "Domino Inventory",
 };
 
+/**
+ * The app's name in the browser tab. index.html's <title> says the same, for
+ * the moment before this script has run; keep the two alike.
+ */
+const APP_NAME = "Domino Designer";
+
 export default function TitleBar() {
   const toggleMenu = useStore((s) => s.toggleMenu);
   const toggleHelp = useStore((s) => s.toggleHelp);
@@ -26,6 +34,20 @@ export default function TitleBar() {
   const setScreen = useStore((s) => s.setScreen);
   const coloringDominoes = useStore((s) => s.activeTool === "colorDominoes");
   const screenTitle = SCREEN_TITLES[screen];
+  // The open build's name, only while the Build Designer is showing it. A
+  // build's name is its build plane's name (the root element's).
+  const openBuildName = useStore((s) =>
+    s.screen === "buildDesigner" ? s.ddObjects[s.rootId]?.name : undefined,
+  );
+
+  // The browser tab's title: the app's name, after whatever the screen is
+  // about — "<build> — Domino Designer" in the Build Designer, so several tabs
+  // or windows can be told apart. Always written whole from these parts, never
+  // added to what the title already says, so it can't build up.
+  const tabTitlePrefix = openBuildName || screenTitle;
+  useEffect(() => {
+    document.title = tabTitlePrefix ? `${tabTitlePrefix} — ${APP_NAME}` : APP_NAME;
+  }, [tabTitlePrefix]);
 
   return (
     <header className={styles.bar}>
@@ -69,13 +91,22 @@ export default function TitleBar() {
 
       <div className={styles.toolbarSection}>
         {/* Only ever one toolbar at a time. The Designer's renders null on the
-            other screens through its own screen gate. Help stays put via its
-            own margin-left: auto below, which is what keeps it and the menu
-            flush-right even when no toolbar is showing. */}
+            other screens through its own screen gate. Help stays put via the
+            margin-left: auto of .pushedRight below, which is what keeps it and
+            the menu flush-right even when no toolbar is showing. */}
         {screen === "structureDesigner" ? <StructureToolbar /> : <Toolbar />}
 
+        {/* On Home, Your Name sits just left of Help. It takes over Help's
+            push to the right, so the two stay together: two automatic
+            margins would split the free room between them. */}
+        {screen === "home" && (
+          <div className={styles.pushedRight}>
+            <YourNameField />
+          </div>
+        )}
+
         <button
-          className={`${styles.iconButton} ${styles.helpButton}`}
+          className={`${styles.iconButton} ${screen === "home" ? "" : styles.pushedRight}`}
           onClick={toggleHelp}
           title="Open help"
           aria-label="Open help"

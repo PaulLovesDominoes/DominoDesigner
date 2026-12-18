@@ -11,19 +11,26 @@ interface Props {
   /** The inventory entries the user may choose from, nearest color first. */
   selectableInventoryEntries: readonly InventoryEntry[];
   onChoose: (userChoice: UserChoiceForPaletteColor) => void;
+  /**
+   * Whether "Add to Other Dominoes" heads the list. The import dialog offers it;
+   * the Inventory screen's Replace in Builds, which can only pick a color
+   * the user already has, does not.
+   */
+  offerNewColor?: boolean;
 }
 
 /** One line of the list: what choosing it sets, and how it looks. */
 interface PickerOption {
   userChoice: UserChoiceForPaletteColor;
-  /** Null for "Add New Color", which has no swatch: the row already shows the file's color. */
+  /** Null for "Add to Other Dominoes", which has no swatch: the row already shows the file's color. */
   swatchColor: string | null;
   label: string;
 }
 
 /**
  * The import dialog's "Becomes" dropdown: a list of inventory entries, each
- * with its color swatch, plus "Add New Color".
+ * with its color swatch, plus "Add to Other Dominoes" (a new color, from the
+ * file's description of it).
  *
  * Its own component rather than the browser's `<select>`, because a `<select>`
  * can only list text — there is no way to put a swatch beside each choice.
@@ -37,10 +44,11 @@ export default function InventoryEntryPicker({
   currentChoice,
   selectableInventoryEntries,
   onChoose,
+  offerNewColor = true,
 }: Props) {
-  // "Add New Color" first, then the inventory entries in the order given.
+  // "Add to Other Dominoes" first, if offered, then the inventory entries in the order given.
   const pickerOptions: PickerOption[] = [
-    { userChoice: "new", swatchColor: null, label: "Add New Color" },
+    ...(offerNewColor ? [{ userChoice: "new" as const, swatchColor: null, label: "Add to Other Dominoes" }] : []),
     ...selectableInventoryEntries.map((inventoryEntry) => ({
       userChoice: inventoryEntry.inventoryNumber,
       swatchColor: inventoryEntry.color,
@@ -220,7 +228,8 @@ export default function InventoryEntryPicker({
   );
 }
 
-/** How an inventory entry is listed: its name and brand. */
+/** How an inventory entry is listed: its name and brand, and whether it is one of the Other Dominoes. */
 function describeInventoryChoice(inventoryEntry: InventoryEntry): string {
-  return `${inventoryEntry.colorName} (${brandLabel(inventoryEntry.brand)})`;
+  const otherDominoesNote = inventoryEntry.inOtherDominoes ? " — Other Dominoes" : "";
+  return `${inventoryEntry.colorName} (${brandLabel(inventoryEntry.brand)})${otherDominoesNote}`;
 }

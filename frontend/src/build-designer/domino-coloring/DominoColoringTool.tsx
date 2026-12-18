@@ -593,9 +593,10 @@ export default function DominoColoringTool() {
    * itself, and its hover footprint. All transient feedback that has stopped
    * meaning anything.
    *
-   * It leaves the *selection* alone, and that is the point: dominoes picked out
-   * before a brush was reached for stay picked out, so arming one is not a way to
-   * lose work. Only a press to paint discards them.
+   * It leaves the *selection* alone: that is not the brush's own view. Arming a
+   * brush clears the selection, but in setDominoBrush (the paint-brush slice),
+   * so that it happens once per pick from the menu rather than whenever this
+   * effect runs, which includes a colour arriving for a brush already in hand.
    */
   const resetBrushView = () => {
     finishBrushStroke(false);

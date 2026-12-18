@@ -234,6 +234,11 @@ a single code path, and `dominoes/appStoreSlice.ts` holds every behaviour keyed 
 is a free-form CSS value rather than a hex string so Hide's hatch and a solid colour share one
 `style` prop.
 
+**A colour from Other Dominoes is a swatch like any other**, marked only by a yellow OD badge
+and its tip. It is deliberately not filtered out or made read-only: a build may be painted with
+colours the user doesn't own, and the swatch's Select menu is how they find those dominoes to
+repaint them.
+
 **Which colours are active belongs to the build, not the inventory** (`activeColorIds` in the
 build-model slice; see `build-model/CLAUDE.md`). Below the swatches, an Inactive Colors heading
 carries a ⋮ menu (`InactiveColorsMenu`: Activate All, Deactivate All, Activate Only In Use — each
@@ -267,9 +272,9 @@ now (`paint-brush/CLAUDE.md`), so this only ever sees a selection the user built
 would block precisely the thing it should allow: Ctrl+A then Backspace to clear a field you have
 just painted, which is what the split was for.
 
-One consequence that reads as a bug the first time: using a swatch click to *load* a brush while a
-selection is standing also recolours that selection. That is what a swatch click does everywhere
-else; Escape clears the selection first if that isn't wanted.
+Using a swatch click to *load* a brush would also recolour any selection standing at the time, which
+is what a swatch click does everywhere else. That is why arming a brush clears the domino selection
+(`setDominoBrush`; see `paint-brush/CLAUDE.md`).
 
 **Clicking Hide always hides, never toggles**, exactly as clicking Red always paints red — that is
 what lets a brush use Hide as an eraser rather than flip-flopping as the nib passes over. Unhiding

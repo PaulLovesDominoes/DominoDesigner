@@ -30,7 +30,7 @@ const MATCH_REASON_LABELS: Record<InventoryMatchReason, string> = {
   sameColor: "Same color",
   sameName: "Same name",
   close: "Close color",
-  new: "Added as new",
+  new: "Added to Other Dominoes",
   unusable: "Unknown size",
 };
 
@@ -61,7 +61,7 @@ export default function ImportColorsTable({
     <div className={styles.body}>
       <p className={styles.intro}>
         “{importedName}” uses {paletteColorCount} {paletteColorCount === 1 ? "color" : "colors"}.
-        Each has been matched to a color in your inventory, or will be added to it as a new one.
+        Each has been matched to a color in your inventory, or will be added to your Other Dominoes as a new one.
         Change any of them below.
       </p>
 

@@ -124,9 +124,10 @@ export function writeBuildModelJson(
 
 /**
  * One element as the file writes it (spec §4.3): its type, its type's version,
- * its name and its type's own property fields. Its id is not inside; it is the
- * element's key. Also how browser storage keeps an element (build-model/storage/),
- * so that a stored element is upgraded by the same `typeVersion` rules as a file.
+ * its name, its origin if it has one, and its type's own property fields. Its
+ * id is not inside; it is the element's key. Also how browser storage keeps an
+ * element (build-model/storage/), so that a stored element is upgraded by the
+ * same `typeVersion` rules as a file.
  */
 export function writeElementJson(ddObject: DDObject): BuildModelJsonElement {
   const storage = getElementStorage(ddObject.type);
@@ -134,6 +135,7 @@ export function writeElementJson(ddObject: DDObject): BuildModelJsonElement {
     type: BUILT_IN_TYPE_PREFIX + ddObject.type,
     typeVersion: storage.typeVersion,
     name: ddObject.name,
+    ...(ddObject.origin ? { origin: { ...ddObject.origin } } : {}),
     ...storage.writePropertyFields(ddObject),
   };
 }

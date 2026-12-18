@@ -65,7 +65,7 @@ export default function HomeScreen() {
   const exportBuild = (build: BuildRecord) =>
     void runListCommand(async () => {
       const buildModel = await loadStoredBuild(build.designId);
-      if (buildModel) downloadBuildModel(buildModel, "build");
+      if (buildModel) downloadBuildModel(buildModel);
     }, `“${build.name}” couldn't be exported`);
 
   return (

@@ -7,9 +7,11 @@
  * database — the app then runs without saving.
  */
 
+import { useStore } from "../../../store";
 import { buildKeyRange, getDatabase } from "../../../storage/database";
 import { DEFAULT_BUILD_NAME } from "../../object-types/buildPlane/object-model";
-import { newDesignId, type BuildModel } from "../object-model";
+import { isHiddenColorId, withHiddenColorId, withoutHiddenColorId } from "../../dominoes/object-model";
+import { colorIdsOnCurrentDominoes, newDesignId, type BuildModel } from "../object-model";
 import { buildModelToRecords, recordsToBuildModel, type BuildRecord } from "./buildRecords";
 
 /**
@@ -119,6 +121,138 @@ export async function duplicateStoredBuild(designId: string): Promise<string | n
   };
   await saveWholeBuild(copy);
   return copy.description.id;
+}
+
+/** A build, as named in the Inventory screen's "Used in" lists. */
+export interface BuildUsingColor {
+  designId: string;
+  name: string;
+}
+
+/**
+ * Every inventory number painted on a build's dominoes, with the builds using
+ * each — what the Inventory screen needs to know before it lets a colour be
+ * deleted for good from Other Dominoes: one still in use must stay.
+ *
+ * Reads every stored build's colors, which are only ever its current dominoes,
+ * a hidden domino counting for the colour under it. In a browser that can't
+ * store builds, the build in memory is read instead, being the only one there
+ * is. With storage, the copy in memory is left alone: the stored copy was saved
+ * on leaving the Build Designer, and is the one Replace in Builds rewrites, so
+ * the copy in memory may be out of date (opening the build reads it afresh).
+ */
+export async function inventoryNumbersInUse(): Promise<Map<number, BuildUsingColor[]>> {
+  // Inventory number -> design id -> the build, so a build is listed once per colour.
+  const buildsByInventoryNumber = new Map<number, Map<string, BuildUsingColor>>();
+  const addUse = (inventoryNumber: number, build: BuildUsingColor) => {
+    let builds = buildsByInventoryNumber.get(inventoryNumber);
+    if (!builds) buildsByInventoryNumber.set(inventoryNumber, (builds = new Map()));
+    builds.set(build.designId, build);
+  };
+
+  // The stored builds: each colors record, then each domino's colour in it.
+  const database = getDatabase();
+  if (database) {
+    const transaction = database.transaction(["builds", "colors"], "readonly");
+    const [buildRecords, colorsRecords] = await Promise.all([
+      transaction.objectStore("builds").getAll(),
+      transaction.objectStore("colors").getAll(),
+    ]);
+    const buildByDesignId = new Map(
+      buildRecords.map((buildRecord) => [buildRecord.designId, { designId: buildRecord.designId, name: buildRecord.name }]),
+    );
+    for (const colorsRecord of colorsRecords) {
+      const build = buildByDesignId.get(colorsRecord.designId);
+      if (!build) continue;
+      // Colours already seen in this record, so the inner work runs once per
+      // colour rather than once per domino.
+      const seenInRecord = new Set<number>();
+      for (const colorId of colorsRecord.colors) {
+        if (seenInRecord.has(colorId)) continue;
+        seenInRecord.add(colorId);
+        const inventoryNumber = withoutHiddenColorId(colorId);
+        if (inventoryNumber !== 0) addUse(inventoryNumber, build);
+      }
+    }
+  } else {
+    // No storage: the build in memory.
+    const buildInMemory = useStore.getState().readBuildModel();
+    const build = {
+      designId: buildInMemory.description.id,
+      name: buildInMemory.ddObjects[buildInMemory.rootId]?.name ?? "",
+    };
+    for (const inventoryNumber of colorIdsOnCurrentDominoes(buildInMemory.ddObjects, buildInMemory.dominoColors)) {
+      addUse(inventoryNumber, build);
+    }
+  }
+
+  // Each colour's builds as a list, by name.
+  const buildsUsingEachColor = new Map<number, BuildUsingColor[]>();
+  for (const [inventoryNumber, builds] of buildsByInventoryNumber) {
+    buildsUsingEachColor.set(
+      inventoryNumber,
+      [...builds.values()].sort((first, second) => first.name.localeCompare(second.name)),
+    );
+  }
+  return buildsUsingEachColor;
+}
+
+/**
+ * Repaints a stored build's dominoes of one colour with another, in one
+ * transaction: every domino holding `oldInventoryNumber` gets
+ * `newInventoryNumber`, a hidden one staying hidden over its new colour. The new
+ * colour is made active in the build, since its dominoes now use it. The
+ * build's `updated` is left alone: this is housekeeping on the inventory's
+ * behalf, not an edit to the build, so it doesn't move the build up Home's
+ * list. For the Inventory screen's Replace in Builds, which runs it once per
+ * build so that it can show its progress.
+ *
+ * Changes nothing in the build on screen: the Inventory screen is reached only
+ * from Home, and opening a build reads it afresh from storage.
+ */
+export async function replaceColorInStoredBuild(
+  designId: string,
+  oldInventoryNumber: number,
+  newInventoryNumber: number,
+): Promise<void> {
+  const database = getDatabase();
+  if (!database) return;
+
+  const transaction = database.transaction(["builds", "colors"], "readwrite");
+  const buildStore = transaction.objectStore("builds");
+  const colorsStore = transaction.objectStore("colors");
+  const [buildRecord, colorsRecords] = await Promise.all([
+    buildStore.get(designId),
+    colorsStore.getAll(buildKeyRange(designId)),
+  ]);
+  if (!buildRecord) return;
+
+  // Each element's colors: every domino of the old colour gets the new one,
+  // and the record is written back only if something changed.
+  let anyReplaced = false;
+  for (const colorsRecord of colorsRecords) {
+    const colors = Uint32Array.from(colorsRecord.colors);
+    let replacedInRecord = false;
+    for (let k = 0; k < colors.length; k++) {
+      if (withoutHiddenColorId(colors[k]) !== oldInventoryNumber) continue;
+      colors[k] = isHiddenColorId(colors[k]) ? withHiddenColorId(newInventoryNumber) : newInventoryNumber;
+      replacedInRecord = true;
+    }
+    if (!replacedInRecord) continue;
+    anyReplaced = true;
+    void colorsStore.put({ ...colorsRecord, colors });
+  }
+
+  // The new colour made active, if the build has a list without it. A build
+  // stored with no list has every colour active already.
+  const activeColorIds = buildRecord.activeColorIds;
+  if (anyReplaced && activeColorIds && !activeColorIds.includes(newInventoryNumber)) {
+    void buildStore.put({
+      ...buildRecord,
+      activeColorIds: [...activeColorIds, newInventoryNumber].sort((first, second) => first - second),
+    });
+  }
+  await transaction.done;
 }
 
 /** Deletes a stored build and every record belonging to it, in one transaction. */

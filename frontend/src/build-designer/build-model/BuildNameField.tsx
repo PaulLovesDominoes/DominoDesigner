@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { useStore } from "../../store";
 import styles from "./BuildNameField.module.css";
@@ -10,8 +10,8 @@ import styles from "./BuildNameField.module.css";
  *
  * Shown as plain text until clicked, then as a text box: Enter or clicking
  * away keeps the new name, Escape puts the old one back. The name is also what
- * an exported build's file is called, and it is put in the browser tab's
- * title, so several tabs can be told apart.
+ * an exported build's file is called, and TitleBar puts it in the browser
+ * tab's title.
  *
  * It can't be renamed in domino coloring mode. A rename is recorded for undo,
  * and Cancel in that mode throws away the mode's history, which is only safe
@@ -23,13 +23,6 @@ export default function BuildNameField() {
   const coloringDominoes = useStore((s) => s.activeTool === "colorDominoes");
   // What is being typed, or null when the name isn't being edited.
   const [draft, setDraft] = useState<string | null>(null);
-
-  // The page's own title, read once, so the tab reads "<build> — <page title>"
-  // without the page title being written out a second time here.
-  const pageTitle = useRef(document.title);
-  useEffect(() => {
-    document.title = `${buildName} — ${pageTitle.current}`;
-  }, [buildName]);
 
   if (draft === null || coloringDominoes) {
     return (

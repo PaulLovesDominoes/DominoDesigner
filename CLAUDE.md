@@ -115,6 +115,7 @@ folder; what sits directly under `src/` is shared.
 | `components/` | the properties dialog, the shared property fields, the modal dialogs and `FileDropZone` (a drop target for files, used by Home and the sidebar) |
 | `help/`, `icons/` | the help topic system and the hand-drawn icon set |
 | `structure-designer/` | the second design surface, deliberately independent of the rest |
+| `settings/` | the user's own settings (Your Name), kept in browser storage |
 
 `utils/` holds the small helpers both designers use — `platform.ts`, `RightDragGesture.tsx` and
 the colour, CSV, download and unit helpers. `form-factors/` is the registry of domino form factors
@@ -147,6 +148,15 @@ These are load-bearing for correctness and are easy to get backwards:
   (`domino-inventory/object-model.ts`) is the one filter every coloring route reads. Which colors
   are active is the build's to say (`activeColorIds`), not the inventory's. An element's form factor is chosen when it is created and cannot be
   changed afterwards, since its colors would then mean nothing.
+- **The inventory has two lists: My Dominoes, the colors the user owns, and Other Dominoes**
+  (`InventoryEntry.inOtherDominoes`), the ones they don't — deleted from My Dominoes, left out of
+  an uploaded CSV, or brought in by an imported build. An entry in Other Dominoes keeps its number
+  and works in builds like any other color. **Nothing moves between the two, or leaves, unless the
+  user does it**; in particular nothing is pruned. The one way a color is removed for good is the
+  Other Dominoes tab's trash can, and only while no stored build uses it — so every number on a
+  stored build is always an inventory entry. That is safe to check there because the Inventory
+  screen is reached only from Home, after the open build has been saved. Code meaning "the colors
+  the user has" filters with `ownedInventoryEntries`; coloring routes deliberately don't.
 
 ## Architecture
 
@@ -198,12 +208,13 @@ generalise that into "a big feature may have a store".)
 
 `store.ts` grew past a thousand lines holding every feature's state inline, so a feature's members
 live in an `appStoreSlice.ts` under that feature's own folder while remaining part of the one
-`AppState`. Nine exist today (paths under `frontend/src/`; `…/` is
+`AppState`. Ten exist today (paths under `frontend/src/`; `…/` is
 `build-designer/domino-coloring/`):
 
 | Slice | Holds |
 |---|---|
 | `storage/appStoreSlice.ts` | whether browser storage could be opened, and the last save's problem, if any |
+| `settings/appStoreSlice.ts` | the user's own settings: Your Name |
 | `build-designer/build-model/appStoreSlice.ts` | the design itself — its description and DDObject hierarchy — with the actions that change the hierarchy, and reading or loading a whole design |
 | `domino-inventory/appStoreSlice.ts` | the inventory catalog, its selection and its sort |
 | `build-designer/history/appStoreSlice.ts` | `Operation`, the undo/redo stacks, the domino-coloring undo barrier |
@@ -346,8 +357,10 @@ Deliberate decisions **not** derivable from the code, which a fresh session coul
   keydown from the window-level handlers behind it (so they can't keep editing the thing being
   asked about) while letting a key pressed inside it reach its own controls first, and Escape or a
   scrim click dismisses it. It is owned by whoever raises it (local state, mounted inline) rather
-  than by the store — unlike `PropertiesDialog` there is no shared editing session behind it. Two
-  dialogs are built on it:
+  than by the store — unlike `PropertiesDialog` there is no shared editing session behind it.
+  **Every dialog in the app orders its buttons the same way**: the action first and filled, then
+  Cancel, plain, with the keyboard focus on Cancel in a question (`ModalButton`).
+  Two dialogs are built on it:
   - **`ConfirmDialog`**, a question or a message: ModeHintBar's Cancel, the image menu's replace
     warning, image mapping's two explanations, the (?) beside a `SelectField`, and the About box.
     Its message may be richer than a string (the About box's links), in which case it takes a

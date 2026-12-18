@@ -12,7 +12,9 @@ import { initFileDropGuard } from "./utils/fileDrop";
 import { openDatabase, requestPersistentStorage } from "./storage/database";
 import { holdSingleTabLock } from "./storage/singleTab";
 import AnotherTabOpen from "./storage/AnotherTabOpen";
+import NewerDatabaseVersion from "./storage/NewerDatabaseVersion";
 import { loadSavedInventory, initInventoryAutosave } from "./domino-inventory/inventoryStorage";
+import { loadSavedSettings, initSettingsAutosave } from "./settings/settingsStorage";
 import { initBuildAutosave } from "./build-designer/build-model/storage/autosave";
 import "./global.css";
 
@@ -43,13 +45,20 @@ async function startApp() {
     return;
   }
 
-  const database = await openDatabase();
-  if (database) {
+  const databaseOpenResult = await openDatabase();
+  // A database from a later release can't be read safely, so nothing else runs.
+  if (databaseOpenResult === "newerVersion") {
+    root.render(<NewerDatabaseVersion />);
+    return;
+  }
+  if (databaseOpenResult === "opened") {
     useStore.getState().setStorageAvailable(true);
     await loadSavedInventory();
+    await loadSavedSettings();
     // From here on, every change is saved. The app starts on the Home page,
     // and a build is opened — or a new one made — from there.
     initInventoryAutosave();
+    initSettingsAutosave();
     initBuildAutosave();
     void requestPersistentStorage();
   }

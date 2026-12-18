@@ -109,8 +109,10 @@ documents: `planRow = maxRow - row`, because `fieldElement`'s row 0 is its *bott
 printed page's grows down.
 
 **Colour numbering is `compareColor`**, the inventory table's own Color-column comparator, reused
-rather than reimplemented. An id with no live inventory entry resolves to Unassigned — deliberately
+rather than reimplemented. An id with no inventory entry resolves to Unassigned — deliberately
 the same fallback `rgbById` misses into, so a plan can never show a colour the build plane doesn't.
+A colour from Other Dominoes is an entry and is listed normally, its legend name marked
+"(Other)", since the builder may not have those dominoes to fetch.
 
 **Unassigned prints as 0 and the real colours count up from 1**, so the numbers a builder actually
 has to go and fetch start at 1. It is pulled out of the sort and listed first rather than left to

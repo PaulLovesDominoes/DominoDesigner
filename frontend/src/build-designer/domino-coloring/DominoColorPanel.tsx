@@ -206,9 +206,10 @@ export default function DominoColorPanel() {
                   swatch.tip && setHovered({ swatch, anchor: e.currentTarget.getBoundingClientRect() })
                 }
                 onBlur={() => setHovered((h) => (h?.swatch.id === swatch.id ? null : h))}
-                aria-label={swatch.name}
+                aria-label={swatch.inOtherDominoes ? `${swatch.name} (Other Dominoes)` : swatch.name}
               >
                 <span>{swatch.shortcutLabel}</span>
+                {swatch.inOtherDominoes && <span className={styles.otherDominoesBadge}>OD</span>}
                 {/* The ring alone would say "ticked" only by contrast with its
                     neighbours, which fails when every swatch is ticked or none
                     is. The tick is drawn in the swatch's own readable text
@@ -283,9 +284,10 @@ export default function DominoColorPanel() {
                       setHovered({ swatch, anchor: e.currentTarget.getBoundingClientRect() })
                     }
                     onBlur={() => setHovered((h) => (h?.swatch.id === swatch.id ? null : h))}
-                    aria-label={`Make ${swatch.name} active`}
+                    aria-label={`Make ${swatch.name}${swatch.inOtherDominoes ? " (Other Dominoes)" : ""} active`}
                   >
                     <span>{swatch.shortcutLabel}</span>
+                    {swatch.inOtherDominoes && <span className={styles.otherDominoesBadge}>OD</span>}
                   </button>
                 </div>
                 <div className={styles.label}>{swatch.name}</div>

@@ -188,6 +188,21 @@ describe("proposeInventoryEntriesForAllPaletteColors", () => {
     expect(proposeForOnePaletteEntry(oddPaletteEntry, []).fieldsAddedAsOther).toEqual(["brand", "finish"]);
   });
 
+  it("proposes a color in Other Dominoes matched by its GDCID", () => {
+    const inventoryEntries = [makeInventoryEntry(1, { gdcid: "GDCmine", color: "#e80000", inOtherDominoes: true })];
+    expect(proposeForOnePaletteEntry(makePaletteEntry({ gdcid: "GDCmine" }), inventoryEntries)).toMatchObject({
+      matchReason: "gdcid",
+      proposedInventoryNumber: 1,
+    });
+  });
+
+  it("never proposes or offers a color in Other Dominoes matched any other way", () => {
+    const inventoryEntries = [makeInventoryEntry(1, { color: "#e80000", inOtherDominoes: true })];
+    const inventoryProposal = proposeForOnePaletteEntry(makePaletteEntry(), inventoryEntries);
+    expect(inventoryProposal.matchReason).toBe("new");
+    expect(inventoryProposal.selectableInventoryEntries).toEqual([]);
+  });
+
   it("counts each palette color's dominoes, leaving out hidden ones", () => {
     const buildModel = makeBuildModelWithPalette(
       { 1: makePaletteEntry(), 2: makePaletteEntry({ name: "Blue", hex: "0000ff" }) },
@@ -226,6 +241,13 @@ describe("buildImportPlan", () => {
     expect(importPlan.nextInventoryNumber).toBe(50);
   });
 
+  it("uses a color in Other Dominoes matched by GDCID, adding nothing", () => {
+    const inventoryEntries = [makeInventoryEntry(1, { gdcid: "GDCmine", inOtherDominoes: true })];
+    const importPlan = buildPlanFor({ 4: makePaletteEntry({ gdcid: "GDCmine" }) }, inventoryEntries);
+    expect(importPlan.inventoryNumberByPaletteNumber).toEqual(new Map([[4, 1]]));
+    expect(importPlan.addedInventoryEntries).toEqual([]);
+  });
+
   it("follows the user's choices", () => {
     const inventoryEntries = [
       makeInventoryEntry(1, { color: "#e80000" }),
@@ -260,6 +282,7 @@ describe("buildImportPlan", () => {
         brand: "dd:h5",
         available: 0,
         notes: "From Bob's build",
+        inOtherDominoes: true,
       }),
     ]);
     expect(importPlan.inventoryNumberByPaletteNumber).toEqual(new Map([[4, 50]]));

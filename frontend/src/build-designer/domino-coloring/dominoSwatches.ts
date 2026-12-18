@@ -43,6 +43,12 @@ export interface DominoSwatch {
   tip: string | null;
   /** Whether the swatch's menu offers Unhide above the selection commands. */
   canUnhide: boolean;
+  /**
+   * Whether it is one of the inventory's Other Dominoes — a color the user
+   * doesn't own. It works as any other color does; the panel only badges it,
+   * so its dominoes can be found and repainted if need be.
+   */
+  inOtherDominoes: boolean;
 }
 
 // Diagonal hatch: reads as "not a color" next to a grid of flat colors, without
@@ -61,9 +67,10 @@ function inventorySwatchFor(entry: InventoryEntry): DominoSwatch {
     background: entry.color,
     textColor: readableTextColor(entry.color),
     tip:
-      `${entry.colorName} — ${materialLabel(entry.material)}, ${finishLabel(entry.finish)}, ` +
-      brandLabel(entry.brand),
+      `${entry.colorName} — ${entry.inOtherDominoes ? "in Other Dominoes, not your inventory. " : ""}` +
+      `${materialLabel(entry.material)}, ${finishLabel(entry.finish)}, ${brandLabel(entry.brand)}`,
     canUnhide: false,
+    inOtherDominoes: entry.inOtherDominoes === true,
   };
 }
 
@@ -115,6 +122,7 @@ export function dominoSwatches(
       textColor: "var(--color-text)",
       tip: null,
       canUnhide: true,
+      inOtherDominoes: false,
     },
     {
       id: UNASSIGNED_SWATCH_ID,
@@ -126,6 +134,7 @@ export function dominoSwatches(
       textColor: readableTextColor(UNASSIGNED_COLOR),
       tip: null,
       canUnhide: false,
+      inOtherDominoes: false,
     },
     ...inventorySwatches,
   ];

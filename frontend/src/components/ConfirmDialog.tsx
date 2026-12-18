@@ -22,22 +22,24 @@ interface Props {
   onConfirm?: () => void;
   onCancel: () => void;
   /** How roomy the dialog is; see ModalDialog's `width`. */
-  width?: "normal" | "wide";
+  width?: "normal" | "wide" | "extraWide";
 }
 
 /**
  * A modal yes/no prompt, built on ModalDialog, which supplies the scrim, the
  * keyboard capture and dismissal.
  *
- * Escape and a scrim click both map to onCancel — always the non-destructive
- * direction, so a reflexive dismissal can never be the one that throws work
- * away. Cancel is the focused default for the same reason.
+ * The confirm button comes first and is the filled one; Cancel follows, plain
+ * (see ModalButton). Escape and a scrim click both map to
+ * onCancel — always the non-destructive direction, so a reflexive dismissal can
+ * never be the one that throws work away. Cancel has the keyboard focus for the
+ * same reason, so Enter backs out too.
  *
  * **Omit confirmLabel/onConfirm and it becomes an acknowledge-only dialog** —
- * one button, which does what Escape and the scrim already did — so there is
- * not a near-identical second component for telling the user something. The
- * dismissing button is `onCancel` in both shapes, so nothing about the keyboard
- * or the scrim changes.
+ * one button, filled, which does what Escape and the scrim already did — so
+ * there is not a near-identical second component for telling the user
+ * something. The dismissing button is `onCancel` in both shapes, so nothing
+ * about the keyboard or the scrim changes.
  */
 export default function ConfirmDialog({
   message,
@@ -48,6 +50,7 @@ export default function ConfirmDialog({
   onCancel,
   width = "normal",
 }: Props) {
+  const asksAQuestion = confirmLabel !== undefined && onConfirm !== undefined;
   return (
     <ModalDialog
       label={typeof message === "string" ? message : label}
@@ -55,10 +58,13 @@ export default function ConfirmDialog({
       onDismiss={onCancel}
       footer={
         <>
-          {confirmLabel !== undefined && onConfirm && (
-            <ModalButton onClick={onConfirm}>{confirmLabel}</ModalButton>
+          {asksAQuestion && (
+            <ModalButton primary onClick={onConfirm}>
+              {confirmLabel}
+            </ModalButton>
           )}
-          <ModalButton primary onClick={onCancel} autoFocus>
+          {/* Alone, it is the dialog's one button, so it takes the filled look. */}
+          <ModalButton primary={!asksAQuestion} onClick={onCancel} autoFocus>
             {cancelLabel}
           </ModalButton>
         </>

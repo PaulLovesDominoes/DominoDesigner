@@ -124,12 +124,14 @@ function Dialog({ request }: { request: BuildPlanRequest }) {
             update={(patch) => setBuildPlanOptions(planId, patch as object)}
           />
         </div>
+        {/* The action first and filled, then the way out — every dialog's
+            order (see components/ModalDialog.tsx's ModalButton). */}
         <div className={styles.footer}>
-          <button className={styles.button} onClick={closeBuildPlan}>
-            Cancel
-          </button>
           <button className={`${styles.button} ${styles.primary}`} onClick={output}>
             {definition.actionLabel}
+          </button>
+          <button className={styles.button} onClick={closeBuildPlan}>
+            Cancel
           </button>
         </div>
       </div>

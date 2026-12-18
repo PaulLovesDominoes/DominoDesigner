@@ -47,7 +47,7 @@ export interface PlanColor {
    * PlanDomino.colorIndex, which is.
    */
   number: number;
-  /** The inventory entry's `colorName`, or "Unassigned". */
+  /** The inventory entry's `colorName` (marked if it is in Other Dominoes), or "Unassigned". */
   name: string;
   hex: string;
   /** Black or white, whichever stays readable on `hex`. */
@@ -106,6 +106,13 @@ const UNASSIGNED_HEX = rgbBytesToHex(DEFAULT_DOMINO_COLOR);
 const UNASSIGNED_KEY = 0;
 
 /**
+ * An inventory color's name in the legend. A color in Other Dominoes says so,
+ * since the builder may not have those dominoes to fetch.
+ */
+const legendName = (entry: InventoryEntry): string =>
+  entry.inOtherDominoes ? `${entry.colorName} (Other)` : entry.colorName;
+
+/**
  * Builds the plan model, or returns null when this DDObject cannot produce one —
  * its type does not name its dominoes by row and column, or it has no dominoes.
  * The build plane is excluded by exactly that test, rather than by naming it.
@@ -131,9 +138,11 @@ export function buildPlanModel(
 
   // First pass: name every domino, tally the colours, and measure the element.
   // The tally is keyed by inventoryNumber, with 0 standing for "no colour" — which
-  // covers both an unpainted domino and one painted with a colour that has since
-  // been deleted from the inventory, since `rgbById` misses in exactly the same
-  // way and both draw in DEFAULT_DOMINO_COLOR.
+  // covers both an unpainted domino and one whose number is no inventory entry
+  // at all, since `rgbById` misses in exactly the same way and both draw in
+  // DEFAULT_DOMINO_COLOR. (A deleted color moves to Other Dominoes, and is
+  // removed from there only once no stored build uses it, so only a build
+  // stored before that rule holds such a number.)
   interface Placed {
     row: number;
     col: number;
@@ -173,7 +182,7 @@ export function buildPlanModel(
       } else {
         tally.set(colorKey, {
           hex: entry ? entry.color : UNASSIGNED_HEX,
-          name: entry ? entry.colorName : UNASSIGNED_NAME,
+          name: entry ? legendName(entry) : UNASSIGNED_NAME,
           count: 1,
         });
       }

@@ -1,0 +1,22 @@
+/* The same centred message as AnotherTabOpen's, the other page shown instead of the app. */
+.page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.message {
+  max-width: 480px;
+  line-height: 1.5;
+}
+
+.title {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.link {
+  color: var(--color-accent);
+}

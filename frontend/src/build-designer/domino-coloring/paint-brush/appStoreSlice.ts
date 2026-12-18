@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
 
 import type { AppState } from "../../../store";
+import { useDominoSelectionStore } from "../../dominoes/selectionStore";
 import { DEFAULT_DOMINO_BRUSH_SIZE, type DominoBrushSizeId } from "./base";
 import { DOMINO_BRUSHES, type DominoBrushId } from "./registry";
 
@@ -12,8 +13,10 @@ import { DOMINO_BRUSHES, type DominoBrushId } from "./registry";
  * *writes* are not here: those go through dominoes/appStoreSlice.ts, which owns
  * every colour write in the app.
  *
- * Fully acyclic, like shape-select's: it imports AppState type-only plus its own
- * base and registry, and nothing else. store.ts must still remain the only
+ * Besides its own base and registry it imports the domino selection store, which
+ * imports store.ts back. That loop is harmless for the reason image-map's slice
+ * gives for the same import: the selection store is only reached inside an
+ * action, never while modules are loading. store.ts must still remain the only
  * importer of createPaintBrushSlice.
  */
 export interface PaintBrushSlice {
@@ -41,6 +44,12 @@ export interface PaintBrushSlice {
    * That cross-slice write needs no import either way — `set` is typed against
    * the whole AppState, so each slice can see the others' members.
    *
+   * Arming a brush clears the dominoes selected in the element being colored.
+   * The next thing a user does after picking up a brush is usually to pick its
+   * colour, and a swatch click also paints the selection, so a selection left
+   * standing would be recoloured by accident. This runs on every pick from the
+   * brush's menu, a size change included, since each is a fresh choice of brush.
+   *
    * It deliberately does NOT touch dominoSelectedSwatchId, so a brush picked up
    * while a colour is already chosen paints straight away. Clearing it here is
    * the obvious-looking addition and it is a trap: DominoBrushButton's size menu
@@ -57,18 +66,28 @@ const initialBrushSizes = Object.fromEntries(
   Object.keys(DOMINO_BRUSHES).map((id) => [id, DEFAULT_DOMINO_BRUSH_SIZE]),
 ) as Record<DominoBrushId, DominoBrushSizeId>;
 
-export const createPaintBrushSlice: StateCreator<AppState, [], [], PaintBrushSlice> = (set) => ({
+export const createPaintBrushSlice: StateCreator<AppState, [], [], PaintBrushSlice> = (
+  set,
+  get,
+) => ({
   dominoBrushId: null,
   dominoBrushSizes: initialBrushSizes,
 
-  setDominoBrush: (dominoBrushId) =>
+  setDominoBrush: (dominoBrushId) => {
+    // Arming (not disarming) drops the selection, so the swatch click that
+    // usually comes next only loads the brush instead of also recolouring it.
+    const editedElementId = get().dominoColoringId;
+    if (dominoBrushId !== null && editedElementId) {
+      useDominoSelectionStore.getState().clear(editedElementId);
+    }
     set({
       dominoBrushId,
       dominoShapeSelectId: null,
       dominoShapeSelectHint: null,
       imageMapActive: false,
       imageTransformActive: false,
-    }),
+    });
+  },
 
   setDominoBrushSize: (id, size) =>
     set((s) => ({ dominoBrushSizes: { ...s.dominoBrushSizes, [id]: size } })),

@@ -10,8 +10,26 @@ import {
   colorIdsOnCurrentDominoes,
   colorIdsUsedIn,
   createEmptyBuildModel,
+  DESIGN_ID_LENGTH,
+  newDesignId,
   resolveActiveColorIds,
+  withDesignIdPrefix,
 } from "./object-model";
+
+describe("design ids", () => {
+  it("are DD and then random lowercase letters and digits", () => {
+    expect(newDesignId()).toMatch(new RegExp(`^DD[a-z0-9]{${DESIGN_ID_LENGTH}}$`));
+  });
+
+  it("get the prefix when read without it, even one starting with a lowercase dd", () => {
+    expect(withDesignIdPrefix("k3v9x0q2m7ab")).toBe("DDk3v9x0q2m7ab");
+    expect(withDesignIdPrefix("ddv9x0q2m7ab")).toBe("DDddv9x0q2m7ab");
+  });
+
+  it("are left alone when they already have it", () => {
+    expect(withDesignIdPrefix("DDk3v9x0q2m7ab")).toBe("DDk3v9x0q2m7ab");
+  });
+});
 
 /** A color map with the given colors, one domino each, under made-up cell ids. */
 function colorsOf(...colorIds: number[]): DominoColorsByCell {
@@ -74,6 +92,13 @@ describe("resolveActiveColorIds", () => {
   it("turns every color into the inventory's numbers as they are now", () => {
     const everyNumber = inventory.map((entry) => entry.inventoryNumber).sort((first, second) => first - second);
     expect(resolveActiveColorIds("all", inventory)).toEqual(everyNumber);
+  });
+
+  it("leaves Other Dominoes out of every color, since the user doesn't have them", () => {
+    const [otherDominoEntry, ...owned] = inventory;
+    const withOneInOther = [{ ...otherDominoEntry, inOtherDominoes: true as const }, ...owned];
+    expect(resolveActiveColorIds("all", withOneInOther)).not.toContain(otherDominoEntry.inventoryNumber);
+    expect(resolveActiveColorIds("all", withOneInOther)).toHaveLength(owned.length);
   });
 
   it("keeps a list as it is, sorted, even a number no longer in the inventory", () => {

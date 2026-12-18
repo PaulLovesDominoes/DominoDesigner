@@ -14,6 +14,7 @@ import type { DDObjectId } from "../../object-types/base";
 import type { DDObject } from "../../object-types/registry";
 import type { ReadonlyDominoColorsByCell } from "../../dominoes/colorMemory";
 import type { BuildModel } from "../object-model";
+import type { ElementOrigin } from "../elementOrigin";
 
 /** The `format` every design file carries, identifying it at a glance (spec §4.1). */
 export const BUILD_MODEL_FORMAT = "domino-design";
@@ -22,8 +23,11 @@ export const BUILD_MODEL_FORMAT = "domino-design";
  * The version of the spec this app writes, "major.minor" (spec §8). A file with
  * a newer version — even a newer minor — is refused rather than read, because
  * the next save would silently drop whatever this app doesn't understand.
+ *
+ * 0.2 added elements' optional `origin`, so a release that reads only 0.1
+ * refuses these files rather than losing their origins.
  */
-export const SCHEMA_VERSION = "0.1";
+export const SCHEMA_VERSION = "0.2";
 
 /** The program named in `description.software`. */
 export const SOFTWARE_NAME = "Domino-Designer";
@@ -73,6 +77,11 @@ export interface BuildModelJsonElement {
   type: string;
   typeVersion: string;
   name: string;
+  /**
+   * Where the element came from, when it was made in another build
+   * (build-model/elementOrigin.ts). Common to every type, like `name`.
+   */
+  origin?: ElementOrigin;
   [propertyField: string]: unknown;
 }
 

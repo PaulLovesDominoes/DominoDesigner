@@ -11,10 +11,11 @@ interface Props {
    */
   label?: string;
   /**
-   * How roomy the dialog is. "wide" is for content that is a list rather than
-   * a sentence — the inventory upload's summary of skipped rows and adjusted
-   * values, which is unreadable at the default width. "extraWide" is for a
-   * table — an import's list of colors, a row each with several columns.
+   * How roomy the dialog is. "wide" is for content that runs longer than a
+   * sentence or two, which is unreadable at the default width. "extraWide" is
+   * for a table — an import's list of colors, a row each with several columns —
+   * and for the inventory upload's summary, whose list of adjusted values has
+   * long lines.
    */
   width?: "normal" | "wide" | "extraWide";
   /** Extra class for the dialog box itself, e.g. a fixed height. */
@@ -120,11 +121,18 @@ export default function ModalDialog({
 }
 
 interface ModalButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** The filled, accented look, for the button a dialog wants pressed. */
+  /** The filled, accented look, for the dialog's action button. */
   primary?: boolean;
 }
 
-/** A button in a modal dialog's footer, in the dialogs' shared look. */
+/**
+ * A button in a modal dialog's footer, in the dialogs' shared look.
+ *
+ * Every dialog lays its buttons out the same way: the action first and filled
+ * (`primary`), then the way out, plain. In a question the way out also takes
+ * the keyboard focus, so a reflexive Enter never does the action. A dialog with
+ * only one button makes that one primary.
+ */
 export function ModalButton({ primary = false, className, ...buttonProps }: ModalButtonProps) {
   const classNames = [styles.button, primary && styles.primary, className].filter(Boolean).join(" ");
   return <button {...buttonProps} className={classNames} />;

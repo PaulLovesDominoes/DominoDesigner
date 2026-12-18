@@ -13,6 +13,7 @@ import {
 } from "../build-designer/object-types/registry";
 import type { DDObject } from "../build-designer/object-types/registry";
 import type { DDObjectId } from "../build-designer/object-types/base";
+import { describeElementOrigin } from "../build-designer/build-model/elementOrigin";
 import { TextField } from "./PropertyFields";
 import styles from "./PropertiesDialog.module.css";
 
@@ -145,6 +146,13 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
         </div>
 
         <div className={styles.body}>
+          {/* Where the element came from, if it was made in another build: a
+              line of its own at the top, with no label, since the sentence
+              ("From … in … by …") says what it is. Common to every type, like
+              the name, so shown here rather than by each type's editor. */}
+          {ddObject.origin && (
+            <p className={styles.origin}>{describeElementOrigin(ddObject.origin)}</p>
+          )}
           {/* Every DDObject has a name, so the standard handler owns this one —
               unless its type has it edited elsewhere (the build plane's name is
               the build's, edited at the top of the sidebar). */}
@@ -158,15 +166,17 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
           <Editor ddObject={ddObject} update={update} />
         </div>
 
+        {/* The action first and filled, then the way out — every dialog's
+            order (see ModalDialog.tsx's ModalButton). */}
         <div className={styles.footer}>
-          <button className={styles.button} onClick={cancelProperties}>
-            Cancel
-          </button>
           <button
             className={`${styles.button} ${styles.primary}`}
             onClick={saveProperties}
           >
             Save
+          </button>
+          <button className={styles.button} onClick={cancelProperties}>
+            Cancel
           </button>
         </div>
       </div>

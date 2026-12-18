@@ -11,6 +11,9 @@ import {
   BRAND_OPTIONS,
   NEW_ENTRY_COLOR,
   newGdcid,
+  movedToMyDominoes,
+  movedToOtherDominoes,
+  ownedInventoryEntries,
   withDefaultGdcidChecked,
   type InventoryEntry,
   type InventorySortColumn,
@@ -47,8 +50,29 @@ export interface InventorySlice {
   addInventoryEntry: () => void;
   // The single write path for inline cell edits.
   updateInventoryEntry: (inventoryNumber: number, patch: Partial<InventoryEntry>) => void;
-  // Bulk delete (the trash-can button), called only after the confirm dialog.
-  removeInventoryEntries: (inventoryNumbers: readonly number[]) => void;
+  /**
+   * My Dominoes' Duplicate button, called only after its confirm dialog. Each
+   * copy goes right after its original, with a new number and GDCID, no
+   * shortcut and a count of 0, and the rest copied. A copy is in no build, so
+   * its Size can be changed at once — which is how a color gets a second size,
+   * since a color a build uses keeps its size.
+   */
+  duplicateInventoryEntries: (inventoryNumbers: readonly number[]) => void;
+  /**
+   * My Dominoes' delete (the trash-can button), called only after the confirm
+   * dialog: the colours move to Other Dominoes, keeping their numbers and
+   * counts, rather than being deleted.
+   */
+  moveToOtherDominoes: (inventoryNumbers: readonly number[]) => void;
+  /** Brings colours from Other Dominoes back into My Dominoes. */
+  restoreToMyDominoes: (inventoryNumbers: readonly number[]) => void;
+  /**
+   * The Other Dominoes tab's trash can: removes colours for good, the only
+   * thing that does. The caller has already checked that no stored build uses
+   * them (build-model/storage/buildStorage.ts's inventoryNumbersInUse), since
+   * every number on a stored build must stay an inventory entry.
+   */
+  deleteOtherDominoes: (inventoryNumbers: readonly number[]) => void;
   /**
    * Swaps the whole catalog out, for an uploaded CSV. Called only after the
    * confirm dialog, and — like every other action here — records no undo entry:
@@ -56,7 +80,7 @@ export interface InventorySlice {
    *
    * The counter has to come in alongside the entries rather than be derived
    * here, because it must clear the numbers the *replaced* inventory used as
-   * well as the ones arriving (see inventoryCsv.ts's resolveIds). Dominoes on
+   * well as the ones arriving (see inventoryCsv.ts's assignInventoryNumbers). Dominoes on
    * the build plane hold colour numbers, so reissuing one to a different colour
    * would recolour them.
    */
@@ -100,15 +124,17 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
     nextInventoryNumber: nextInventoryNumberFor(seedEntries),
     addInventoryEntry: () =>
       set((s) => {
+        // The defaults follow the colours the user owns, not Other Dominoes.
+        const ownedEntries = ownedInventoryEntries(s.inventoryEntries);
         const entry: InventoryEntry = {
           inventoryNumber: s.nextInventoryNumber,
           gdcid: newGdcid(),
           colorName: "New Color",
           color: NEW_ENTRY_COLOR,
-          formFactor: modeDefault(s.inventoryEntries, "formFactor", FORM_FACTOR_IDS),
-          material: modeDefault(s.inventoryEntries, "material", MATERIAL_OPTIONS),
-          finish: modeDefault(s.inventoryEntries, "finish", FINISH_OPTIONS),
-          brand: modeDefault(s.inventoryEntries, "brand", BRAND_OPTIONS),
+          formFactor: modeDefault(ownedEntries, "formFactor", FORM_FACTOR_IDS),
+          material: modeDefault(ownedEntries, "material", MATERIAL_OPTIONS),
+          finish: modeDefault(ownedEntries, "finish", FINISH_OPTIONS),
+          brand: modeDefault(ownedEntries, "brand", BRAND_OPTIONS),
           available: 0,
           shortcut: "",
           notes: "",
@@ -126,12 +152,58 @@ export const createInventorySlice: StateCreator<AppState, [], [], InventorySlice
           e.inventoryNumber === inventoryNumber ? withDefaultGdcidChecked({ ...e, ...patch }) : e,
         ),
       })),
-    removeInventoryEntries: (inventoryNumbers) =>
+    duplicateInventoryEntries: (inventoryNumbers) =>
       set((s) => {
-        const doomed = new Set(inventoryNumbers);
+        const duplicating = new Set(inventoryNumbers);
+        let nextNumber = s.nextInventoryNumber;
+        // Each entry, followed by its copy if it is one being duplicated.
+        const inventoryEntries = s.inventoryEntries.flatMap((entry) => {
+          if (!duplicating.has(entry.inventoryNumber)) return [entry];
+          const copy: InventoryEntry = {
+            ...entry,
+            inventoryNumber: nextNumber++,
+            gdcid: newGdcid(),
+            shortcut: "",
+            available: 0,
+          };
+          return [entry, copy];
+        });
         return {
-          inventoryEntries: s.inventoryEntries.filter((e) => !doomed.has(e.inventoryNumber)),
+          inventoryEntries,
+          nextInventoryNumber: nextNumber,
+          // As after a delete: the checked rows have been acted on.
           inventorySelectedIds: {},
+        };
+      }),
+    moveToOtherDominoes: (inventoryNumbers) =>
+      set((s) => {
+        const moving = new Set(inventoryNumbers);
+        return {
+          inventoryEntries: s.inventoryEntries.map((entry) =>
+            moving.has(entry.inventoryNumber) ? movedToOtherDominoes(entry) : entry,
+          ),
+          // The checked rows have just left the My Dominoes table.
+          inventorySelectedIds: {},
+        };
+      }),
+    restoreToMyDominoes: (inventoryNumbers) =>
+      set((s) => {
+        const restoring = new Set(inventoryNumbers);
+        return {
+          inventoryEntries: s.inventoryEntries.map((entry) =>
+            entry.inOtherDominoes && restoring.has(entry.inventoryNumber) ? movedToMyDominoes(entry) : entry,
+          ),
+        };
+      }),
+    deleteOtherDominoes: (inventoryNumbers) =>
+      set((s) => {
+        const deleting = new Set(inventoryNumbers);
+        // Only an entry in Other Dominoes can be deleted, so a stray number
+        // naming an owned colour leaves it alone.
+        return {
+          inventoryEntries: s.inventoryEntries.filter(
+            (entry) => !(entry.inOtherDominoes && deleting.has(entry.inventoryNumber)),
+          ),
         };
       }),
     replaceInventory: (entries, nextNumber) =>

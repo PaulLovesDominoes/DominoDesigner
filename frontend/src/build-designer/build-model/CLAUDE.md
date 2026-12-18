@@ -114,6 +114,23 @@ plane — is `elementSubtree.ts`'s `mergeElements`, which `newBuildModelHolding`
 elements appear, as a load's do, and the new ids are safe there because the counter only ever
 goes up within a session.
 
+## Credit: the designer and element origins
+
+**Empty means "mine", and is filled in only on export.** A build the user makes keeps
+`designer.providedName` empty, and its elements carry no `origin`. `buildModelForExport`
+(`elementOrigin.ts`) fills both into the copy that goes into the file — Your Name, and an origin
+naming this build on each element without one — and `downloadBuildModel` is the one route every
+export takes. Storing them instead would freeze an old name into every build when the user changes
+theirs.
+
+**An import stamps only what arrives without an origin** (`withOriginsFromFile`, in
+`finishImport`, before the import splits by destination), and **an origin is never overwritten**,
+so it always names the first build an element was made in. An element's credit is its own, apart
+from the build's designer: an element added to someone else's build is the user's.
+
+**A design id carries a `DD` prefix**, added on reading to a bare id from an older file
+(`withDesignIdPrefix`). Stored builds are never re-prefixed: an id is its IndexedDB key.
+
 ## The JSON structure
 
 `file/` turns a `BuildModel` into the JSON structure the spec describes — the object
@@ -159,8 +176,15 @@ that a change rewrites only the elements it touched rather than the whole build.
 - **An element is stored in the file's element form** (`writeElementJson`/`readElementJson`), not
   as a raw DDObject, so a stored build gets the same `typeVersion` upgrades a file does.
 - **There is no palette store.** Stored colors are inventory numbers, the inventory sits in the
-  same database, and its numbers are never reused, so they always mean what they meant. A palette
-  is needed only once a build leaves this browser, in a file.
+  same database, its numbers are never reused, and a number a stored build uses is never removed
+  from the inventory — a deleted color moves to Other Dominoes (root CLAUDE.md) — so they always
+  mean what they meant. A palette is needed only once a build leaves this browser, in a file.
+- **`buildStorage.ts` answers which colors the stored builds use** (`inventoryNumbersInUse`), for
+  the Inventory screen to list where each of the Other Dominoes is used and to refuse deleting one
+  still in use, and **rewrites one color as another in a
+  stored build** (`replaceColorInStoredBuild`), for its Replace in Builds. That works on the
+  stored records only, never the build in memory: the Inventory screen is reached from Home, and
+  opening a build reads it afresh.
 - **`autosave.ts` finds what changed without diffing**: an element is rewritten when its DDObject
   is a different object from the last save (the store is copy-on-write), and its colors when
   `colorMemory.ts`'s per-element change count has moved; the active colors, when their array is a

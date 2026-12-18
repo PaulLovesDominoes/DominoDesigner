@@ -64,6 +64,13 @@ uses, and adding elements from a file makes their colors active too.
 Which colors are active is kept with the build. It isn't part of undo, and it isn't written into
 an exported file.
 
+### Other Dominoes
+
+A swatch with a yellow **OD** is one of your [inventory](domino-inventory)'s Other Dominoes: a
+color you don't own — one you deleted, or one an imported build brought in. It works like any
+other color. To find its dominoes, choose **Select** from its swatch's menu, then click the color
+you want them to be.
+
 ### Setting domino colors - The Basic Method
 
 First, select some dominoes and then use one of the methods below to set the color of the selected dominoes:
@@ -204,6 +211,9 @@ The two paint brushes at the right-hand end of the toolbar are freehand painting
 -  Select a color
 -  Select a brush
 -  Start painting
+
+Choosing a brush de-selects any selected dominoes, so the color you pick next won't recolor them by
+accident.
 
 You can also use brushes to hide dominoes or set them to "unassigned".
 

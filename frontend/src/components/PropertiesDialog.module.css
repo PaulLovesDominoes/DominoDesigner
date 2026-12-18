@@ -59,6 +59,14 @@
   padding: 16px 20px;
 }
 
+/* An imported element's origin sentence, above the Name field. */
+.origin {
+  margin: 0 0 12px;
+  color: var(--color-text-dim);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .footer {
   display: flex;
   justify-content: flex-end;

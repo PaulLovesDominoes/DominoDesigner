@@ -3,13 +3,15 @@ import type { ScreenId, ToolId } from "../types";
 // Map a screen to a specific help topic id (see help/content/*.md). Leave a
 // screen out to fall back to the home topic below.
 //
+// The app's Home screen is left out on purpose: help asked for from there
+// opens on the help index, the natural starting point. The My Builds page is
+// one link away on it.
+//
 // The Structure Designer's page is reachable only from the Structure Designer
 // itself, and deliberately isn't linked from the home topic: while the screen
 // is hidden by its build flag (structure-designer/enabled.ts) there is no way
 // to reach this screen, and so no way to reach its page either.
 const SCREEN_TOPIC: Partial<Record<ScreenId, string>> = {
-  // Not "home": that topic is the help index, while this is the My Builds page.
-  home: "my-builds",
   dominoInventory: "domino-inventory",
   structureDesigner: "structure-designer",
 };

@@ -1,0 +1,29 @@
+/*
+ * Separate paragraphs, spaced apart. white-space: normal undoes ConfirmDialog's
+ * pre-line, which is there for messages written as one string with newlines;
+ * this one is laid out in blocks instead.
+ */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  white-space: normal;
+}
+
+.summary p {
+  margin: 0;
+}
+
+/* The question being asked, which everything after it explains. */
+.question {
+  font-weight: 600;
+}
+
+.problems {
+  margin: 4px 0 0;
+  padding-left: 22px;
+}
+
+.problems li + li {
+  margin-top: 2px;
+}

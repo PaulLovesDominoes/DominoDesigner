@@ -1,0 +1,22 @@
+.message {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.chooseRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* The picker's button takes whatever room the label leaves. */
+.chooseRow > :last-child {
+  flex: 1;
+}
+
+.progressBar {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--color-accent);
+}

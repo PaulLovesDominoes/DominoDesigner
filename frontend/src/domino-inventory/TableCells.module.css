@@ -27,6 +27,16 @@
   cursor: default;
 }
 
+/* Same padding and border width as .cellInput, so its text lines up with the
+   editable cells in the rows above and below. */
+.readOnlyCell {
+  display: block;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  color: var(--color-text);
+  cursor: default;
+}
+
 .truncate {
   overflow: hidden;
   white-space: nowrap;

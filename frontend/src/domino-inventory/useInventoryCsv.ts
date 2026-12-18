@@ -1,10 +1,11 @@
-import { useCallback, useState } from "react";
+import { createElement, useCallback, useState, type ReactNode } from "react";
 
 import { downloadTextFile } from "../utils/download";
 import { pickFile } from "../utils/pickFile";
 import { useStore } from "../store";
-import { encodeInventoryCsv, parseInventoryCsv, type InventoryImportProblem } from "./inventoryCsv";
-import { sortInventoryEntries } from "./object-model";
+import { encodeInventoryCsv, parseInventoryCsv } from "./inventoryCsv";
+import InventoryUploadSummary, { uploadQuestion } from "./InventoryUploadSummary";
+import { ownedInventoryEntries, sortInventoryEntries } from "./object-model";
 
 /**
  * The two CSV buttons' behaviour, kept out of DominoInventoryScreen so that
@@ -19,14 +20,15 @@ import { sortInventoryEntries } from "./object-model";
 
 /** Everything ConfirmDialog needs except onCancel, which the screen supplies. */
 export interface InventoryCsvPrompt {
-  message: string;
+  message: ReactNode;
+  /** The dialog's spoken name, needed when `message` isn't plain text. */
+  label?: string;
   confirmLabel?: string;
   cancelLabel: string;
   onConfirm?: () => void;
+  /** Wider than ConfirmDialog's usual "wide", for the upload's long summary. */
+  width?: "wide" | "extraWide";
 }
-
-/** How many problems of one kind to name before summarising the rest. */
-const MAX_LISTED_PROBLEMS = 8;
 
 export function useInventoryCsv() {
   const [prompt, setPrompt] = useState<InventoryCsvPrompt | null>(null);
@@ -36,6 +38,7 @@ export function useInventoryCsv() {
     const state = useStore.getState();
     // Written in the order the table is showing, so the file matches what the
     // user is looking at rather than whatever order the store happens to hold.
+    // (encodeInventoryCsv leaves Other Dominoes out itself.)
     const ordered = sortInventoryEntries(
       state.inventoryEntries,
       state.inventorySortColumn,
@@ -72,8 +75,12 @@ export function useInventoryCsv() {
       return;
     }
 
+    const existingOwnedCount = ownedInventoryEntries(existing).length;
     setPrompt({
-      message: describeImport(file.name, existing.length, result),
+      // createElement is what JSX turns into; this file is .ts, so it is written out.
+      message: createElement(InventoryUploadSummary, { fileName: file.name, existingOwnedCount, upload: result }),
+      label: uploadQuestion(file.name, existingOwnedCount, ownedInventoryEntries(result.entries).length),
+      width: "extraWide",
       confirmLabel: "Replace",
       cancelLabel: "Cancel",
       onConfirm: () => {
@@ -94,80 +101,6 @@ export function useInventoryCsv() {
 function acknowledge(message: string): InventoryCsvPrompt {
   return { message, cancelLabel: "OK" };
 }
-
-/**
- * What the upload is about to do, in as many words as it takes.
- *
- * The id sentence is the one that matters and is why this is spelled out at all:
- * a colour keeping its id keeps every domino already painted with it, and a
- * colour that does not is a colour those dominoes lose.
- */
-function describeImport(
-  fileName: string,
-  existingCount: number,
-  result: ReturnType<typeof parseInventoryCsv>,
-): string {
-  const arriving = result.entries.length;
-  const parts: string[] = [
-    `Replace ${count(existingCount, "inventory entry", "inventory entries")} with ` +
-      `${count(arriving, "color", "colors")} from ${fileName}?`,
-  ];
-
-  if (result.preservedCount > 0) {
-    parts.push(
-      `${count(result.preservedCount, "color keeps", "colors keep")} an existing ID, so ` +
-        `dominoes already painted with ${result.preservedCount === 1 ? "it" : "them"} are ` +
-        `unaffected.` +
-        (result.newCount > 0 ? ` ${count(result.newCount, "color is", "colors are")} new.` : ""),
-    );
-  } else {
-    parts.push(
-      "No color in that file matches one you have now, so any domino already painted loses " +
-        "its color.",
-    );
-  }
-
-  // Said as one figure rather than a line per row, because a file of names and
-  // counts with no colors at all is an ordinary thing to upload — the whole
-  // point of allowing it — and a hundred identical notes would bury everything
-  // else in this dialog.
-  if (result.defaultedColorCount > 0) {
-    parts.push(
-      `${count(result.defaultedColorCount, "color has", "colors have")} no color value. ` +
-        `${result.defaultedColorCount === 1 ? "It comes in grey" : "They come in grey"} and ` +
-        `switched off, so ${result.defaultedColorCount === 1 ? "it is" : "they are"} not ` +
-        `offered for painting until you pick a color and tick Active.`,
-    );
-  }
-
-  const skipped = listProblems(result.skipped, "row was skipped", "rows were skipped");
-  if (skipped) parts.push(skipped);
-
-  const repaired = listProblems(result.repairs, "value was adjusted", "values were adjusted");
-  if (repaired) parts.push(repaired);
-
-  parts.push("This cannot be undone.");
-  return parts.join("\n\n");
-}
-
-/** A heading and the problems under it, or null when there were none. */
-function listProblems(
-  problems: readonly InventoryImportProblem[],
-  singular: string,
-  plural: string,
-): string | null {
-  if (problems.length === 0) return null;
-  const lines = [`${count(problems.length, singular, plural)}:`];
-  for (const problem of problems.slice(0, MAX_LISTED_PROBLEMS)) {
-    lines.push(`    Row ${problem.row}: ${problem.message}`);
-  }
-  const remaining = problems.length - MAX_LISTED_PROBLEMS;
-  if (remaining > 0) lines.push(`    …and ${remaining} more`);
-  return lines.join("\n");
-}
-
-const count = (n: number, singular: string, plural: string): string =>
-  `${n} ${n === 1 ? singular : plural}`;
 
 /** Reads a picked file as UTF-8 text. Any byte-order mark is parseCsv's problem. */
 function readTextFile(file: File): Promise<string> {

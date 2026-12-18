@@ -31,10 +31,11 @@ so `dominoes/modeller.tsx`'s copy effect never parses hex in its hot path, just 
 Three things fall out of this for free, with no extra code beyond the lookup table itself:
 editing an inventory color's RGB immediately updates every domino painted with it; an undo/redo
 entry recording "domino 4812 was color id 7" never drifts even if id 7's RGB changes later
-(unlike a baked-in RGB snapshot would); and deleting an in-use inventory color immediately falls
-back to `DEFAULT_DOMINO_COLOR` for every domino that referenced it, since `rgbById[deletedId]`
-is simply `undefined` after the table rebuilds — the same fallback path the `0` sentinel already
-uses, so no separate pruning subsystem was needed. An `InventoryEntry`'s only identity is
+(unlike a baked-in RGB snapshot would); and a number with no inventory entry at all falls back
+to `DEFAULT_DOMINO_COLOR`, since `rgbById[missingId]` is simply `undefined` — the same fallback
+path the `0` sentinel already uses. Deleting an in-use color no longer leads there, since a
+deleted color moves to Other Dominoes and leaves those only once no stored build uses it (root
+CLAUDE.md); only a build stored before that rule can hold such a number. An `InventoryEntry`'s only identity is
 `inventoryNumber`, its inventory number; a swatch for an inventory color uses the same number as its
 `DominoSwatchId`, so the number a domino holds, the swatch that paints it and the inventory row
 are one value with nothing to convert between them.

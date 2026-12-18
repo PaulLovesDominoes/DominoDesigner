@@ -10,10 +10,13 @@ import type { DominoColorsByCell } from "../../dominoes/colorMemory";
 import type { BuildPlaneDDObject } from "../../object-types/buildPlane/object-model";
 import type { FieldElementDDObject } from "../../object-types/fieldElement/object-model";
 import { createEmptyBuildModel, type BuildModel } from "../object-model";
+import { withHiddenColorId } from "../../dominoes/object-model";
 import {
   deleteStoredBuild,
+  inventoryNumbersInUse,
   listStoredBuilds,
   loadStoredBuild,
+  replaceColorInStoredBuild,
   saveWholeBuild,
   storedBuildExists,
 } from "./buildStorage";
@@ -73,5 +76,47 @@ describe("build storage", () => {
   it("finds nothing under an id never saved", async () => {
     expect(await loadStoredBuild("nosuchbuild")).toBeNull();
     expect(await storedBuildExists("nosuchbuild")).toBe(false);
+  });
+});
+
+describe("colors used by stored builds", () => {
+  /** A build whose field's first three dominoes have the given colors. */
+  function makeBuildWithColors(name: string, colorIds: number[], activeColorIds: number[]): BuildModel {
+    const build = makeBuild(name);
+    const field = build.ddObjects["DDO-2"] as FieldElementDDObject;
+    const fieldColors: DominoColorsByCell = new Map();
+    getDominoColorStorage(field)!.writeColorRun(fieldColors, [0, 0], colorIds, colorIds.length);
+    return { ...build, dominoColors: { [field.id]: fieldColors }, activeColorIds };
+  }
+
+  it("lists each color's builds, a hidden domino counting for the color under it", async () => {
+    const first = makeBuildWithColors("Alpha uses", [701, withHiddenColorId(702)], [701, 702]);
+    const second = makeBuildWithColors("Beta uses", [701], [701]);
+    await saveWholeBuild(first);
+    await saveWholeBuild(second);
+
+    const used = await inventoryNumbersInUse();
+    expect(used.get(701)?.map((build) => build.name)).toEqual(["Alpha uses", "Beta uses"]);
+    expect(used.get(702)?.map((build) => build.name)).toEqual(["Alpha uses"]);
+    expect(used.has(0)).toBe(false);
+  });
+
+  it("replaces a color in one build, keeping hidden dominoes hidden and making the new color active", async () => {
+    const build = makeBuildWithColors("Replaced", [801, withHiddenColorId(801), 802], [801, 802]);
+    const untouched = makeBuildWithColors("Untouched", [801], [801]);
+    await saveWholeBuild(build);
+    await saveWholeBuild(untouched);
+
+    await replaceColorInStoredBuild(build.description.id, 801, 803);
+
+    const readBack = await loadStoredBuild(build.description.id);
+    const colorsReadBack = [...readBack!.dominoColors["DDO-2"].values()];
+    expect(colorsReadBack).toEqual(expect.arrayContaining([803, withHiddenColorId(803), 802]));
+    expect(colorsReadBack).not.toContain(801);
+    expect(readBack!.activeColorIds).toEqual([801, 802, 803]);
+    // Housekeeping, not an edit: the build's last-changed time stays.
+    expect(readBack!.description.updated).toBe(build.description.updated);
+    // The other build still uses the old color.
+    expect((await inventoryNumbersInUse()).get(801)?.map((used) => used.name)).toEqual(["Untouched"]);
   });
 });

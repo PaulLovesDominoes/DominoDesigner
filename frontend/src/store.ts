@@ -47,6 +47,7 @@ import {
 } from "./build-designer/build-plan/appStoreSlice";
 import { applyRemoveDDObject, ddObjectsEqual } from "./build-designer/object-types/ddObjectOps";
 import { createStorageSlice, type StorageSlice } from "./storage/appStoreSlice";
+import { createSettingsSlice, type SettingsSlice } from "./settings/appStoreSlice";
 
 /**
  * Whether `id` is referenced by any UndoEdit still on the undo or redo
@@ -95,7 +96,8 @@ export interface AppState
     PaintBrushSlice,
     ImageMapSlice,
     BuildPlanSlice,
-    StorageSlice {
+    StorageSlice,
+    SettingsSlice {
   // Which screen is showing.
   screen: ScreenId;
   setScreen: (screen: ScreenId) => void;
@@ -620,4 +622,5 @@ export const useStore = create<AppState>()((set, get, api) => ({
   ...createImageMapSlice(set, get, api),
   ...createBuildPlanSlice(set, get, api),
   ...createStorageSlice(set, get, api),
+  ...createSettingsSlice(set, get, api),
 }));

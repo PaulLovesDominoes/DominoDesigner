@@ -25,7 +25,12 @@ import {
   withHiddenColorId,
   withoutHiddenColorId,
 } from "../../dominoes/object-model";
-import { activeColorIdsForImport, type BuildModel, type DesignDescription } from "../object-model";
+import {
+  activeColorIdsForImport,
+  withDesignIdPrefix,
+  type BuildModel,
+  type DesignDescription,
+} from "../object-model";
 import {
   BUILD_MODEL_FORMAT,
   BUILT_IN_TYPE_PREFIX,
@@ -37,6 +42,7 @@ import {
   type BuildModelJsonPaletteEntry,
 } from "./buildModelJson";
 import { isJsonObject, readHexColor, readString } from "./readPropertyFields";
+import type { ElementOrigin } from "../elementOrigin";
 import { normalizeGdcid } from "../../../domino-inventory/object-model";
 
 /** The `DDO-<n>` form every element id has (spec §6). */
@@ -165,7 +171,7 @@ function readDescription(value: unknown): { description: DesignDescription; name
   // written by a release with a known bug, and is never used to read one (§8).
   return {
     description: {
-      id: readString(value, "id", where),
+      id: withDesignIdPrefix(readString(value, "id", where)),
       created: readString(value, "created", where),
       updated: readString(value, "updated", where),
       designer: { providedName: readString(designer, "providedName", `${where} "designer"`) },
@@ -211,8 +217,10 @@ export function readElementJson(id: DDObjectId, element: unknown): DDObject {
   }
 
   const storage = getElementStorage(type);
-  const { type: _type, typeVersion, name, ...rest } = element;
+  // The fields every element has are taken out here; the rest are the type's own.
+  const { type: _type, typeVersion, name, origin: originJson, ...rest } = element;
   let propertyFields: Record<string, unknown> = rest;
+  const origin = originJson === undefined ? undefined : readOrigin(originJson, id);
 
   const found = parseMajorMinorVersion(typeVersion, `${id}: "typeVersion"`);
   const current = parseMajorMinorVersion(storage.typeVersion, `${type}'s typeVersion`);
@@ -238,10 +246,25 @@ export function readElementJson(id: DDObjectId, element: unknown): DDObject {
       break;
   }
 
-  return storage.readPropertyFields(propertyFields, {
+  const ddObject = storage.readPropertyFields(propertyFields, {
     id,
     name: readString({ name }, "name", id),
   });
+  return origin ? { ...ddObject, origin } : ddObject;
+}
+
+/** An element's origin (spec §4.3): six pieces of text, every one required. */
+function readOrigin(value: unknown, id: DDObjectId): ElementOrigin {
+  const where = `${id}'s origin`;
+  if (!isJsonObject(value)) throw new BuildFileError(`${where} is not in the expected form.`);
+  return {
+    designId: readString(value, "designId", where),
+    elementId: readString(value, "elementId", where),
+    elementName: readString(value, "elementName", where),
+    buildName: readString(value, "buildName", where),
+    designer: readString(value, "designer", where),
+    date: readString(value, "date", where),
+  };
 }
 
 /**

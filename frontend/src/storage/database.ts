@@ -22,6 +22,7 @@ import type {
   ElementRecord,
 } from "../build-designer/build-model/storage/buildRecords";
 import type { InventoryRecord } from "../domino-inventory/inventoryStorage";
+import type { SettingsRecord } from "../settings/settingsStorage";
 
 const DATABASE_NAME = "domino-designer";
 
@@ -29,6 +30,10 @@ const DATABASE_NAME = "domino-designer";
  * The layout's version: IndexedDB's own version number for the database,
  * raised whenever a store is added or what a record holds changes. Opening an
  * older database runs `upgrade` below, which brings it up to this version.
+ *
+ * The browser keeps the number with the database, and it can only go up: a
+ * database left at a higher version by a later release can't be opened by this
+ * one at all (see openDatabase).
  */
 const DATABASE_VERSION = 1;
 
@@ -46,6 +51,7 @@ export interface DominoDesignerDatabaseSchema extends DBSchema {
   elements: { key: [string, string]; value: ElementRecord };
   colors: { key: [string, string]; value: ColorsRecord };
   inventory: { key: string; value: InventoryRecord };
+  settings: { key: string; value: SettingsRecord };
 }
 
 export type DominoDesignerDatabase = IDBPDatabase<DominoDesignerDatabaseSchema>;
@@ -55,12 +61,22 @@ export type DominoDesignerDatabase = IDBPDatabase<DominoDesignerDatabaseSchema>;
 let openedDatabase: DominoDesignerDatabase | null = null;
 
 /**
- * Opens the database, creating or upgrading it as needed. Called once at
- * startup (main.tsx). Resolves to null if the browser won't open it — storage
- * switched off, or an old private-browsing mode — in which case the app runs
- * without saving.
+ * How opening the database went:
+ * - "opened": getDatabase() now returns it;
+ * - "unavailable": the browser won't open it — storage switched off, or an old
+ *   private-browsing mode — and the app runs without saving;
+ * - "newerVersion": the database was left at a higher version than
+ *   DATABASE_VERSION by a later release of the app. Reading it could misread
+ *   records whose layout this release doesn't know, and writing could damage
+ *   them, so the app doesn't run at all (storage/NewerDatabaseVersion.tsx).
  */
-export async function openDatabase(): Promise<DominoDesignerDatabase | null> {
+export type DatabaseOpenResult = "opened" | "unavailable" | "newerVersion";
+
+/**
+ * Opens the database, creating or upgrading it as needed. Called once at
+ * startup (main.tsx).
+ */
+export async function openDatabase(): Promise<DatabaseOpenResult> {
   try {
     openedDatabase = await openDB<DominoDesignerDatabaseSchema>(DATABASE_NAME, DATABASE_VERSION, {
       upgrade(database, oldVersion) {
@@ -70,15 +86,22 @@ export async function openDatabase(): Promise<DominoDesignerDatabase | null> {
           database.createObjectStore("builds", { keyPath: "designId" });
           database.createObjectStore("elements", { keyPath: ["designId", "elementId"] });
           database.createObjectStore("colors", { keyPath: ["designId", "elementId"] });
-          // Keyed from outside rather than by a field of the record.
+          // These two are keyed from outside rather than by a field of the record.
           database.createObjectStore("inventory");
+          database.createObjectStore("settings");
         }
       },
     });
-    return openedDatabase;
+    return "opened";
   } catch (error) {
+    // The browser refuses to open a database at a lower version than it has
+    // stored, with this error, and leaves the database untouched.
+    if (error instanceof DOMException && error.name === "VersionError") {
+      console.error("The browser database is newer than this version of the app supports.", error);
+      return "newerVersion";
+    }
     console.error("Couldn't open the browser database; nothing will be saved.", error);
-    return null;
+    return "unavailable";
   }
 }
 

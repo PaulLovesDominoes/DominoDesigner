@@ -48,14 +48,16 @@ export function ImportFinishStep({
   // a new build needs no undo, since it can simply be deleted.
   const undoSentence =
     destination === "currentBuild"
-      ? `Undo removes the elements again${addedColorCount > 0 ? "; colors added to your inventory stay" : ""}.`
+      ? `Undo removes the elements again${addedColorCount > 0 ? "; colors added to Other Dominoes stay" : ""}.`
       : null;
 
-  // What happens to the inventory.
+  // What happens to the inventory. New colors go to Other Dominoes, since
+  // nothing says the user owns them.
   const inventorySentence =
     addedColorCount === 0
       ? "Every color is matched to one already in your inventory."
-      : `This will add ${countOf(addedColorCount, "color")} to your inventory.`;
+      : `This will add ${countOf(addedColorCount, "color")} to Other Dominoes in your inventory, where you ` +
+        `can move ${addedColorCount === 1 ? "it" : "them"} to My Dominoes if you own ${addedColorCount === 1 ? "it" : "them"}.`;
 
   return (
     <div className={styles.step}>
@@ -73,7 +75,7 @@ export function ImportFinishStep({
       {/* Only when there is something to comment on. */}
       {addedColorCount > 0 && (
         <label className={styles.comment}>
-          Comment to add for new dominoes added to the inventory
+          Comment to add for new dominoes added to Other Dominoes
           <input
             value={addedColorComment}
             maxLength={MAX_NOTES_LENGTH}

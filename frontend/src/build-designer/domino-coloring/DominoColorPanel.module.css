@@ -114,6 +114,27 @@
 }
 
 /*
+ * Marks a colour from Other Dominoes: one the user doesn't own
+ * (domino-inventory's InventoryEntry `inOtherDominoes`). Yellow rather than
+ * red, since it is worth noticing but not an error. Top-right, clear of the
+ * tick's corner and the centred shortcut. A plate of its own, unlike the tick,
+ * because it must read on every colour and is small enough to hide little.
+ */
+.otherDominoesBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-caution);
+  color: #000000;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  pointer-events: none;
+}
+
+/*
  * Pressed-in feedback, so a click that changes nothing visible on the build
  * plane — re-applying the colour the selected dominoes already have — still
  * reads as a click that landed.

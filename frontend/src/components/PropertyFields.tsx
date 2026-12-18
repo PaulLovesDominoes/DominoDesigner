@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ChangeEvent } from "react";
 
+import { parseHexColor } from "../utils/color";
 import ConfirmDialog from "./ConfirmDialog";
 import { Steppers } from "./Steppers";
 import styles from "./PropertyFields.module.css";
@@ -487,8 +488,6 @@ export function SelectField<T extends string = string>({
   );
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
-
 export function ColorField({
   label,
   value,
@@ -503,10 +502,12 @@ export function ColorField({
     setDraft((d) => (d.toLowerCase() === value.toLowerCase() ? d : value));
   }, [value]);
 
+  // Six digits are a colour, with or without the "#" in front.
   const typeHex = (e: ChangeEvent<HTMLInputElement>) => {
     const next = e.target.value;
     setDraft(next);
-    if (HEX.test(next)) onChange(next.toLowerCase());
+    const typedColor = parseHexColor(next, { allowShorthand: false });
+    if (typedColor !== null) onChange(typedColor);
   };
 
   return (
