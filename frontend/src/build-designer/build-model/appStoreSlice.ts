@@ -402,7 +402,7 @@ export const createBuildModelSlice: StateCreator<
           id,
         );
         // The build plane is the hierarchy's root; there is nowhere to put its
-        // children, so it is undeletable (the row menu greys the entry out too).
+        // children, so it is undeletable (the build's ⋮ menu leaves Delete out too).
         // undefined also covers an id that's already gone — nothing to record.
         if (!result) return {};
         return {

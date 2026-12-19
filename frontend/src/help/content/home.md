@@ -11,7 +11,11 @@ The main pages available are:
 - [Printing a Build Plan](build-plans)
 - [Mapping Image Colors](image-mapping)
 
-Further help is still under construction.
+# Goals
+
+1. Encourage and expand creativity in domino art
+2. A platform for designing all types of builds
+3. A platform for designing large, public builds
 
 ## Status
 
@@ -31,10 +35,11 @@ Completed:
 -  [Mapping an image onto the dominoes](image-mapping) to set their colors automatically
     -  Including moving, resizing and fading the image over the build
 -  [Printing a build plan](build-plans)
--  Upload / download a domino inventory
+-  Upload / download a domino inventory and inventory maintenance
 -  Saving your builds and inventory in the browser, and exporting / importing builds
 
 Upcoming:
 -  Structure editor
--  Three-dimensional rendering of the build plane and all of its elements.
+-  Three-dimensional rendering of the build plane and all of its elements
 -  Additional flat elements, such as circle-bombs, spirals, lines, offset fields, and others.
+-  Online sharing of domino builds

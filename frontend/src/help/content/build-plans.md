@@ -11,26 +11,13 @@ people:
 -  **The Sort Plan** — each row written out as runs of color, like
    "Row 1: White(x14) - Khaki(x1) - White(x15)". For sorting dominoes before they are placed.
 
-Both are printed from the **⋯** menu in sidebar (hover over the field)
+Both are printed from the **⋮** menu in the sidebar (hover over the field).
 
 ## The Layout
 
 ### Colors and numbers
 
-Colors on paper are much harder to tell apart than colors on a screen, and two
-similar colors in your inventory can look identical once printed. So every
-domino carries a **number**, and the first page of the document is a legend
-giving each number its color, its name, and how many of it you need — along with
-the total for the whole field.
-
-The numbers run from 1 upwards in the same order the domino inventory's **Color**
-column sorts in, so a plan reprinted after a small change keeps most of its
-numbering. Dominoes you have not coloured yet are numbered **0** and listed
-first, so every number from 1 up is a colour you actually have to go and fetch.
-
-Because the numbers matter, they are never shrunk to fit more on a page. Instead
-it works the other way round: the smallest readable number decides how many
-dominoes fit on a sheet.
+To improve readability, colors on paper are also printed with a number. The first page of the document will be a legend mapping numbers to colors, color names, and quantity required.
 
 ### Plan dividers
 
@@ -41,7 +28,7 @@ dominoes fit on a sheet.
 
 **Pagination** offers three ways to decide how much goes on a sheet:
 
--  **Paginate Automatically** works it out for you. It tries to break on major or minor divisions and tries too fit as much on a page as possible.
+-  **Paginate Automatically** works it out for you. It tries to break on major or minor divisions and tries to fit as much on a page as possible.
 -  **Paginate Manually** lets you set rows and dominoes per page yourself.
 -  **Fit to Pages** lets you say how many pages wide and long you want, and sizes
    the dominoes to suit. Pages are then **filled from left to right** — as many
@@ -55,7 +42,7 @@ exactly what you asked for.
 end. Pages break on major divisions by default for columns, so a template is
 never split across a page turn, and on either kind of division for rows.
 
-Pages are labelled with both its X:Y page number and how many rows/columns of dominoes are on the page. For example:
+Each page is labeled with its X:Y page number and which rows and columns of dominoes are on it. For example:
 
     Page 1:2 — Rows 1-10, Columns 49-96
 

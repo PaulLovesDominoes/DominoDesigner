@@ -5,7 +5,7 @@
 In this mode you can color dominoes and hide them from the build. This includes:
 
 -  Methods and shapes for selecting and de-selecting dominoes
--  Browsing the domino colors from your inventory that this build uses (its "active" colors)
+-  Browsing and selecting domino colors from your inventory
 -  Applying colors to selected dominoes
 -  Cut, Copy & paste of domino colors
    -  Including fun ways to tile domino color patterns
@@ -13,49 +13,30 @@ In this mode you can color dominoes and hide them from the build. This includes:
 -  The ability to "hide" or "unhide" dominoes from the build
     -  Hidden dominoes will not be included in the build output
 -  [Mapping an image](image-mapping) onto the dominoes to set their colors automatically
--  Resizing the field without leaving the mode (see below)
+-  Resizing the field
 
 To leave domino coloring mode:
 
 -  Click the [Done] button at the top of the build plane window
-    .  This saves all your edits
+    -  This saves all your edits
 -  Click [Cancel]
-    .  This abandons all your edits, including any change to the field's size
-    .  Note:  Cancel is un-doable! You will lose all your edits, permanently
-
-## Resizing the field
-
-To make the field bigger or smaller while coloring it, click the **Resize field** button in the
-toolbar. Handles appear around the field; drag one to add or remove rows or dominoes.
-
--  While resizing, everything else is switched off: you can't select or color dominoes until you
-   finish. Undo and redo still work, and take back one resize at a time.
--  Your colors are kept. If you shrink the field and then grow it again, the dominoes that come
-   back have the colors they had before.
--  Press {{esc}} while dragging to put the field back as it was when you started that drag.
--  When you're done, press {{esc}} or click anywhere outside the field.
--  Changed your mind? Undo takes back one resize at a time.
+    -  This abandons all your edits, including any change to the field's size
+    -  Note:  Cancel can't be undone! You will lose all your edits, permanently
 
 ## The sidebar of color swatches
 
-The sidebar shows the build's active domino colors from your inventory in the element's form
-factor — the inventory's **Size** column. A Lion field only offers your Lion colors, because those
-are the dominoes it will be built from. The same goes for the shortcut keys, and for pasting: a
-pattern copied from one form factor cannot be pasted onto an element of another.
+The sidebar shows the build's active domino colors from your inventory. Only colors which match the element's form factor (the domino size) are shown.
 
-Note that each color swatch also contains a pop-up menu of options for selecting dominoes by color. See below for more information.
+Each color swatch also contains a pop-up menu that allows you to select or deselect dominoes by color, and to deactivate colors. See below for more information.
 
 ### Active and inactive colors
 
-Each build has its own set of **active** colors: the ones its swatches offer. A new build starts
-with every color in your inventory active. A build imported from a file starts with the colors it
-uses, and adding elements from a file makes their colors active too.
+Each build has its own set of **active** colors. Active colors are shown at the top of the sidebar, with inactive colors below.
 
--  To put a color aside, choose **Make Inactive** from its swatch's menu. Dominoes already painted
-   that color keep it; the swatch just stops being offered.
--  Below the swatches, under **Inactive Colors**, are the rest of this size's colors, dimmed.
-   Click one to make it active again.
--  The **⋮** menu beside that heading changes many colors of this size at once:
+-  To deactivate a color, choose **Make Inactive** from the color swatch menu.
+    - Dominoes already painted that color keep it; the swatch just stops being offered.
+-  To activate a color, click on one of the **Inactive Colors** shown at the bottom of the sidebar
+-  The **⋮** menu at the top of the **Inactive Colors** section includes:
     -  **Activate All** makes every color active.
     -  **Deactivate All** makes every color inactive.
     -  **Activate Only In Use** keeps active just the colors your build's dominoes are painted with
@@ -66,12 +47,19 @@ an exported file.
 
 ### Other Dominoes
 
-A swatch with a yellow **OD** is one of your [inventory](domino-inventory)'s Other Dominoes: a
-color you don't own — one you deleted, or one an imported build brought in. It works like any
-other color. To find its dominoes, choose **Select** from its swatch's menu, then click the color
-you want them to be.
+A color swatch with a yellow **OD** is one of your [inventory](domino-inventory)'s "Other Dominoes":
+-  a color you don't own,
+-  one you deleted,
+-  or one an imported build brought in. 
 
-### Setting domino colors - The Basic Method
+It works like any other color.
+
+To change an "Other Domino" color to one you own, use the following steps:
+1. Choose **Select** from the color swatch's menu
+    -  This will select all of the dominoes in the element that use the "Other Domino" color
+2. Click on the color you want it to be
+
+### Setting domino colors - The Basic Methods
 
 First, select some dominoes and then use one of the methods below to set the color of the selected dominoes:
 
@@ -97,7 +85,7 @@ For example, if there are the following colors:
 - Sky Blue = "B1"
 - Dark Blue = "B2"
 
-Typing "B1" will immediate set the color to Sky Blue.
+Typing "B1" will immediately set the color to Sky Blue.
 Typing "B2" will immediately set the color to Dark Blue.
 Typing "B" followed by "Space" will set the color to Simple Blue.
 
@@ -133,7 +121,7 @@ Holding both at once removes, since the two ask for opposite things.
 
 Once a domino is selected, you can use the arrow keys:
 
--  **Simple arrow keys** (left, right, up, down) selects the domino in the specified direction
+-  **Simple arrow keys** (left, right, up, down) select the domino in the specified direction
     -  All other dominoes are de-selected
 
 -  **{{shift}}-arrow** extends or shrinks the selection in the specified direction
@@ -184,19 +172,19 @@ Each of the color swatches has a menu which allows for dominoes to be selected b
 Some ideas on how to use these features:
 
 -  Change colors
-    .  For example:  Select all Yellow dominoes and change them to orange
+    -  For example:  Select all Yellow dominoes and change them to orange
 -  Set the background color
-    .  For example: Select all "unassigned" dominoes and change their color
+    -  For example: Select all "unassigned" dominoes and change their color
 -  Select patches of color
-    .  Select a rectangular section of dominoes which contains the color patch
-    .  Use "Deselect others" to retain only the patch
+    -  Select a rectangular section of dominoes which contains the color patch
+    -  Use "Deselect others" to retain only the patch
 -  Replacing solid colors with a pattern
-    .  Create a pattern and use the "Copy" feature to copy it
-    .  Select all of a specific color
-    .  Use "Paste" to paste the pattern over that color
+    -  Create a pattern and use the "Copy" feature to copy it
+    -  Select all of a specific color
+    -  Use "Paste" to paste the pattern over that color
 -  To merge / replace multiple colors
-    .  Use "Add Select" for each color that is to be merged
-    .  Click on the new color
+    -  Use "Add Select" for each color that is to be merged
+    -  Click on the new color
 
 ### Select All / Select None / Invert Selection
 
@@ -219,7 +207,7 @@ You can also use brushes to hide dominoes or set them to "unassigned".
 
 Press {{esc}} to return to rectangle select mode.
 
-Also press {{esc}} **before releasign the mouse** if you are painting something and you change your mind. What you painted will be cancelled.
+Also press {{esc}} **before releasing the mouse** if you are painting something and you change your mind. What you painted will be cancelled.
 
 ## Copying and pasting colors
 
@@ -234,7 +222,7 @@ There are two ways to paste selected dominoes:
 
 - **Paste onto a single, selected domino**
     - The copied pattern is pasted starting at the selected domino as its upper-left hand corner.
-    -  Any dominoes that would fall of the edge of the field are left out
+    -  Any dominoes that would fall off the edge of the field are left out
 - **Paste into a selected set of dominoes**
     -  The entire set of selected dominoes (and only the selected dominoes) will be filled with copied domino colors
     -  *If the new region is smaller* - dominoes from the copy buffer that don't fit are simply left out
@@ -260,11 +248,6 @@ Pressing {{esc}} multiple times will (in order):
        can see exactly what the nib would paint
 3. Return to the default simple Rectangle selection mode, putting away any paint brush
 4. Clear any partly-typed color shortcut
-
-{{esc}} deliberately never changes your **selected color**. It is a choice rather than a mode,
-and it paints nothing on its own - taking it away would only leave a brush inert for no
-visible reason. Click a different swatch to change it, or leave domino coloring mode
-(Done or Cancel) to clear it.
 
 ### Hidden and Unassigned Dominoes
 
@@ -310,10 +293,11 @@ Domino color changes can be undone / redone using the Undo and Redo commands ({{
 Two notes:
 - Domino selections can NOT be undone or redone.
 - The current undo stack is 100 changes (this may be increased and/or made configurable in the future)
-    -  Changes beyond 100 can not be undone
+    -  Changes beyond 100 cannot be undone
     -  So, setting the color of 100 single dominoes individually, say, would exceed the stack
 
 {{#apple}}
+
 ### A few notes on the keys
 
 -  **{{add}}**, rather than Control, is what adds to a selection. Control is left alone
@@ -324,6 +308,12 @@ Two notes:
 -  **{{redo}}** redoes. Command+Y is the browser's own History window and never reaches the
    app at all.
 {{/apple}}
+
+## Resizing the field
+
+To make the field bigger or smaller while coloring it, click the **Resize field** button in the
+toolbar. Handles appear around the field; drag one to add or remove rows or dominoes.
+-  Changed your mind? Undo takes back one resize at a time.
 
 ---
 

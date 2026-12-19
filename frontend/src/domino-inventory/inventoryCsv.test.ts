@@ -45,6 +45,15 @@ describe("the inventory CSV and active colors", () => {
   });
 });
 
+describe("the inventory CSV's color column", () => {
+  it("is read under each of its other names", () => {
+    for (const heading of ["color", "Color Value", "RGB Color", "rgb", "HEX"]) {
+      const result = parse(`color name,available,${heading}\nSky,5,#88ccff\n`);
+      expect(result.entries[0].color).toBe("#88ccff");
+    }
+  });
+});
+
 describe("the inventory CSV's id column", () => {
   it("is written as each color's bare inventory number", () => {
     const [headerLine, firstRowLine] = encodeInventoryCsv(defaults).split(/\r?\n/);
@@ -181,10 +190,31 @@ describe("the inventory CSV's GDCID column", () => {
     expect(result.entries[0].gdcid).toBe("GDCabc9");
   });
 
-  it("replaces one that isn't a GDCID, and says so", () => {
+  it("gives a new color a new GDCID in place of one that isn't a GDCID, and says so", () => {
     const result = parse("gdcid,color name,available\nXYZ,Sky,5\n");
     expect(result.entries[0].gdcid).toMatch(/^GDC[0-9a-z]+$/);
-    expect(result.repairs[0].message).toMatch(/doesn't start with GDC/);
+    expect(result.repairs).toEqual([
+      {
+        row: 2,
+        message:
+          `The identifier "XYZ" in this row couldn't be used, because a GDCID is GDC followed by letters ` +
+          `and digits. This new color was given a new identifier, ${result.entries[0].gdcid}.`,
+      },
+    ]);
+  });
+
+  it("keeps a matched color's own GDCID in place of one that isn't a GDCID, and says so", () => {
+    const blue = defaults.find((entry) => entry.colorName === "Blue")!;
+    const result = parse(`id,gdcid,color name,available\n${blue.inventoryNumber},XYZ,Blue,5\n`);
+    expect(result.entries[0].gdcid).toBe(blue.gdcid);
+    expect(result.repairs).toEqual([
+      {
+        row: 2,
+        message: expect.stringMatching(
+          new RegExp(`couldn't be used.*already has its own identifier, ${blue.gdcid}, which was used instead`),
+        ),
+      },
+    ]);
   });
 
   it("keeps the first of two rows sharing one, and replaces the second", () => {

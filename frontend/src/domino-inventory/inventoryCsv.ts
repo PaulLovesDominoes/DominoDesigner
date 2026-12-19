@@ -101,7 +101,7 @@ const COLUMNS: ColumnSpec[] = [
   // the colour of the existing one it matches, or as a new colour comes in as
   // DEFAULT_UPLOAD_COLOR, to be set with the app's own colour picker and
   // exported later. (Every optional column is like this: see fillFromInventoryRow.)
-  { field: "color", header: "color", aliases: ["colorvalue", "rgbcolor"], required: false },
+  { field: "color", header: "color", aliases: ["colorvalue", "rgbcolor", "rgb", "hex"], required: false },
   // Optional, so every file written before sizes existed still loads — its
   // matched rows keep their sizes, and its new colours come in as the default
   // form factor.
@@ -307,6 +307,11 @@ interface ParsedRow {
   explicitInventoryNumber?: number;
   /** The row's GDCID in its standard form, if it held a usable one. */
   gdcid?: string;
+  /**
+   * What the GDCID column held, if it wasn't a GDCID at all. Reported once the
+   * row's GDCID is settled, since only then is it known what was used instead.
+   */
+  unusableGdcid?: string;
 }
 
 /**
@@ -466,7 +471,7 @@ export function parseInventoryCsv(
       unusableValues,
       writtenShortcut,
       explicitInventoryNumber: parseExplicitId(cellFor("id"), repair),
-      gdcid: parseGdcid(cellFor("gdcid"), repair),
+      ...readGdcidCell(cellFor("gdcid")),
     });
   }
 
@@ -837,6 +842,14 @@ function resolveGdcids(
 
   // First, the GDCIDs written in the file, in file order.
   parsedRows.forEach((parsed, rowIndex) => {
+    // Something written that isn't a GDCID at all. The row goes on to be
+    // treated as having none, so a matched colour keeps its own below.
+    if (parsed.unusableGdcid !== undefined) {
+      givenUpReasons[rowIndex] =
+        `The identifier "${truncateForMessage(parsed.unusableGdcid)}" in this row couldn't be used, ` +
+        `because a GDCID is GDC followed by letters and digits.`;
+      return;
+    }
     const writtenGdcid = parsed.gdcid;
     if (writtenGdcid === undefined) return;
     if (isAlteredDefaultFor(rowIndex, writtenGdcid)) {
@@ -1162,19 +1175,19 @@ function parseExplicitId(raw: string, repair: (message: string) => void): number
 }
 
 /**
- * A GDCID column's value in its standard form, or undefined for a blank cell or
- * one that isn't a GDCID. The second is reported, and the row is given a new
- * GDCID later, since a row is never worth losing over its id.
+ * A GDCID column's value: `gdcid` in its standard form, or `unusableGdcid`, the
+ * text as written, for a value that isn't a GDCID. Neither for a blank cell.
+ *
+ * A value that isn't a GDCID is not reported here, because what the row gets
+ * instead isn't known yet: a matched colour keeps its own GDCID, and a new one
+ * is given a new GDCID. resolveGdcids reports it once that is settled. Either
+ * way the row is kept, since a row is never worth losing over its id.
  */
-function parseGdcid(raw: string, repair: (message: string) => void): string | undefined {
+function readGdcidCell(raw: string): Pick<ParsedRow, "gdcid" | "unusableGdcid"> {
   const written = raw.trim();
-  if (written === "") return undefined;
+  if (written === "") return {};
   const gdcid = normalizeGdcid(written);
-  if (gdcid === null) {
-    repair(`GDCID "${truncateForMessage(written)}" doesn't start with GDC, so a new one was given`);
-    return undefined;
-  }
-  return gdcid;
+  return gdcid === null ? { unusableGdcid: written } : { gdcid };
 }
 
 /** Keeps a quoted value out of a message from running away with the dialog. */

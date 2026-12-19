@@ -2,10 +2,11 @@
 
 # Domino Inventory
 
-The inventory is the list of domino colors you build with. It has two tabs: **My Dominoes**, the
-colors you own, and **Other Dominoes**, colors you don't (see below). Every color you can paint with
-in [Coloring Dominoes](domino-coloring), and every color an [image mapping](image-mapping) is
-allowed to choose from, comes from these lists.
+The inventory is the list of domino colors you build with. It has two tabs:
+- **My Dominoes**, the colors you own, and
+- **Other Dominoes**, colors you don't (see below). 
+
+Every color you can paint with in [Coloring Dominoes](domino-coloring), and every color an [image mapping](image-mapping) is allowed to choose from, comes from these lists.
 
 A fresh inventory starts with eleven common colors so there is something to build with right away.
 Change them, delete them, or replace the whole list with your own.
@@ -15,14 +16,20 @@ Change them, delete them, or replace the whole list with your own.
 Each row is one kind of domino you own.
 
 - **Available** — how many you have
+    -  Note:  You can use as many dominoes of any color as you like in your builds.
+    -  "Available" will be used in the future to identify colors which are in short supply.
 - **Color Name** — what you call it
 - **Color** — the swatch itself; click it to open the color picker, or type the color's six-digit
   hex value beside it, with or without the "#"
 - **Size** — which kind of domino it is: Pro, Centennial, Lion, K-Plank, Plank, Mini or Micro.
-  Each size has its own measurements. A color belongs to one size, so if you own red dominoes in
-  two sizes, that is two rows. Once a build uses a color, its size can't be changed (hover over it
-  to see which builds use it); duplicate the row to use the color with a different size domino.
+    - Each size has its own measurements. 
+    - A color belongs to one size, so if you own red dominoes in
+  two sizes, that is two rows. 
+    - Once a build uses a color, its size can't be changed (hover over it
+  to see which builds use it) 
+    - Duplicate the row to use the color with a different size domino.
 - **Material / Finish / Brand** — what the dominoes are
+    - This is just for managing your inventory; these values do not affect the build
 - **Shortcut** — up to 3 characters for picking this color from the keyboard. See below.
 - **Notes** — anything you want to remember about them
 
@@ -32,44 +39,33 @@ Click a column heading to sort by it, and click the same heading again to revers
 Sorting by **Color** walks the color wheel — blacks, whites and greys first, then the colors in
 rainbow order — which is usually a better way to find a color than its name.
 
-## Which colors a build uses
+## Active and inactive colors
 
-The inventory doesn't decide which of its colors you paint with: each build does. A build has its
-own set of **active** colors, chosen in the color swatches while [coloring dominoes](domino-coloring),
-so two builds made from the same collection can offer different colors.
+Every build maintains its own set of **active** colors, chosen in the color swatches while [coloring dominoes](domino-coloring). Use this if you want to only build with selected colors.
 
-A new build starts with every color in My Dominoes active. A color you add to the inventory later
-is not active in the builds you already have, until you make it active there.
+You can choose which colors are active or inactive while coloring dominoes. New colors added to an inventory automatically start out as "inactive" for existing builds.
 
 ## Shortcuts
 
-While editing domino colors you can type a color's shortcut instead of hunting for its swatch. A
-shortcut is up to 3 letters or digits, and no two colors should share one — if they do, neither can
-be reached by typing.
+Shortcuts provide a quick way to select a color from the keyboard. They can be from one to three letters or digits.
 
-Colors that arrive from an uploaded file without a shortcut are given a unique one automatically.
+Colors that arrive from an uploaded inventory file without a shortcut are given a unique one automatically.
+
+Note that they should all be unique.
 
 ## Adding and deleting colors
 
 Use **New** to add a color. It arrives at the top of the list, in grey, called "New Color", and
-stays at the top however you sort until you rename it — so a new row never hides from you.
+stays there until you rename it.
 
-To **duplicate** colors, tick their checkboxes and press the copy button. Each copy appears just
-below its original with the same name, color and details, but no shortcut and none available. That
-is how you get a color in a second size: duplicate it, then change the copy's Size.
+To **duplicate** colors, tick their checkboxes and press the "duplicate" button. This is a good way to get the same color but for a different size domino (for example, if you have both mini and pro dominoes of the same color).
 
-To delete, tick the checkbox on each row you want gone and press the trash-can button. The colors
-move to the **Other Dominoes** tab, where you can restore them — with their counts — or delete them
-for good (see below).
+To **delete**, tick the checkbox on each row you want gone and press the trash-can button. 
+-  Deleted colors move to the **Other Dominoes** tab, where you can restore them — with their counts — or delete them for good (see below).
 
 ## Changing a color changes your build
 
-The dominoes on your build plane refer to this list rather than keeping their own copy of a color,
-so **editing a color** — recoloring "Red" to a different red — immediately recolors every domino
-already painted with it, in every build.
-
-This is usually what you want: it means you can adjust a color late in a design and see the whole
-build follow.
+**Editing a color** in the inventory will automatically change the color in all the builds that use that color. This is because builds refer back to the inventory for all their colors; they do not keep their own.
 
 ## Other Dominoes
 
@@ -82,62 +78,113 @@ The **Other Dominoes** tab holds colors you build with but don't own. A color la
 
 A color in Other Dominoes:
 
-- keeps working in your builds, where its swatch is marked with a yellow **OD**, and its name on a
-  printed [build plan](build-plans) is followed by "(Other)". Its swatch menu's **Select** finds
-  every domino using it, and clicking another swatch repaints them.
-- is listed with the builds that use it. From there you can:
-  - **Restore** it, putting it back in My Dominoes with the count it had;
-  - **Replace in Builds…** — choose a color you own of the same size, and every domino of this
-    color, in every build, is repainted with it. This cannot be undone. The color itself stays in
-    Other Dominoes;
-  - **delete it for good** with its trash can, once no build uses it.
+- keeps working in your builds and will be printed in build plans
+  - Its swatch is marked with a yellow **OD** for "Other Domino"
+- shows what builds use that color (if any)
+- **Restore** will put it back in My Dominoes with the count it had
+- **Replace in Builds…** will automatically repaint all builds with a different color of your choosing
+  - Note that this cannot be undone
+- **delete** (with the trash can icon) will remove it for good
+  - This is only available if it's not currently used in any build
 
-Nothing leaves Other Dominoes by itself: it stays until you restore it or delete it.
+Note that a color in Other Dominoes can move back to My Dominoes if it matches a color in an uploaded inventory.
 
 ## Upload and download
 
-A list of a few hundred colors is easier to maintain in your own spreadsheet, so the inventory can be saved to
-a file and read back.
+You can upload or download the colors in the inventory to a CSV file.
 
-- **Download CSV** writes My Dominoes in the order you are looking at it. Other Dominoes are left
-  out.
-- **Upload CSV** **replaces the whole Domino Designer inventory.** Before anything changes, a dialog tells you what the file would do — how many colors are arriving, how many keep their identity, and anything it had to skip or repair. Nothing happens until you agree, and it cannot be undone afterwards.
+- **Download CSV** writes My Dominoes to the CSV.
+    - Note that Other Dominoes are left out.
+- **Upload CSV** rewrites **the whole inventory** with the uploaded colors.
+    - You will be given information about the upload and an opportunity to confirm it before your inventory is touched.
 
-A color that keeps its identity keeps its dominoes: they stay painted. A row keeps a color's
-identity when its **id** names that color and the row agrees with it — the same size, and the same
-GDCID, or failing that the same name or a very similar color. Otherwise the row is matched by its
-GDCID, then its name, then its exact color, and the dialog says why. **An upload never changes a
-color's size**: a row is only matched to a color of the same size. A color of yours that isn't in
-the file moves to Other Dominoes rather than being lost, and a row matching a color in Other
-Dominoes brings it back to My Dominoes. The dialog lists both before you agree.
+### The format of the CSV file
 
-**A blank cell keeps what you had.** When a row matches one of your colors, any cell left blank —
-or any column missing from the file — keeps that color's existing value, so a file holding just
-names and counts updates only the counts. A value written in the file always wins. (This also
-means a file can't blank a field, such as clearing a color's notes; do that in the table.)
+A CSV file is a "comma-separated values" file, which is a common output from spreadsheet programs.
 
-**Keep the id and GDCID columns.** They are what match a row to your color reliably. A file
-without them is matched by name and color only, and a color you renamed in your spreadsheet may
-be matched to the wrong color, or to none; the dialog warns you when that happens. The safest
-way to edit your inventory in a spreadsheet is to download it first, make your changes in that
-file, and upload it again.
+The CSV you upload:
+-  Should have a header row naming as many of the following columns as possible:
+    - id, gdcid, available, color name, color, size, material, finish, brand, shortcut, notes
+    - See below for how to specify the data for each column
+-  Must have, at a minimum, the "color name" (or "name") column
+    -  Defaults are provided for all other columns if they don't exist
+-  Blank rows are automatically skipped
+-  Blank or unknown columns are automatically skipped
 
-A **GDCID** names one exact kind of domino — its color, size, material, finish and brand
-together. Never copy one onto another row; for a new color, leave it blank and one is made up.
+### Matching Dominoes
 
-You do not have to write the file yourself from scratch. Only the name and the count are required,
-column headings are matched loosely, and a new color with no color value comes in a default gray,
-ready for you to pick its color in the app. A file with no **Size** column, such as one saved
-before sizes existed, brings each new color in as Pro; colors you already have keep their sizes.
-An **Active** column, from a file saved before each build chose its own colors, is ignored.
+When a new inventory is uploaded, the program will do everything in its power to match uploaded colors with the domino colors used in your builds. This is to ensure your builds stay the same, as much as possible.
 
-## Counts are not enforced
+Specifically, an uploaded color is matched to a build color when:
+1. The local "id" or the Global Domino Color ID (the GDCID) matches (see below)
+2. The name matches
+3. The color matches
 
-Nothing stops you designing a build that needs more dominoes than you own. **Available** is there
-for your own planning, and the legend on a printed [build plan](build-plans) tells you how many of
-each color the design actually needs.
+Note:  Domino Designer will only match colors that are **the same size**. It will never match a "mini" sized domino to a "pro" domino, for example.
 
-NOTE:  This is one of the things which will likely change in the future.
+Other notes:
+-  If there's a match, any missing data in the uploaded CSV will be copied from the existing inventory entry
+-  Build colors that are not matched to any uploaded color are automatically moved to "Other Dominoes"
+
+### The importance of identifiers
+
+Every inventory color maintains two identifiers:
+- **id** - This is the ID for the color used by the builds
+- **GDCID** - The "Global Domino Color ID" which should be unique for all domino colors everywhere
+    -  This keeps colors unique when people share builds via import/export
+
+Identifier matching is the safest sort of matching when uploading new inventories using a CSV file. Therefore, we *strongly recommend* copying these identifiers into your spreadsheet.
+
+You can see what identifiers a color has by first downloading a CSV of the inventory.
+
+### Allowed values in the CSV for each column
+
+Column headings can be written in any mix of capitals, and spaces, hyphens and underscores in them
+are ignored, so "Color Name", "color_name" and "COLORNAME" all mean the same column.
+
+**Blank cells** and **unusable values** are filled with defaults or newly minted identifiers, where possible.
+
+- **id** — the color's number in your inventory, as a downloaded CSV writes it, e.g. `7`
+    - Copy it from a downloaded inventory or leave it blank for a new color.
+- **gdcid** (or "global domino color id") — `GDC` followed by letters and digits, e.g.
+  `GDCbq7r2x9m6pzs`, in capitals or not
+    - Copy it from a downloaded inventory or leave it blank for a new color.
+- **available** (or "count") — a whole number, 0 or more
+    - Commas and spaces are allowed, so `1,200` is fine
+    - Default: 0
+- **color name** (or "name") — can contain any text, up to 20 characters
+    - This is the one column a row can't do without: a row with no color name is skipped
+    - A longer name is shortened to fit
+- **color** (or "color value", "rgb color", "rgb", "hex") — a six-digit hex color, with or without the "#",
+  e.g. `#e80000` or `e80000`
+    - The three-digit short form works too: `#f0c` means `#ff00cc`
+    - Default: grey
+- **size** (or "form factor") — Pro, Centennial, Lion, K-Plank, Plank, Mini or Micro
+    - Also see "special rules" below.
+    - Default: Pro
+- **material** — Plastic, Wood or Other
+    - Also see "special rules" below.
+    - Default: Plastic, or Other for a value that isn't known
+- **finish** — Standard, Clear, Translucent, Metallic, Storm or Other
+    - Also see "special rules" below.
+    - Default: Standard, or Other for a value that isn't known
+- **brand** (or "manufacturer", "man", "mfg") — H5, Lamping, Don, Bulk, Greyhound, Lion, Dragon,
+  Centennial or Other
+    - Also see "special rules" below.
+    - Default: Other
+- **shortcut** — up to 3 letters or digits, e.g. `R` or `B2` (must be unique)
+    - Anything else in the cell (spaces, punctuation) is dropped, and letters become capitals
+    - Default or non-unique: one is made up from the color name
+- **notes** — any text, up to 100 characters
+    - Longer notes are truncated to fit
+
+**Special rules** for size, material, finish and brand:
+- Capitals, spaces and hyphens don't matter, so "K-Plank", "k plank" and "KPLANK" are all the same.
+- The beginning of a value is enough, as long as it fits only one choice: "Trans" means
+  Translucent and "Lamp" means Lamping.
+  - A beginning that fits more than one choice isn't guessed at. "Mi" could be Mini or Micro, so it is
+  listed in the upload report and treated like a blank cell.
+
 
 ---
 

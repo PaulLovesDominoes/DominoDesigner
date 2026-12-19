@@ -104,17 +104,20 @@ export default function DDObjectMenu({ ddObjectId, anchor, onClose, extraCommand
           <RiPencilLine size={16} />
           Properties
         </button>
-        <button
-          className={styles.item}
-          role="menuitem"
-          // The build plane is the root of the hierarchy — there is nothing to
-          // hold its children, so it cannot be deleted.
-          disabled={ddObjectId === rootId}
-          onClick={run(() => removeDDObject(ddObjectId))}
-        >
-          <RiDeleteBinLine size={16} />
-          Delete
-        </button>
+        {/* The build plane is the root of the hierarchy — there is nothing to
+            hold its children, so it can never be deleted. Its menu is the
+            build's own (BuildHeader), so the item is left out there rather than
+            shown permanently greyed. */}
+        {ddObjectId !== rootId && (
+          <button
+            className={styles.item}
+            role="menuitem"
+            onClick={run(() => removeDDObject(ddObjectId))}
+          >
+            <RiDeleteBinLine size={16} />
+            Delete
+          </button>
+        )}
         {/* One item per registered build plan — this menu names none of them, so
             a third document is a folder plus a line in the registry. */}
         {canBuildPlan && <hr className={styles.separator} />}
