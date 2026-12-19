@@ -3,6 +3,7 @@ import type { DDObjectId } from "../object-types/base";
 import type { ReadonlyDominoColorsByCell } from "../dominoes/colorMemory";
 import { withoutHiddenColorId } from "../dominoes/object-model";
 import { ownedInventoryEntries, type InventoryEntry } from "../../domino-inventory/object-model";
+import { randomIdCharacters } from "../../utils/randomId";
 
 /**
  * Who and what a design is, as opposed to what is in it — the spec's
@@ -184,28 +185,18 @@ export function resolveActiveColorIds(
  */
 export const DESIGN_ID_PREFIX = "DD";
 
-// How many random characters follow the prefix. The longest the spec allows,
-// since the id is also what keeps an unlisted share link from being guessed.
+// How many random characters follow the prefix. Plenty to keep a browser's
+// builds apart; a future server, and unguessable share links, will need checks
+// and secrets of their own rather than relying on this length alone.
 export const DESIGN_ID_LENGTH = 12;
-const DESIGN_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
 /**
  * A new global id for a design: DESIGN_ID_PREFIX, then random lowercase
- * letters and digits.
- *
- * The random bytes come from `crypto.getRandomValues`, the browser's
- * cryptographic random number source, rather than `Math.random`, whose output
- * can be predicted. Each byte is mapped onto the alphabet with `%`, which
- * favours the first few characters very slightly (a byte's 256 values don't
- * divide evenly by the alphabet's length)
- * — far too little to matter for an id this long.
+ * characters chosen so the id can never spell a rude word (see
+ * utils/randomId.ts).
  */
 export function newDesignId(): string {
-  const bytes = new Uint8Array(DESIGN_ID_LENGTH);
-  crypto.getRandomValues(bytes);
-  let id = DESIGN_ID_PREFIX;
-  for (const byte of bytes) id += DESIGN_ID_ALPHABET[byte % DESIGN_ID_ALPHABET.length];
-  return id;
+  return DESIGN_ID_PREFIX + randomIdCharacters(DESIGN_ID_LENGTH);
 }
 
 /**

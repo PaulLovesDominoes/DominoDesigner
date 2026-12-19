@@ -11,6 +11,7 @@ import {
   getFormFactorLabel,
   type FormFactorId,
 } from "../form-factors/registry";
+import { randomIdCharacters } from "../utils/randomId";
 
 // ---- Material, finish and brand ----
 //
@@ -309,31 +310,25 @@ export function createSeedInventory(): InventoryEntry[] {
 
 const GDCID_PREFIX = "GDC";
 /**
- * Random characters in a new GDCID. Long enough that ids made independently by
- * every builder can share one future registry without two ever colliding; a
- * handful fewer would start colliding once a few million colours existed.
+ * Random characters in a new GDCID. Far more than any one builder's inventory
+ * and imports could ever need to stay apart. A future shared registry,
+ * pooling every builder's colours, should still check a new GDCID against the
+ * ones it holds rather than rely on this length alone.
  */
 export const RANDOM_GDCID_LENGTH = 12;
-const GDCID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
 /** Longest GDCID accepted from a file — far beyond any this app makes. */
 const MAX_GDCID_LENGTH = 40;
+// Any letters and digits are accepted on reading, wider than the characters a
+// new GDCID is made from, so GDCIDs made before those narrowed still read.
 const GDCID_PATTERN = /^gdc[0-9a-z]+$/i;
 
-/** A brand-new GDCID, for a colour that has never had one. */
+/**
+ * A brand-new GDCID, for a colour that has never had one. Its random part is
+ * made from characters chosen so it can never spell a rude word (see
+ * utils/randomId.ts).
+ */
 export function newGdcid(): string {
-  // Bytes from the browser's secure random source, each turned into one
-  // character. A byte at or above the largest multiple of the alphabet's
-  // length is thrown away and redrawn, so every character is equally likely.
-  const usableBelow = 256 - (256 % GDCID_ALPHABET.length);
-  let random = "";
-  while (random.length < RANDOM_GDCID_LENGTH) {
-    for (const byte of crypto.getRandomValues(new Uint8Array(RANDOM_GDCID_LENGTH))) {
-      if (byte < usableBelow && random.length < RANDOM_GDCID_LENGTH) {
-        random += GDCID_ALPHABET[byte % GDCID_ALPHABET.length];
-      }
-    }
-  }
-  return GDCID_PREFIX + random;
+  return GDCID_PREFIX + randomIdCharacters(RANDOM_GDCID_LENGTH);
 }
 
 /**

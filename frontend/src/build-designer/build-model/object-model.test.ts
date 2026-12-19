@@ -5,6 +5,7 @@ import { HIDDEN_COLOR_FLAG } from "../dominoes/object-model";
 import { createDDObject, getDominoColorStorage } from "../object-types/registry";
 import type { FieldElementDDObject } from "../object-types/fieldElement/object-model";
 import { createSeedInventory } from "../../domino-inventory/object-model";
+import { RANDOM_ID_ALPHABET } from "../../utils/randomId";
 import {
   activeColorIdsForImport,
   colorIdsOnCurrentDominoes,
@@ -12,13 +13,14 @@ import {
   createEmptyBuildModel,
   DESIGN_ID_LENGTH,
   newDesignId,
+  nextDDObjectNumberFor,
   resolveActiveColorIds,
   withDesignIdPrefix,
 } from "./object-model";
 
 describe("design ids", () => {
-  it("are DD and then random lowercase letters and digits", () => {
-    expect(newDesignId()).toMatch(new RegExp(`^DD[a-z0-9]{${DESIGN_ID_LENGTH}}$`));
+  it("are DD and then random characters from the shared random id alphabet", () => {
+    expect(newDesignId()).toMatch(new RegExp(`^DD[${RANDOM_ID_ALPHABET}]{${DESIGN_ID_LENGTH}}$`));
   });
 
   it("get the prefix when read without it, even one starting with a lowercase dd", () => {
@@ -28,6 +30,34 @@ describe("design ids", () => {
 
   it("are left alone when they already have it", () => {
     expect(withDesignIdPrefix("DDk3v9x0q2m7ab")).toBe("DDk3v9x0q2m7ab");
+  });
+
+  it("don't repeat", () => {
+    const ids = new Set(Array.from({ length: 1000 }, () => newDesignId()));
+    expect(ids.size).toBe(1000);
+  });
+});
+
+describe("nextDDObjectNumberFor", () => {
+  /** Elements under the given ids; only the ids matter here. */
+  const elementsWithIds = (...ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [id, createDDObject("fieldElement", id)]));
+
+  it("is one past the highest element number, whatever order the ids come in", () => {
+    expect(nextDDObjectNumberFor(elementsWithIds("DDO-1", "DDO-12", "DDO-3"))).toBe(13);
+  });
+
+  it("compares the numbers as numbers, not as text", () => {
+    // As text, "DDO-9" would sort after "DDO-10".
+    expect(nextDDObjectNumberFor(elementsWithIds("DDO-9", "DDO-10"))).toBe(11);
+  });
+
+  it("ignores ids not in the DDO-n form", () => {
+    expect(nextDDObjectNumberFor(elementsWithIds("DDO-2", "DDO-x", "IMG-50", "DDO-7a"))).toBe(3);
+  });
+
+  it("is 1 for a build with no elements", () => {
+    expect(nextDDObjectNumberFor({})).toBe(1);
   });
 });
 

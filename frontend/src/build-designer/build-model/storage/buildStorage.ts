@@ -59,16 +59,6 @@ export async function storedBuildExists(designId: string): Promise<boolean> {
   return (await database.getKey("builds", designId)) !== undefined;
 }
 
-/**
- * The same build under a new id if this one is already stored, so that saving
- * it adds a copy rather than overwriting the stored one — for a file exported
- * from here and imported again.
- */
-export async function withUnusedDesignId(buildModel: BuildModel): Promise<BuildModel> {
-  if (!(await storedBuildExists(buildModel.description.id))) return buildModel;
-  return { ...buildModel, description: { ...buildModel.description, id: newDesignId() } };
-}
-
 /** Every stored build's own record, most recently changed first — enough to list them. */
 export async function listStoredBuilds(): Promise<BuildRecord[]> {
   const database = getDatabase();

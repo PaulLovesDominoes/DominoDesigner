@@ -8,8 +8,8 @@ import { downloadFile } from "../../../utils/download";
 import { pickFile } from "../../../utils/pickFile";
 import type { DDObjectId } from "../../object-types/base";
 import { buildModelForElement, importedTopLevelIds, newBuildModelHolding } from "../elementSubtree";
-import { saveWholeBuild, withUnusedDesignId } from "../storage/buildStorage";
-import { resolveActiveColorIds, type BuildModel } from "../object-model";
+import { saveWholeBuild } from "../storage/buildStorage";
+import { newDesignId, resolveActiveColorIds, type BuildModel } from "../object-model";
 import { buildModelForExport, withOriginsFromFile } from "../elementOrigin";
 import { BuildFileError, type BuildModelInPaletteNumbers, type BuildModelJsonKind } from "./buildModelJson";
 import { writeBuildModelJson } from "./writeBuildModelJson";
@@ -158,12 +158,22 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
     // the import's own colors were added — or a color added to the inventory
     // later would wrongly be active in it too.
     //
+    // It gets a design id of its own, never the file's. The sender's copy keeps
+    // that id, and both copies go on to add elements numbered from the same
+    // counter, so sharing it would let two different elements carry the same
+    // design id and element id in their origins. (The origins already stamped
+    // above name the file's id, which is right: that is where they were made.)
+    //
     // Its last-changed time becomes now, so it shows on Home as just changed
     // and at the top of the list, rather than with whenever the sender last
     // edited it. When it was created stays as the file says.
     const newBuild = {
       ...newBuildWithAnyActiveColors,
-      description: { ...newBuildWithAnyActiveColors.description, updated: new Date().toISOString() },
+      description: {
+        ...newBuildWithAnyActiveColors.description,
+        id: newDesignId(),
+        updated: new Date().toISOString(),
+      },
       activeColorIds: resolveActiveColorIds(
         newBuildWithAnyActiveColors.activeColorIds,
         useStore.getState().inventoryEntries,
@@ -176,7 +186,7 @@ export function useBuildModelFile(destination: ImportDestination, onNewBuildSave
       return;
     }
     try {
-      await saveWholeBuild(await withUnusedDesignId(newBuild));
+      await saveWholeBuild(newBuild);
       onNewBuildSaved?.();
     } catch (error) {
       if (!isStorageFullError(error)) console.error("Couldn't store the imported build.", error);

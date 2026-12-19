@@ -97,6 +97,15 @@ describe("the inventory CSV's id column", () => {
     expect(farShade.entries[0].inventoryNumber).not.toBe(red.inventoryNumber);
   });
 
+  it("numbers a new color past every number ever given, not just those still in the inventory", () => {
+    // The counter stands above every entry once the highest-numbered color has
+    // been deleted for good; that number must never come back.
+    const counterAboveEveryEntry = next + 10;
+    const result = parseInventoryCsv("color name,available,color\nSky,5,#88ccff\n", defaults, counterAboveEveryEntry);
+    expect(result.entries[0].inventoryNumber).toBe(counterAboveEveryEntry);
+    expect(result.nextInventoryNumber).toBe(counterAboveEveryEntry + 1);
+  });
+
   it("doesn't trust an id that names no color in the inventory, and says so", () => {
     const result = parse("id,color name,available\n900,Sky,5\n");
     expect(result.entries[0].inventoryNumber).not.toBe(900);

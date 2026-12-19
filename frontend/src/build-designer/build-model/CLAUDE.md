@@ -103,8 +103,10 @@ exists whether or not the Build Designer is on screen.
 
 **Where an import lands depends only on where it was started** — `useBuildModelFile`'s
 `destination`. On Home (`"newBuild"`) it is always stored as a new build, never overwriting one: a
-build file keeps its contents under a fresh id if its own is taken, and an element file becomes a
-new build holding it, named after the element (`newBuildModelHolding`). In the designer
+build file's contents are stored under a new design id, never the file's, and an element file
+becomes a new build holding it, named after the element (`newBuildModelHolding`). The new id is
+what keeps an origin's design id and element id naming one element: the sender's copy keeps the
+file's id and numbers its new elements from the same counter as the imported copy. In the designer
 (`"currentBuild"`) it always adds, whichever kind of file it is.
 
 `addElementsToBuild` is that add. It is the opposite of a load in every way that matters: it keeps

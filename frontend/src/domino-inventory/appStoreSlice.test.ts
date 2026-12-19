@@ -68,6 +68,26 @@ describe("My Dominoes and Other Dominoes", () => {
     expect(inventorySelectedIds).toEqual({});
   });
 
+  // A stored build names its colors by inventory number, so a number handed
+  // out a second time would repaint every domino that held the first color.
+  it("never gives a deleted color's number to a new color", () => {
+    // 3 is the highest number, and the counter stands just past it.
+    useStore.getState().deleteOtherDominoes([3]);
+    useStore.getState().addInventoryEntry();
+    expect(useStore.getState().inventoryEntries[0].inventoryNumber).toBe(4);
+
+    useStore.getState().duplicateInventoryEntries([1]);
+    expect(entryNumbered(5)).toBeDefined();
+    expect(useStore.getState().nextInventoryNumber).toBe(6);
+  });
+
+  it("never lets an import's colors move the counter back", () => {
+    // An import numbers its new colors from the counter it read, so a lower
+    // value arriving with them leaves the counter where it was.
+    useStore.getState().addInventoryEntries([makeInventoryEntry(4)], 2);
+    expect(useStore.getState().nextInventoryNumber).toBe(4);
+  });
+
   it("deletes only the named colors, and only from Other Dominoes", () => {
     useStore.getState().deleteOtherDominoes([1, 3]);
     expect(entryNumbered(3)).toBeUndefined();

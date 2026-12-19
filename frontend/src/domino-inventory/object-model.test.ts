@@ -10,6 +10,7 @@ import {
   RANDOM_GDCID_LENGTH,
   withDefaultGdcidChecked,
 } from "./object-model";
+import { RANDOM_ID_ALPHABET } from "../utils/randomId";
 
 describe("newGdcid", () => {
   it("makes a GDCID in the standard form, different every time", () => {
@@ -20,7 +21,7 @@ describe("newGdcid", () => {
     // A Set keeps only distinct values, so none were lost means none repeated.
     expect(made.size).toBe(testCount);
     for (const gdcid of made) {
-      expect(gdcid).toMatch(new RegExp(`^GDC[0-9a-z]{${RANDOM_GDCID_LENGTH}}$`));
+      expect(gdcid).toMatch(new RegExp(`^GDC[${RANDOM_ID_ALPHABET}]{${RANDOM_GDCID_LENGTH}}$`));
       expect(normalizeGdcid(gdcid)).toBe(gdcid);
     }
   });
