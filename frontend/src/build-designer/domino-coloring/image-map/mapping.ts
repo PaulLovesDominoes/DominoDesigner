@@ -8,7 +8,12 @@ import type { ImageAsset } from "./assetStore";
 import { dominoFootprintHalfExtents } from "../../dominoes/footprint";
 import { imageOriginFor, imageWorldRect, type DominoImageMap } from "./object-model";
 import type { AnyPatchSampleDefinition } from "./patch-sample/base";
-import { resolvePatchBounds } from "./patch-sample/patchBounds";
+import {
+  resolvePatchBounds,
+  resolveTurnedPatchBounds,
+  type PatchBounds,
+} from "./patch-sample/patchBounds";
+import { footprintBounds, footprintCorners, footprintTouchesRect } from "../../../utils/orientedRect";
 
 /**
  * Turning a picture into domino colors.
@@ -168,6 +173,10 @@ export function createColorMappingJob(
   const pixelsPerMmX = pixels.width / rect.width;
   const pixelsPerMmY = pixels.height / rect.height;
   const rectTop = rect.y + rect.height;
+  // The picture's rectangle on the build plane, for the turned-domino reach test.
+  const pictureRect = { minX: rect.x, maxX: rect.x + rect.width, minY: rect.y, maxY: rectTop };
+  // A turned domino's corners, reused for every domino rather than allocated.
+  const cornerScratch = new Float64Array(8);
 
   const job: ColorMappingJob = {
     total: targets.length,
@@ -185,17 +194,39 @@ export function createColorMappingJob(
         if (i >= data.count) continue;
 
         // DominoData positions are relative to the element's position, which
-        // bounds.x/y is, so this puts the domino's centre on the build plane.
-        const centreX = bounds.x + data.positions[3 * i];
-        const centreY = bounds.y + data.positions[3 * i + 1];
+        // bounds.x/y is, so this puts the domino's center on the build plane.
+        const centerX = bounds.x + data.positions[3 * i];
+        const centerY = bounds.y + data.positions[3 * i + 1];
+        const directionX = data.directions[2 * i];
+        const directionY = data.directions[2 * i + 1];
 
-        const patch = resolvePatchBounds(
-          pixels,
-          (centreX - half.left - rect.x) * pixelsPerMmX,
-          (rectTop - (centreY + half.up)) * pixelsPerMmY,
-          (centreX + half.right - rect.x) * pixelsPerMmX,
-          (rectTop - (centreY - half.down)) * pixelsPerMmY,
-        );
+        let patch: PatchBounds | null;
+        if (directionX === 0 || directionY === 0) {
+          // Square to the axes (every field's domino): the footprint is its own
+          // bounds, and the patch is the whole rectangle of pixels under it.
+          const footprint = footprintBounds(centerX, centerY, directionX, directionY, half);
+          patch = resolvePatchBounds(
+            pixels,
+            (footprint.minX - rect.x) * pixelsPerMmX,
+            (rectTop - footprint.maxY) * pixelsPerMmY,
+            (footprint.maxX - rect.x) * pixelsPerMmX,
+            (rectTop - footprint.minY) * pixelsPerMmY,
+          );
+        } else {
+          // Turned at an angle: only the pixels inside the turned footprint,
+          // so neighbours don't bleed in. The same reach test as coverage.ts
+          // first, so the run and the panel's count agree about it.
+          if (!footprintTouchesRect(centerX, centerY, directionX, directionY, half, pictureRect)) {
+            continue;
+          }
+          footprintCorners(centerX, centerY, directionX, directionY, half, cornerScratch);
+          // Build-plane mm into picture pixels, each corner in turn.
+          for (let corner = 0; corner < 4; corner++) {
+            cornerScratch[2 * corner] = (cornerScratch[2 * corner] - rect.x) * pixelsPerMmX;
+            cornerScratch[2 * corner + 1] = (rectTop - cornerScratch[2 * corner + 1]) * pixelsPerMmY;
+          }
+          patch = resolveTurnedPatchBounds(pixels, cornerScratch);
+        }
         if (!patch) continue;
 
         const sample = patchSample.sample(pixels, patch);

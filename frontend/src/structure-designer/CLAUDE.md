@@ -314,7 +314,7 @@ Decisions here that a fresh session would plausibly undo:
   them and one tool are chosen at the same time.
 - **Every orientation is one line of the same table.** `DOMINO_ORIENTATIONS` holds only the box's
   size along (u, v, w), where u runs from one attachment point to the other, v is u turned a
-  quarter-turn, and w is up. The span between the attachment points, the offset to the box's centre,
+  quarter-turn, and w is up. The span between the attachment points, the offset to the box's center,
   and how tall it stands are all derived from those three numbers.
 - **Escape belongs to the tools, not to the screen's keydown handler.** Only the tool running a drag
   knows whether there is one to abandon first, so `structureToolForKey` answers to single letters

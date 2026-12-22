@@ -126,6 +126,7 @@ Once a domino is selected, you can use the arrow keys:
 
 -  **{{shift}}-arrow** extends or shrinks the selection in the specified direction
     -  Note:  This only works reliably for single dominoes or a simple rectangular selection
+    -  On a [circle field](circle-fields) it selects the box between the two corner dominoes
 
 ### Selecting dominoes by region or shape
 
@@ -285,6 +286,7 @@ There is a toolbar button (it looks like two arrows facing away from each other)
 -  This makes it easier to select and color dominoes in domino coloring mode
 -  It does not actually change the size of the dominoes in the build
 -  Click it again to return to normal domino size
+-  It is not available for circle fields
 
 ### Undo / Redo
 

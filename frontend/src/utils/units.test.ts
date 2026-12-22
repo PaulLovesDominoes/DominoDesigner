@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatArea, formatLength, toMm } from "./units";
+import { formatArea, formatLength, inchesAndFraction, toMm } from "./units";
 
 describe("formatLength", () => {
   it("writes metres to the centimetre, always with two decimals", () => {
@@ -34,6 +34,14 @@ describe("formatLength", () => {
 
   it("carries a length a hair under a whole foot up to the next foot", () => {
     expect(formatLength(toMm(8, "ft") - 0.5, "ft")).toBe(`8' 0"`);
+  });
+});
+
+describe("inchesAndFraction", () => {
+  it("writes inches and eighths with no inch mark", () => {
+    expect(inchesAndFraction(toMm(17.375, "in"))).toBe("17 3/8");
+    expect(inchesAndFraction(toMm(4, "in"))).toBe("4");
+    expect(inchesAndFraction(toMm(0.5, "in"))).toBe("1/2");
   });
 });
 

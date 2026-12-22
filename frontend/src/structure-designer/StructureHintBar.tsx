@@ -51,7 +51,7 @@ export default function StructureHintBar() {
 
   return (
     // The id is how StructureOperationDialog measures this bar's height when it
-    // centres itself over the canvas area. The height is content-driven rather
+    // centers itself over the canvas area. The height is content-driven rather
     // than a CSS variable, so there is nothing else to read it from.
     <div id="structure-hint-bar" className={styles.bar} role="status">
       <ToolIcon size={20} className={styles.setting} />

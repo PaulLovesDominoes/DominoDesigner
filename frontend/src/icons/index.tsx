@@ -32,7 +32,7 @@ import { createSvgIcon, paddedViewBox } from "./createSvgIcon";
  * **The two numbers must match the `width` and `height` on the first line of
  * that `.svg`, and nothing checks that for you.** TypeScript cannot see inside
  * the file and the build will pass happily either way; the symptom is only that
- * the drawing sits slightly off-centre or at the wrong size next to its
+ * the drawing sits slightly off-center or at the wrong size next to its
  * neighbours. PowerPoint recalculates those numbers from the shape's bounding
  * box, so nudging a curve outward by a hair is enough to change them — worth a
  * glance at line 1 after every re-export.
@@ -43,7 +43,7 @@ import { createSvgIcon, paddedViewBox } from "./createSvgIcon";
  * take it as licence to add barrels elsewhere.
  */
 
-/** A ring with a radius drawn from its centre to the rim: press at the centre, drag out to the edge. */
+/** A ring with a radius drawn from its center to the rim: press at the center, drag out to the edge. */
 export const CircleSelectIcon = createSvgIcon(CircleSelectSvg, paddedViewBox(826, 826));
 
 /** A ring with a diameter drawn across it: drag from one side straight through to the other. */
@@ -137,8 +137,8 @@ export const QuillNibIcon = createSvgIcon(QuillNibSvg, paddedViewBox(824, 824));
  * at 20px the nib would grow only 1 : 1.74 : 2.12 rather than 1 : 2.38 : 3.41
  * while the shared droplet visibly *shrank* (12.3 -> 9.0 -> 7.6px) — partly
  * inverting the very cue these icons exist to give. And a shared box that
- * *centred* each drawing would fix the scale but move the droplet, since the
- * droplet sits at the drawing's origin rather than its centre. Only one
+ * *centered* each drawing would fix the scale but move the droplet, since the
+ * droplet sits at the drawing's origin rather than its center. Only one
  * identical viewBox string holds it still.
  *
  * The nibs are indicative, not to scale: drawn at the true millimetre ratios

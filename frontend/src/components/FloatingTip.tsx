@@ -16,7 +16,7 @@ interface Props {
 /**
  * Hover text that floats free of whatever clips its owner — the sidebar, chiefly,
  * whose overflow makes it a clip box on both axes (see FloatingTip.module.css).
- * Positioned *below* its anchor and centred on it, flipping above and nudging
+ * Positioned *below* its anchor and centered on it, flipping above and nudging
  * sideways to stay on screen: the same measure-then-clamp pattern DDObjectMenu
  * uses, which is why the CSS `transform: translateX(-50%)` centring trick is
  * gone — percentages resolve against the viewport once `position` is fixed.

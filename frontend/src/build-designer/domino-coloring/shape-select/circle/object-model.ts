@@ -4,10 +4,10 @@ import type { ShapeSelectDefinition } from "../base";
 import CircleSelectPreview from "./preview";
 
 /**
- * A circle drag in parent-relative mm: the centre the drag started from, and
+ * A circle drag in parent-relative mm: the center the drag started from, and
  * the perimeter point the cursor is at.
  *
- * Two points rather than a centre and a radius so the hot path never takes a
+ * Two points rather than a center and a radius so the hot path never takes a
  * square root — the radius only ever exists squared, which is the form
  * `contains` wants and the only form it needs. The preview takes the one sqrt
  * it needs for its scale, once per frame rather than once per domino.
@@ -31,7 +31,7 @@ export const circleSelectDefinition: ShapeSelectDefinition<CircleSelectState> = 
   // this label is the button's tooltip and aria-label, and so the only place a
   // user learns which of the two they are pointing at.
   label: "Circle select (by radius)",
-  // A ring with a radius drawn out from its centre — the gesture itself, which
+  // A ring with a radius drawn out from its center — the gesture itself, which
   // says more than Remixicon's RiFocusLine did before it. See
   // icons/CircleSelectIcon.
   icon: CircleSelectIcon,
@@ -45,11 +45,11 @@ export const circleSelectDefinition: ShapeSelectDefinition<CircleSelectState> = 
         // selects the domino under it. Single-domino click and Ctrl+click both
         // work with this armed.
         //
-        // The centre snaps and the rim (below) never does. That is the whole
-        // fix for a lopsided circle: a centre left wherever the cursor landed
+        // The center snaps and the rim (below) never does. That is the whole
+        // fix for a lopsided circle: a center left wherever the cursor landed
         // sits at a different phase relative to the domino lattice on each
         // side, so the boundary cuts a different count left and right. Put the
-        // centre on a lattice point and the midpoints are symmetric about it,
+        // center on a lattice point and the midpoints are symmetric about it,
         // which makes the counts match at *any* radius — while the radius
         // itself stays continuous.
         const c = snapPoint(event.origin);
@@ -74,7 +74,7 @@ export const circleSelectDefinition: ShapeSelectDefinition<CircleSelectState> = 
     return dx * dx + dy * dy <= radiusSquared(s);
   },
 
-  // Centre and rim: the direct analogue of the rectangle band's press and
+  // center and rim: the direct analogue of the rectangle band's press and
   // release corners, so a following Shift+Arrow extends from where the drag
   // ended rather than from wherever the shape happens to be widest.
   controlPoints: (s) => ({

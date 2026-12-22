@@ -14,6 +14,7 @@ import {
 import type { DDObject } from "../build-designer/object-types/registry";
 import type { DDObjectId } from "../build-designer/object-types/base";
 import { describeElementOrigin } from "../build-designer/build-model/elementOrigin";
+import { countElementsEditTookOffPlane } from "../build-designer/build-model/elementsOnPlane";
 import { TextField } from "./PropertyFields";
 import styles from "./PropertiesDialog.module.css";
 
@@ -34,7 +35,7 @@ export default function PropertiesDialog() {
 
   if (!editingDDObjectId) return null;
 
-  // Keyed so each opening starts with a freshly centred, undragged dialog.
+  // Keyed so each opening starts with a freshly centered, undragged dialog.
   return <Dialog key={editingDDObjectId} ddObjectId={editingDDObjectId} />;
 }
 
@@ -45,9 +46,19 @@ interface Point {
 
 function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
   const ddObject = useStore((s) => s.ddObjects[ddObjectId]);
+  const rootId = useStore((s) => s.rootId);
   const updateDDObject = useStore((s) => s.updateDDObject);
   const saveProperties = useStore((s) => s.saveProperties);
   const cancelProperties = useStore((s) => s.cancelProperties);
+  // How many elements these edits have pushed off the build plane. While it
+  // isn't zero, Save is off: the canvas still previews the edit, so the user
+  // can see what went past the edge, and Cancel or a smaller value gets back.
+  // A number, so it is safe as a selector (a new object would re-render forever).
+  const elementsOffPlaneCount = useStore((s) =>
+    s.editingSnapshot
+      ? countElementsEditTookOffPlane(s.ddObjects, s.rootId, ddObjectId, s.editingSnapshot)
+      : 0,
+  );
 
   const dialogRef = useRef<HTMLDivElement>(null);
   // null until measured — see the centring effect below.
@@ -57,7 +68,7 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
     null,
   );
 
-  // Centre over the canvas area on first paint. Measuring in a layout effect
+  // center over the canvas area on first paint. Measuring in a layout effect
   // avoids duplicating the CSS sizing rule here, and runs before paint so the
   // dialog is never seen in the wrong place.
   useLayoutEffect(() => {
@@ -166,12 +177,23 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
           <Editor ddObject={ddObject} update={update} />
         </div>
 
+        {elementsOffPlaneCount > 0 && (
+          <p className={styles.problem} role="alert">
+            {ddObject.id === rootId
+              ? elementsOffPlaneCount === 1
+                ? "An element no longer fits on the build plane. Make the plane larger to save."
+                : `${elementsOffPlaneCount} elements no longer fit on the build plane. Make the plane larger to save.`
+              : "This element no longer fits on the build plane. Make it smaller, or move it away from the edge first, to save."}
+          </p>
+        )}
+
         {/* The action first and filled, then the way out — every dialog's
             order (see ModalDialog.tsx's ModalButton). */}
         <div className={styles.footer}>
           <button
             className={`${styles.button} ${styles.primary}`}
             onClick={saveProperties}
+            disabled={elementsOffPlaneCount > 0}
           >
             Save
           </button>

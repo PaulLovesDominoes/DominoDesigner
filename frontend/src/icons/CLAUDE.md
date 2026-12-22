@@ -18,7 +18,7 @@ turned out to say more than any stock icon anyway. `src/icons/` holds the ones d
   elsewhere.
 - **The two numbers passed to `paddedViewBox` must match the `width`/`height` on the first line of
   the `.svg`, and nothing checks it.** TypeScript cannot see inside the file and the build passes
-  either way; the only symptom is an icon sitting slightly off-centre or at the wrong size. This
+  either way; the only symptom is an icon sitting slightly off-center or at the wrong size. This
   has already drifted once. Re-check line 1 after every re-export.
 - **A *family* of icons whose relative sizes matter breaks that rule on purpose, and shares one
   viewBox.** The six paint-brush size glyphs (`PAINT_BRUSH_VIEW_BOX`) are all
@@ -26,8 +26,8 @@ turned out to say more than any stock icon anyway. `src/icons/` holds the ones d
   comment there says so because the next reader will otherwise "fix" it back. Two things make it
   necessary. Per-file boxes *normalise* the drawings, so the nib would grow far less than it should
   while the shared droplet in every one of them visibly **shrank** as the size went up, partly
-  inverting the cue. And a shared box that *centred* each drawing would fix the scale but move the
-  droplet, because these drawings are anchored at their origin rather than their centre — only one
+  inverting the cue. And a shared box that *centered* each drawing would fix the scale but move the
+  droplet, because these drawings are anchored at their origin rather than their center — only one
   identical viewBox string holds it still. The rule generalises: **the exception applies whenever
   several drawings must be compared to each other, and then all of them must share the box.**
   Note the glyphs are indicative, not to scale — drawn at the true millimetre ratios a Small nib

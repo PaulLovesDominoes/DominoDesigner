@@ -78,9 +78,9 @@ export default function DominoColoringButtons() {
           rather than toggles, so the aria-pressed ToolButton always emits would
           be wrong — the same reason Toolbar's undo/redo/zoom are raw. Neither
           needs a disabled state: the store actions no-op safely, inverting an
-          empty selection is meaningfully "select everything", and a field can't
-          have zero dominoes (createFromRegion rejects anything under one
-          row/column). */}
+          empty selection is meaningfully "select everything", and an element
+          can't have zero dominoes (its createByDrag and setBounds refuse a size
+          too small for any). */}
       <button
         className={styles.iconBtn}
         title={`Select all dominoes (${keyLabel("mod")}+A)`}

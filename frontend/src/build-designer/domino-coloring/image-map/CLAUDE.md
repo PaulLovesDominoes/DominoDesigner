@@ -93,7 +93,7 @@ reversing:
   isn't there.
 - **Reset Size** is the only way back from an edge grip, which stretches the picture out of shape
   (only a corner grip holds the proportions). It re-runs `coverPlacement` for the size and keeps the
-  picture's **centre**, not its stored `x`/`y` — that is the lower-left corner, so growing out of it
+  picture's **center**, not its stored `x`/`y` — that is the lower-left corner, so growing out of it
   would shift the picture across the field, and "reset the size" should move nothing. It records
   *after* applying, unlike the delete and replace paths, because the same picture is live on both
   sides (see `recordImageMapChange`). It also brings the picture on screen, as entering Resize and
@@ -219,7 +219,7 @@ Four implementation points worth not reversing:
   bits per channel (a step of 8) is coarse enough that a region's pixels land together despite JPEG
   noise and fine enough that two visibly different colours never share a bucket.
 - **They then re-average the winning bucket's own pixels** rather than returning the bucket's
-  centre. The buckets are for *counting*; quantising the answer to a step of 8 per channel is enough
+  center. The buckets are for *counting*; quantising the answer to a step of 8 per channel is enough
   to push a borderline domino onto the wrong inventory colour.
 - **The scratch tables are module-level and cleared by walking only the buckets used**, never
   reallocated and never wholly cleared. 32768 entries rebuilt or zeroed per domino would cost more
@@ -231,7 +231,7 @@ Four implementation points worth not reversing:
 - **`dominantMerged` exists because a fixed grid splits piles that land on its edges**, and that
   was a reported bug rather than a hypothetical: a stray domino or two in the middle of a flat band,
   landing somewhere different each time the picture was nudged. A region whose colour sits on a
-  boundary has its pixels halved between two buckets and a smaller, better-centred pile wins. It
+  boundary has its pixels halved between two buckets and a smaller, better-centered pile wins. It
   joins buckets that are **both occupied and adjacent** (all 26 neighbours, since brightness noise
   moves all three channels together) into groups and takes the heaviest group. Two properties make
   that safe where a blur would not be: an empty bucket never joins anything, so two piles with a gap
@@ -304,8 +304,11 @@ Four consequences, each load-bearing:
   until the picture is low-resolution relative to the field, since the decoder only ever downscales.
   At a couple of pixels per domino a patch is mostly its neighbours, which hurts the dominant
   samplers far more than the average.) Reading the whole patch rather than the single pixel at its
-  centre is what stops a detailed picture turning into speckle; *how* it is read is the patch-sample
-  registry's business, not this file's.
+  center is what stops a detailed picture turning into speckle; *how* it is read is the patch-sample
+  registry's business, not this file's. **A domino turned at an angle reads only the pixels whose
+  centers lie inside its turned footprint** (`resolveTurnedPatchBounds`, one run of pixels per row,
+  which every sampler walks through `rowFirstX`/`rowLastX`): the rectangle holding it would read a
+  corner of every neighbour. A domino square to the axes keeps the plain rectangle, unchanged.
 
 **How many dominoes a run will fill is told to the user up front**, because neither reason it can be
 zero is visible on the screen: a field of coloured dominoes looks perfectly mappable, and a picture

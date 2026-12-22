@@ -10,6 +10,8 @@
  * mutation discipline.
  */
 
+import { footprintBounds, type SideHalfExtents } from "../../utils/orientedRect";
+
 /**
  * How a domino sits. 0 = standing (upright, length runs +Z), 1 = sideways,
  * 2 = flat (lying on a broad face). Sideways and flat are unused this version —
@@ -36,6 +38,14 @@ export interface DominoData {
   positions: Float32Array;
   /** ORIENTATION per domino */
   orientations: Uint8Array;
+  /**
+   * stride 2: the direction each domino faces on the build plane, as a unit
+   * vector (x, y) along its thickness, which is the way a standing domino
+   * falls. (1, 0) is a domino that hasn't been turned: thickness along X, width
+   * along Y. Kept as a vector rather than an angle so drawing and hit-testing
+   * need no cos or sin per domino; utils/orientedRect.ts does the geometry.
+   */
+  directions: Float32Array;
   /**
    * A domino's assigned color, as the *inventoryNumber* of a domino-inventory
    * entry (InventoryEntry.inventoryNumber) — a live reference, not a baked-in RGB
@@ -91,48 +101,23 @@ export const withoutHiddenColorId = (colorId: number) =>
   isHiddenColorId(colorId) ? colorId - HIDDEN_COLOR_FLAG : colorId;
 
 /**
- * Allocate space for `count` dominoes: origin position, STANDING (0),
- * unpainted (colorId 0). Deliberately imposes NO layout — the parent element
- * writes the positions afterward.
+ * Allocate space for `count` dominoes: origin position, STANDING (0), not
+ * turned (direction (1, 0)), unpainted (colorId 0). Deliberately imposes NO
+ * layout — the parent element writes the positions afterward, and the
+ * directions too if its dominoes turn.
  */
 export function generateDominoes(count: number): DominoData {
+  const directions = new Float32Array(count * 2);
+  // Every direction's x starts at 1; its y is already 0.
+  for (let i = 0; i < count; i++) directions[2 * i] = 1;
   return {
     capacity: count,
     count,
     positions: new Float32Array(count * 3),
     orientations: new Uint8Array(count),
+    directions,
     colorIds: new Uint32Array(count), // zero-initialized = unpainted
   };
-}
-
-/** Axis-aligned footprint on the build plane, in mm, parent-relative. */
-export interface Extent {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/**
- * Bounding box of the dominoes' positions (parent-relative), or null if there
- * are none. Generic across parent element types — it reads the data, not any
- * grid parameters — so any element can derive a footprint from its dominoes.
- */
-export function extent(data: DominoData): Extent | null {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i < data.count; i++) {
-    const x = data.positions[3 * i];
-    const y = data.positions[3 * i + 1];
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-  if (minX === Infinity) return null;
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 /** A cardinal direction on the build plane, used by domino-coloring arrow-key navigation. */
@@ -143,13 +128,32 @@ export type Direction = "+x" | "-x" | "+y" | "-y";
 const DIRECTION_EPSILON = 1e-6;
 
 /**
- * The domino nearest `fromIndex` strictly in `direction` (parent-relative mm),
- * or undefined if none exists. Nearest on the primary axis, ties broken by
- * nearest on the other. For today's row/column field this is exactly "the
- * adjacent cell in that direction" — but it makes no grid assumption, reading
- * only positions, so a future non-grid layout (a spiral, concentric rings) gets
- * reasonable arrow-key stepping for free instead of needing its own navigation
- * logic.
+ * How close to exactly 45° off an arrow's direction a domino counts as on the
+ * diagonal, in mm. Coarser than DIRECTION_EPSILON because positions are stored
+ * as 32-bit floats, good only to a few hundred-thousandths of a millimetre at a
+ * circle field's sizes.
+ */
+const ON_DIAGONAL_TOLERANCE_MM = 1e-3;
+
+/**
+ * The domino an arrow key steps to from `fromIndex`, going `direction`
+ * (parent-relative mm), or undefined if there is none that way.
+ *
+ * Only dominoes less than 45° either side of the direction are considered, so
+ * the four arrows share the view out between them like the four quarters of
+ * an X, and one exactly on a diagonal belongs to neither arrow.
+ * Of those, the closest is chosen, and of two equally close, the one more
+ * nearly straight ahead.
+ *
+ * It reads only positions, so it makes no grid assumption. On a field it gives
+ * exactly the next domino along the row or column: whole columns share one x
+ * and whole rows one y, so that neighbor lies dead ahead and nothing else in
+ * the cone is as close. On a circle field, where no two dominoes line up like
+ * that, the cone is what keeps a step going the way the arrow points.
+ * Measuring only along the direction (as this once did) let a domino a hair
+ * further ahead but far off to the side win; counting the sideways distance
+ * extra made a step on a circle passed over the circle whose dominoes sit
+ * either side of an axis, for the one beyond with a domino on it.
  */
 export function nearestInDirection(
   data: DominoData,
@@ -158,31 +162,98 @@ export function nearestInDirection(
 ): number | undefined {
   const axis = direction === "+x" || direction === "-x" ? 0 : 1;
   const sign = direction === "+x" || direction === "+y" ? 1 : -1;
-  const perpAxis = axis === 0 ? 1 : 0;
+  const sidewaysAxis = axis === 0 ? 1 : 0;
 
-  const refPrimary = data.positions[3 * fromIndex + axis];
-  const refPerp = data.positions[3 * fromIndex + perpAxis];
+  const fromAlong = data.positions[3 * fromIndex + axis];
+  const fromSideways = data.positions[3 * fromIndex + sidewaysAxis];
 
   let bestIndex: number | undefined;
-  let bestPrimaryDelta = Infinity;
-  let bestPerpDelta = Infinity;
+  let bestDistance = Infinity;
+  let bestSidewaysDistance = Infinity;
 
+  // Measure every domino ahead and inside the 45° cone, keeping the closest.
   for (let i = 0; i < data.count; i++) {
     if (i === fromIndex) continue;
-    const primary = data.positions[3 * i + axis];
-    const primaryDelta = (primary - refPrimary) * sign;
-    if (primaryDelta <= DIRECTION_EPSILON) continue;
+    const aheadDistance = (data.positions[3 * i + axis] - fromAlong) * sign;
+    if (aheadDistance <= DIRECTION_EPSILON) continue;
+    const sidewaysDistance = Math.abs(data.positions[3 * i + sidewaysAxis] - fromSideways);
+    // Outside the cone: that domino belongs to one of the other arrows. One
+    // exactly on its edge, at 45°, is left out too, so it can never be picked
+    // by rounding alone (a circle of 8 has its dominoes at exactly 45° to each
+    // other).
+    if (sidewaysDistance >= aheadDistance - ON_DIAGONAL_TOLERANCE_MM) continue;
 
-    const perpDelta = Math.abs(data.positions[3 * i + perpAxis] - refPerp);
+    const distance = Math.hypot(aheadDistance, sidewaysDistance);
+    // An equal distance goes to the one more nearly straight ahead.
     if (
-      primaryDelta < bestPrimaryDelta - DIRECTION_EPSILON ||
-      (Math.abs(primaryDelta - bestPrimaryDelta) <= DIRECTION_EPSILON && perpDelta < bestPerpDelta)
+      distance < bestDistance - DIRECTION_EPSILON ||
+      (Math.abs(distance - bestDistance) <= DIRECTION_EPSILON && sidewaysDistance < bestSidewaysDistance)
     ) {
       bestIndex = i;
-      bestPrimaryDelta = primaryDelta;
-      bestPerpDelta = perpDelta;
+      bestDistance = distance;
+      bestSidewaysDistance = sidewaysDistance;
     }
   }
 
   return bestIndex;
+}
+
+/**
+ * Slack for comparing domino centers, in mm. Positions are stored as 32-bit
+ * floats, so two dominoes the layout put on one line can differ in their last
+ * digits; this is far smaller than any real gap between two dominoes.
+ */
+const CENTER_COMPARE_TOLERANCE_MM = 1e-3;
+
+/**
+ * Shift+Arrow's selection: every domino whose center lies within the box
+ * reaching the outer edges of the two corner dominoes (parent-relative mm), in
+ * index order. `half` is the room each domino takes up, in its own terms.
+ *
+ * Two choices, each the fix for dominoes left out on a circle field:
+ *
+ * - **It tests each domino's center, not its whole outline.** A domino near
+ *   the box's edge, turned at an angle, pokes a corner out past the box though
+ *   its center is well inside.
+ * - **The box reaches the corner dominoes' edges, not just their centers.**
+ *   The dominoes of a circle don't line up, so a neighbor of a corner domino
+ *   can have its center a little outside the line through the corner's center,
+ *   while plainly belonging with it.
+ *
+ * On a field neither changes anything: every row and column lines up with the
+ * corner dominoes, and the next row out has its center a whole pitch away,
+ * well past the corner domino's edge.
+ */
+export function indicesWithCentersBetween(
+  data: DominoData,
+  firstCornerIndex: number,
+  secondCornerIndex: number,
+  half: SideHalfExtents,
+): number[] {
+  // Each corner domino's extent, measured round its turned outline.
+  const cornerExtent = (cornerIndex: number) =>
+    footprintBounds(
+      data.positions[3 * cornerIndex],
+      data.positions[3 * cornerIndex + 1],
+      data.directions[2 * cornerIndex],
+      data.directions[2 * cornerIndex + 1],
+      half,
+    );
+  const first = cornerExtent(firstCornerIndex);
+  const second = cornerExtent(secondCornerIndex);
+
+  // The box holding both, widened by the tolerance.
+  const minX = Math.min(first.minX, second.minX) - CENTER_COMPARE_TOLERANCE_MM;
+  const maxX = Math.max(first.maxX, second.maxX) + CENTER_COMPARE_TOLERANCE_MM;
+  const minY = Math.min(first.minY, second.minY) - CENTER_COMPARE_TOLERANCE_MM;
+  const maxY = Math.max(first.maxY, second.maxY) + CENTER_COMPARE_TOLERANCE_MM;
+
+  // Every domino whose center falls inside it.
+  const result: number[] = [];
+  for (let i = 0; i < data.count; i++) {
+    const x = data.positions[3 * i];
+    const y = data.positions[3 * i + 1];
+    if (x >= minX && x <= maxX && y >= minY && y <= maxY) result.push(i);
+  }
+  return result;
 }

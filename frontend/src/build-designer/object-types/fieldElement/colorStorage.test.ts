@@ -61,11 +61,11 @@ function resized(field: FieldElementDDObject, bounds: { x: number; y: number; wi
 }
 
 /**
- * Where a domino's centre sits on the build plane, in mm — the same sum the
+ * Where a domino's center sits on the build plane, in mm — the same sum the
  * field's modeller places it with — as text, so two positions can be compared
  * as map keys despite floating-point noise.
  */
-function centreKey(field: FieldElementDDObject, flatIndex: number): string {
+function centerKey(field: FieldElementDDObject, flatIndex: number): string {
   const { row, col } = getDominoRowCol(field)!(flatIndex);
   const size = fieldDominoSize(field);
   const base = gridBaseLocal(field);
@@ -158,10 +158,10 @@ describe("a field's cell ids", () => {
       // and note where each one stands.
       const cellIdBefore = getDominoCellId(field)!;
       const colorByCell: DominoColorsByCell = new Map();
-      const colorAtCentre = new Map<string, number>();
+      const colorAtcenter = new Map<string, number>();
       for (let i = 0; i < dominoCount(field); i++) {
         colorByCell.set(cellIdBefore(i), i + 1);
-        colorAtCentre.set(centreKey(field, i), i + 1);
+        colorAtcenter.set(centerKey(field, i), i + 1);
       }
 
       // After it, a domino standing where one stood before has that one's
@@ -170,7 +170,7 @@ describe("a field's cell ids", () => {
       let keptCount = 0;
       for (let j = 0; j < dominoCount(after); j++) {
         const color = colorByCell.get(cellIdAfter(j));
-        expect(color).toBe(colorAtCentre.get(centreKey(after, j)));
+        expect(color).toBe(colorAtcenter.get(centerKey(after, j)));
         if (color !== undefined) keptCount++;
       }
       // Every domino in both fields kept its color: the smaller field's count.

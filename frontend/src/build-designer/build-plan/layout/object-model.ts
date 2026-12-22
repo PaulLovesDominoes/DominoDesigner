@@ -34,6 +34,14 @@ export const PAGINATION_MODES = [
 ] as const;
 export type PaginationMode = (typeof PAGINATION_MODES)[number];
 
+/**
+ * The units an element's markings (`LayoutMarkings`) are printed in: English
+ * as inches and a fraction, Metric as centimeters to the millimeter. Ids are the
+ * labels the user sees, as for PAGINATION_MODES.
+ */
+export const MARKING_UNITS = ["English", "Metric"] as const;
+export type MarkingUnits = (typeof MARKING_UNITS)[number];
+
 export interface LayoutPlanOptions {
   /** Thick rules every this many rows / dominoes. */
   majorRows: number;
@@ -63,6 +71,12 @@ export interface LayoutPlanOptions {
   colBreak: PageBreakRule;
   orientation: PageOrientation;
   paper: PaperSizeId;
+  /**
+   * The units the legend page lists the element's distances for marking out
+   * in (a circle field's circles). Those are always listed for an element that
+   * gives them, and the choice is only offered for one.
+   */
+  markingUnits: MarkingUnits;
 }
 
 /**
@@ -90,6 +104,7 @@ const LAYOUT_DEFAULT_OPTIONS: LayoutPlanOptions = {
   colBreak: "Major",
   orientation: "Landscape",
   paper: "Letter",
+  markingUnits: "English",
 };
 
 export const layoutPlanDefinition: BuildPlanDefinition<LayoutPlanOptions> = {
@@ -100,7 +115,7 @@ export const layoutPlanDefinition: BuildPlanDefinition<LayoutPlanOptions> = {
   defaultOptions: LAYOUT_DEFAULT_OPTIONS,
   Options: LayoutPlanEditor,
   documentTitle: (model) => `Layout — ${model.ddObjectName}`,
-  render: (model, options) => emitLayoutHtml(paginateLayout(model, options)),
+  render: (model, options) => emitLayoutHtml(paginateLayout(model, options), options),
   actionLabel: "Output for Print",
   deliver: (document) => openPlanTab(document),
 };

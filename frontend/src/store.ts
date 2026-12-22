@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { Bounds, CameraApi, CameraShift, ScreenId, ToolId } from "./types";
+import type { CameraApi, CameraShift, ScreenId, ToolId } from "./types";
 import { DEFAULT_FORM_FACTOR_ID, type FormFactorId } from "./form-factors/registry";
 import {
   getDDObjectBounds,
@@ -8,7 +8,7 @@ import {
   type DDObject,
   type DDObjectType,
 } from "./build-designer/object-types/registry";
-import type { DDObjectId } from "./build-designer/object-types/base";
+import type { CreationDrag, DDObjectId } from "./build-designer/object-types/base";
 import { useDominoSelectionStore } from "./build-designer/dominoes/selectionStore";
 import {
   createBuildModelSlice,
@@ -215,12 +215,12 @@ export interface AppState
   // Set when the open dialog is a *creation* rather than an edit. Cancelling a
   // creation deletes the DDObject outright; cancelling an edit rolls it back.
   creatingDDObjectId: DDObjectId | null;
-  // The rectangle drawn to make the element being created, for as long as its
-  // creation dialog is open (null otherwise). An editor that refits the element
-  // to a different choice — a field changing form factor — fits to this, not to
-  // the element's current box, which has already been snapped to the first
-  // choice's grid.
-  creationRegion: Bounds | null;
+  // The drag that made the element being created, for as long as its creation
+  // dialog is open (null otherwise). An editor that refits the element to a
+  // different choice — a field changing form factor — fits to what was drawn,
+  // read from these two points in its own terms, not to the element as it now
+  // stands, which has already been fitted to the first choice.
+  creationDrag: CreationDrag | null;
   // Values as of the moment the dialog opened. Edits are written straight into
   // `ddObjects` so the canvas previews them live, so this is the only record of
   // what to put back if the user cancels.
@@ -502,7 +502,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   editingDDObjectId: null,
   editingSnapshot: null,
   creatingDDObjectId: null,
-  creationRegion: null,
+  creationDrag: null,
   openProperties: (id) =>
     set((s) => ({ editingDDObjectId: id, editingSnapshot: s.ddObjects[id] ?? null })),
   saveProperties: () =>
@@ -511,7 +511,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         editingDDObjectId: null,
         editingSnapshot: null,
         creatingDDObjectId: null,
-        creationRegion: null,
+        creationDrag: null,
         // Finishing a creation ends the tool's placement mode. A plain edit
         // leaves whatever tool is active alone.
         ...(s.creatingDDObjectId
@@ -570,7 +570,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
         return {
           ...(result?.patch ?? {}),
           creatingDDObjectId: null,
-          creationRegion: null,
+          creationDrag: null,
           activeTool: "select" as ToolId,
           newElementType: null,
         };

@@ -2,13 +2,16 @@ import type { ComponentType } from "react";
 
 import type {
   AnyDDObjectTypeDefinition,
-  DDObjectCreationContext,
+  DDObjectCreationByDrag,
   DDObjectEditorProps,
   DDObjectId,
   DDObjectModellerProps,
+  DDObjectNonGridBuildPlan,
   DDObjectTypeDefinition,
   DominoExpansion,
   DominoRowCol,
+  LayoutMarkings,
+  LineSegment,
 } from "./base";
 import type {
   DominoColorsByCell,
@@ -25,6 +28,8 @@ import type { DominoColorClipboardItem } from "../dominoes/clipboardItem";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import { buildPlaneDefinition, type BuildPlaneDDObject } from "./buildPlane/object-model";
 import { fieldElementDefinition, type FieldElementDDObject } from "./fieldElement/object-model";
+import { circleFieldDefinition, type CircleFieldDDObject } from "./circleField/object-model";
+import type { ResizeHandleId } from "../canvas/resizeHandles";
 
 // ── Register DDObject types here (name → definition module) ──
 // Adding a type: create an object-types/<name>.ts implementing
@@ -32,13 +37,14 @@ import { fieldElementDefinition, type FieldElementDDObject } from "./fieldElemen
 export const DD_OBJECT_TYPES = {
   buildPlane: buildPlaneDefinition,
   fieldElement: fieldElementDefinition,
+  circleField: circleFieldDefinition,
 } satisfies Record<string, AnyDDObjectTypeDefinition>;
 
 /** Union of all registered DDObject-type names. */
 export type DDObjectType = keyof typeof DD_OBJECT_TYPES;
 
 /** Union of all concrete DDObject shapes — one member per registered type. */
-export type DDObject = BuildPlaneDDObject | FieldElementDDObject;
+export type DDObject = BuildPlaneDDObject | FieldElementDDObject | CircleFieldDDObject;
 
 // ── Registry-driven accessors — no per-type switch anywhere else ──
 
@@ -213,6 +219,51 @@ export const getDominoRowCol = (
 };
 
 /**
+ * What the build plans need from this DDObject if its dominoes don't stand in
+ * a grid, or undefined for one that does (see `nonGridBuildPlan` in base.ts).
+ * The functions are bound to the instance, so callers pass only a row. Cast as
+ * per getDDObjectBounds.
+ */
+export const getNonGridBuildPlan = (
+  ddObject: DDObject,
+):
+  | {
+      rowName: string;
+      rowNamePlural: string;
+      numberingExplanation: string;
+      batchRule: string;
+      batchStartColumns(row: number): readonly number[];
+      layoutGuideLines(): readonly LineSegment[];
+    }
+  | undefined => {
+  const nonGrid = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).nonGridBuildPlan as
+    | DDObjectNonGridBuildPlan<DDObject>
+    | undefined;
+  if (!nonGrid) return undefined;
+  return {
+    rowName: nonGrid.rowName,
+    rowNamePlural: nonGrid.rowNamePlural,
+    numberingExplanation: nonGrid.numberingExplanation,
+    batchRule: nonGrid.batchRule,
+    batchStartColumns: (row) => nonGrid.batchStartColumns(ddObject, row),
+    // A type with no guide lines simply has none to draw.
+    layoutGuideLines: () => nonGrid.layoutGuideLines?.(ddObject) ?? [],
+  };
+};
+
+/**
+ * The distances this DDObject gives a builder to mark out, or undefined for a
+ * type that gives none (see `layoutMarkings` in base.ts). Cast as per
+ * getDDObjectBounds.
+ */
+export const getLayoutMarkings = (ddObject: DDObject): LayoutMarkings | undefined => {
+  const fn = DD_OBJECT_TYPES[ddObject.type].layoutMarkings as
+    | ((ddObject: DDObject) => LayoutMarkings)
+    | undefined;
+  return fn?.(ddObject);
+};
+
+/**
  * The inverse of getDominoRowCol for this DDObject — undefined outside its live
  * dominoes. A type declaring one of the pair should declare both; see
  * `dominoRowCol`'s contract in base.ts.
@@ -284,32 +335,28 @@ export const getPasteDominoColorsOverride = (
 /**
  * The store patch that makes `ddObject` occupy `bounds` (cursor move/resize), or
  * undefined if its type declares no `setBounds`, or if `bounds` was too
- * small/invalid. Takes the instance, and casts to undo the registry's type
- * erasure, exactly like getDDObjectBounds.
+ * small/invalid. `handle` is the resize handle being dragged, left out for a
+ * move (see `setBounds` in base.ts). Takes the instance, and casts to undo the
+ * registry's type erasure, exactly like getDDObjectBounds.
  */
 export const applyDDObjectBounds = (
   ddObject: DDObject,
   bounds: Bounds,
+  handle?: ResizeHandleId,
 ): Partial<DDObject> | undefined => {
   const setBounds = DD_OBJECT_TYPES[ddObject.type].setBounds as
-    | ((ddObject: DDObject, bounds: Bounds) => Partial<DDObject> | undefined)
+    | ((ddObject: DDObject, bounds: Bounds, handle?: ResizeHandleId) => Partial<DDObject> | undefined)
     | undefined;
-  return setBounds?.(ddObject, bounds);
+  return setBounds?.(ddObject, bounds, handle);
 };
 
 /**
- * The creation patch for a region drawn on the build plane, or undefined if
- * this type doesn't support region placement, or if `region` was too
- * small/invalid for it. Cast as per getDDObjectBounds: indexing by a union
+ * How an element of this type is drawn onto the build plane — its preview and
+ * its creation patch — or undefined if it can't be placed by a drag. See
+ * `createByDrag` in base.ts. Cast as per getDDObjectBounds: indexing by a union
  * `type` otherwise intersects the per-type params down to `never`.
  */
-export const getDDObjectCreateFromRegion = (
-  type: DDObjectType,
-  region: Bounds,
-  context: DDObjectCreationContext,
-): Partial<DDObject> | undefined => {
-  const createFromRegion = DD_OBJECT_TYPES[type].createFromRegion as
-    | ((region: Bounds, context: DDObjectCreationContext) => Partial<DDObject> | undefined)
+export const getDDObjectCreateByDrag = (type: DDObjectType): DDObjectCreationByDrag<DDObject> | undefined =>
+  (DD_OBJECT_TYPES[type] as AnyDDObjectTypeDefinition).createByDrag as
+    | DDObjectCreationByDrag<DDObject>
     | undefined;
-  return createFromRegion?.(region, context);
-};

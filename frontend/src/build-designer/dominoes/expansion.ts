@@ -44,7 +44,7 @@ export function resolveDominoExpansion(ddObjectId: DDObjectId): DominoExpansion 
 }
 
 /**
- * How far each of `ddObjectId`'s dominoes currently reaches from its centre, as
+ * How far each of `ddObjectId`'s dominoes currently reaches from its center, as
  * drawn: half the element's own domino size, plus whatever resolveDominoExpansion
  * adds. This is what DominoColoringTool hit-tests against, so a click or a
  * rubber band takes a domino at exactly the size it is drawn, whatever its form

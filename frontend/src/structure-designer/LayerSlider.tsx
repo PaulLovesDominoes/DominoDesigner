@@ -43,7 +43,7 @@ export default function LayerSlider() {
   const fractionFromBottom = (layer - MIN_LAYER) / (MAX_LAYER - MIN_LAYER);
 
   // Turn a pointer's y into a layer. The usable part of the track is inset by
-  // the dot's radius at each end (see .line in the CSS), so the dot's centre
+  // the dot's radius at each end (see .line in the CSS), so the dot's center
   // can reach the very first and very last layer without hanging off the
   // column. Layers count upward on screen but y grows downward, hence the
   // subtraction. setLayer clamps, so this does not have to.

@@ -32,7 +32,7 @@ export interface DominoSize {
 /**
  * A named spacing offered by a field's Template dropdown. `value` is the clear gap
  * between neighbouring dominoes in a row, in mm — what a field's `dominoSpacing`
- * stores — not the centre-to-centre distance.
+ * stores — not the center-to-center distance.
  */
 export interface SpacingPreset {
   name: string;

@@ -18,7 +18,7 @@ export const RESIZE_HANDLES: ResizeHandleId[] = ["n", "s", "e", "w", "ne", "nw",
 /** True for the four corner grips, which drive two edges rather than one. */
 export const isCornerHandle = (id: ResizeHandleId) => id.length === 2;
 
-/** Centre of a handle, in build-plane mm. */
+/** center of a handle, in build-plane mm. */
 export function handlePos(b: Bounds, id: ResizeHandleId): [number, number] {
   const left = b.x, right = b.x + b.width, bottom = b.y, top = b.y + b.height;
   const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
@@ -73,6 +73,27 @@ export function resizeRect(
   if (handle.includes("n")) top = clamp(original.y + original.height + dy, bottom + MIN_RESIZE_MM, limitTop);
 
   return { x: left, y: bottom, width: right - left, height: top - bottom };
+}
+
+/**
+ * Slack for deciding that one rectangle lies inside another, for an edge that
+ * lands on the other's edge by arithmetic rather than exactly.
+ */
+const WITHIN_EPS = 1e-6;
+
+/**
+ * Whether `inner` lies wholly inside `outer`. The tools that create, move and
+ * resize elements use it to keep every element on the build plane: clamping
+ * the dragged edge does that for a rectangle, but not for a shape that grows
+ * the same way all round, such as a circle, whichever handle is dragged.
+ */
+export function rectLiesWithin(inner: Bounds, outer: Bounds): boolean {
+  return (
+    inner.x >= outer.x - WITHIN_EPS &&
+    inner.y >= outer.y - WITHIN_EPS &&
+    inner.x + inner.width <= outer.x + outer.width + WITHIN_EPS &&
+    inner.y + inner.height <= outer.y + outer.height + WITHIN_EPS
+  );
 }
 
 /** The rectangle moved whole by (dx, dy) mm, kept inside `limits`. */

@@ -39,6 +39,36 @@
 }
 
 /*
+ * A setting written as a sentence with its controls inside it ("Output circle
+ * dimensions in [English] units"), where the label column the other rows use
+ * would split the sentence up. The pull-down matches PropertyFields.module.css's.
+ */
+.sentenceOption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--color-text);
+}
+
+.sentenceOption select {
+  padding: 6px 8px;
+  background: var(--color-input-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.sentenceOption select:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+/*
  * Says why a setting will print badly, rather than quietly overriding it. Amber
  * rather than red: the plan will still print, it just will not be readable.
  */

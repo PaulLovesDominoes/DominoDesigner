@@ -81,11 +81,11 @@ export interface DominoBrushDefinition {
   /** ModeHintBar's sentence while this brush is armed and a swatch is selected. */
   hint: string;
   /**
-   * Is a point `dx`/`dy` mm from the nib's centre inside it, at this size?
+   * Is a point `dx`/`dy` mm from the nib's center inside it, at this size?
    *
-   * A test on the domino's own centre point, exactly as shape-select's
+   * A test on the domino's own center point, exactly as shape-select's
    * `contains` is, and for the same reason: the Expand toggle changes how big a
-   * domino is *drawn*, not where its centre sits, so a brush takes the same
+   * domino is *drawn*, not where its center sits, so a brush takes the same
    * dominoes with Expand on or off.
    *
    * A future airbrush will want a *strength* (0..1) here rather than an in/out

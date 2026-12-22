@@ -80,7 +80,7 @@ same. Without the other tests, arming any of them lit Rectangle up too and two t
 hit. Four deliberate things:
 
 - **How much to grow is the element type's decision**, via `dominoExpansion(ddObject)` — per *side*
-  (`x0/x1/y0/y1/z0/z1`), so a type whose dominoes aren't centred in the room around them can grow
+  (`x0/x1/y0/y1/z0/z1`), so a type whose dominoes aren't centered in the room around them can grow
   into the space it actually has. `fieldElement` returns half its spacing on each side, making an
   expanded domino span exactly one pitch. Returning `undefined` means "nothing to grow into" and is
   *also* what disables the toolbar button — one member is deliberately both the amount and the
@@ -98,9 +98,9 @@ hit. Four deliberate things:
   **There is no single domino size**: it comes from the element's form factor
   (`getDominoSize(ddObject)`), so a Mini field and a K-Plank field are hit-tested at their own sizes.
 - **Growth is per-instance, never a geometry rebuild** — a scale in the fill's `instanceMatrix`
-  plus a centre shift, and the vec3 `aScale` on the outline. Rebuilding either geometry would
-  remount the `InstancedMesh` on every toggle. The centre shift is what makes asymmetric growth
-  work at all, both geometries being centred on their origin; the same reasoning generalises the Z
+  plus a center shift, and the vec3 `aScale` on the outline. Rebuilding either geometry would
+  remount the `InstancedMesh` on every toggle. The center shift is what makes asymmetric growth
+  work at all, both geometries being centered on their origin; the same reasoning generalises the Z
   lift to `(length + z1 - z0) / 2`, without which an expanded domino sinks through the build plane.
 - **It is view state, not document state**: no undo entry, and `exitDominoColoring` clears it. That
   is also why it is one of the two tools left enabled inside image mapping mode.
@@ -174,10 +174,11 @@ answer. `SelectionGestureMode` is `"replace" | "add" |
 
 **Two rectangle predicates live side by side and must not be merged.** A rubber-band drag uses
 `touchedIndices` (footprint *intersects* the box, so a box the user can see cutting a row takes
-that row); Shift+Arrow's `recomputeFromRect` uses `enclosedIndices` (full containment). Not a
-preference: Shift+Arrow's rect comes from `rectFromIndices`, whose edges land flush on the two
-corner dominoes' own boundaries, so an intersection test would let neighbours on the far side of a
-tight pitch bleed in.
+that row); Shift+Arrow's `recomputeFromRect` uses `indicesWithCentersBetween` (the domino's
+*center* lies in the box reaching the outer edges of the two corner dominoes). An intersection test
+there would take the next row out, on the far side of a tight pitch. Testing centers, and reaching
+the corners' edges rather than their centers, are both for a circle field, whose dominoes are
+turned and don't line up; its comment says how each one left dominoes out.
 
 **A rubber-band drag previews live**, replacing the stored selection on every pointermove via
 `resolveDragToSelection`, shared with the pointerup commit so the two can't disagree. Two

@@ -50,7 +50,7 @@ function buildBayerMatrix(size: number): number[][] {
 
 /**
  * A Bayer matrix rescaled so its values run from just below -0.5 up to just
- * below +0.5, evenly spaced and centred on zero.
+ * below +0.5, evenly spaced and centered on zero.
  *
  * Centring matters: an offset that was always positive would lighten the whole
  * picture rather than dither it, and the mapping would come out visibly paler

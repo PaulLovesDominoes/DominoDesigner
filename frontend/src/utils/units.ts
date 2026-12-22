@@ -71,6 +71,14 @@ function wholeAndFractionalInches(inchParts: number): string {
 }
 
 /**
+ * A length as inches and a fraction, to the nearest INCH_FRACTION_PARTS-th of
+ * an inch, with no inch mark (`87 3/8`), for a list whose heading names the unit.
+ */
+export function inchesAndFraction(mm: number): string {
+  return wholeAndFractionalInches(Math.round(fromMm(mm, "in") * INCH_FRACTION_PARTS));
+}
+
+/**
  * A length for reading rather than editing, written the way a builder working
  * in `unit` would write it:
  *
@@ -90,10 +98,8 @@ export function formatLength(mm: number, unit: LengthUnit): string {
       return `${fromMm(mm, "m").toFixed(2)} m`;
     case "mm":
       return `${Math.round(mm)} mm`;
-    case "in": {
-      const inchParts = Math.round(fromMm(mm, "in") * INCH_FRACTION_PARTS);
-      return `${wholeAndFractionalInches(inchParts)}"`;
-    }
+    case "in":
+      return `${inchesAndFraction(mm)}"`;
     case "ft": {
       const inchParts = Math.round(fromMm(mm, "in") * INCH_FRACTION_PARTS);
       const partsPerFoot = INCHES_PER_FOOT * INCH_FRACTION_PARTS;

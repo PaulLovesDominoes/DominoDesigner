@@ -45,7 +45,7 @@ const MAX_CELL_WIDTH_MM = 8;
 /**
  * Room left round the grid for the page-edge rules.
  *
- * An SVG stroke straddles the line it is drawn on, so an edge rule centred on
+ * An SVG stroke straddles the line it is drawn on, so an edge rule centered on
  * the boundary loses its outer half to the edge of the drawing. Half the
  * heaviest rule is exactly what it needs on each side.
  */
@@ -165,6 +165,60 @@ function pageCuts(total: number, perPage: number, step: number): Array<[number, 
   return cuts;
 }
 
+/** The number's size: sized to the number, then held back by the cell it has to sit in. */
+function numberFontFor(cellWidthMm: number, cellHeightMm: number, digits: number): number {
+  return Math.min(
+    cellHeightMm * 0.7,
+    Math.max(0, cellWidthMm - 2 * NUMBER_PADDING_MM) / (digits * DIGIT_ASPECT),
+  );
+}
+
+/**
+ * The capacity of an element that isn't a grid, which prints whole on one page:
+ * scaled down to fit the page, but never past MAX_CELL_WIDTH_MM, as for a grid.
+ *
+ * There are no tracks to measure a cell from (a circle field's "columns" are
+ * places round each circle, and run all over the drawing), so the cell is one
+ * domino's own room, which is the same for every domino of an element. The
+ * user's page settings can't make it any bigger, so the warning suggests a
+ * bigger sheet instead.
+ */
+function wholeElementCapacity(
+  model: PlanModel,
+  gridWidthMm: number,
+  gridHeightMm: number,
+  minCellWidthMm: number,
+  digits: number,
+): LayoutCapacity {
+  const dominoWidthMm = model.dominoes[0]?.w ?? 0;
+  const dominoHeightMm = model.dominoes[0]?.h ?? 0;
+  // The largest scale at which the whole drawing fits the page both ways.
+  const fitScale =
+    model.widthMm > 0 && model.heightMm > 0
+      ? Math.min(gridWidthMm / model.widthMm, gridHeightMm / model.heightMm)
+      : 1;
+  const scale = dominoWidthMm > 0 ? Math.min(fitScale, MAX_CELL_WIDTH_MM / dominoWidthMm) : fitScale;
+
+  const cellWidthMm = dominoWidthMm * scale;
+  const cellHeightMm = dominoHeightMm * scale;
+  const legibilityWarning =
+    cellWidthMm < minCellWidthMm - 1e-6
+      ? `On one page, each domino prints ${cellWidthMm.toFixed(1)}mm wide and its number ` +
+        `will be too small to read. A larger paper size will help.`
+      : null;
+
+  return {
+    scale,
+    cellWidthMm,
+    cellHeightMm,
+    numberFontMm: numberFontFor(cellWidthMm, cellHeightMm, digits),
+    colsPerPage: model.cols,
+    rowsPerPage: model.rows,
+    minCellWidthMm,
+    legibilityWarning,
+  };
+}
+
 export interface LayoutCapacity {
   /** Printed millimetres per millimetre of real build plane. */
   scale: number;
@@ -230,6 +284,12 @@ export function resolveCapacity(
   const digits = String(Math.max(1, highestNumber)).length;
   const minCellWidthMm =
     digits * MIN_NUMBER_FONT_MM * DIGIT_ASPECT + 2 * NUMBER_PADDING_MM;
+
+  // An element that isn't a grid (a circle field) can't be cut into pages by
+  // ranges of rows and columns, so it goes on one page whole.
+  if (model.nonGrid) {
+    return wholeElementCapacity(model, gridWidthMm, gridHeightMm, minCellWidthMm, digits);
+  }
 
   const colStep = breakStep(options.colBreak, options.majorCols, options.minorCols);
   const rowStep = breakStep(options.rowBreak, options.majorRows, options.minorRows);
@@ -372,11 +432,7 @@ export function resolveCapacity(
       `this page size can show legibly.`;
   }
 
-  // Sized to the number, then held back by the cell it has to sit in.
-  const numberFontMm = Math.min(
-    cellHeightMm * 0.7,
-    Math.max(0, cellWidthMm - 2 * NUMBER_PADDING_MM) / (digits * DIGIT_ASPECT),
-  );
+  const numberFontMm = numberFontFor(cellWidthMm, cellHeightMm, digits);
 
   return {
     scale,
@@ -397,6 +453,24 @@ export function paginateLayout(
   const geometry = pageGeometry(options.paper, options.orientation);
   const tracks = measureTracks(model);
   const capacity = resolveCapacity(model, options);
+
+  // An element that isn't a grid is one page, showing all of it.
+  if (model.nonGrid) {
+    const wholePage: LayoutPage = {
+      pageRow: 0,
+      pageCol: 0,
+      rowStart: 0,
+      rowEnd: model.rows,
+      colStart: 0,
+      colEnd: model.cols,
+      label: `${model.rowNamePlural} 1-${model.rows}`,
+      originXMm: 0,
+      originYMm: 0,
+      windowWidthMm: model.widthMm,
+      windowHeightMm: model.heightMm,
+    };
+    return { model, options, geometry, capacity, tracks, pages: [wholePage] };
+  }
 
   const colStep = breakStep(options.colBreak, options.majorCols, options.minorCols);
   const rowStep = breakStep(options.rowBreak, options.majorRows, options.minorRows);

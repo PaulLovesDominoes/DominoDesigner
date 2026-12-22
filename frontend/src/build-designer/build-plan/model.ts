@@ -3,8 +3,10 @@ import { DEFAULT_DOMINO_COLOR, isHiddenColorId } from "../dominoes/object-model"
 import { dominoFootprintHalfExtents } from "../dominoes/footprint";
 import { useDominoDataStore } from "../dominoes/store";
 import { compareColor, type InventoryEntry } from "../../domino-inventory/object-model";
-import { getDominoRowCol } from "../object-types/registry";
+import { getDominoRowCol, getLayoutMarkings, getNonGridBuildPlan } from "../object-types/registry";
+import { footprintBounds } from "../../utils/orientedRect";
 import type { DDObject } from "../object-types/registry";
+import type { LayoutMarkings } from "../object-types/base";
 
 /**
  * Turning a DDObject's dominoes into the one shape both printed build plans are
@@ -30,10 +32,9 @@ import type { DDObject } from "../object-types/registry";
  *   - `dominoRowCol` — what a domino is *called*. Row and column numbers on the
  *     page, where the division rules fall, and the order the sort plan walks in.
  *
- * A future element type that lays its dominoes out in rings or a spiral needs no
- * new code here for the first of those: its modeller has already written the
- * positions. (It would need a rotation, which `DominoData` has no column for
- * today — `orientations` is standing/sideways/flat with no angle.)
+ * An element type that lays its dominoes out in rings or a spiral needs no new
+ * code here for the first of those: its modeller has already written the
+ * positions, and `DominoData.directions` says which way each domino faces.
  */
 
 /** One colour used somewhere in the element, as the legend lists it. */
@@ -69,12 +70,46 @@ export interface PlanDomino {
    * sentinel. -1 can never be a valid index, so it can.
    */
   colorIndex: number;
-  /** Millimetres from the plan's top-left corner; y grows DOWN, as a page does. */
+  /**
+   * The room this domino owns, before it is turned: its top-left corner in
+   * millimetres from the plan's top-left corner (y grows DOWN, as a page does),
+   * and its size. For a domino square to the page, which is every one in a
+   * field, this is exactly what is drawn.
+   */
   x: number;
   y: number;
-  /** The room this domino owns, in millimetres. */
   w: number;
   h: number;
+  /**
+   * Which way the domino faces on the page: a unit vector along its thickness,
+   * in the same y-down terms as `x`/`y`. (1, 0) for a domino square to the page.
+   * The drawn footprint is the rectangle above turned to face this way about
+   * (`pivotX`, `pivotY`).
+   */
+  directionX: number;
+  directionY: number;
+  /** Where the domino stands, which is the point it is turned about; same millimetres as `x`/`y`. */
+  pivotX: number;
+  pivotY: number;
+}
+
+/**
+ * What a plan knows about an element whose dominoes don't stand in a grid on
+ * the page (a circle field). Its type's `nonGridBuildPlan`, turned into plan
+ * rows, columns and millimetres.
+ */
+export interface PlanNonGrid {
+  /** How the rows and columns are numbered, in a sentence or two. */
+  numberingExplanation: string;
+  /** How a row is cut into batches, in a few lowercase words. */
+  batchRule: string;
+  /**
+   * Indexed by plan row: the plan columns where each of that row's batches
+   * starts, in increasing order.
+   */
+  batchStartsByRow: number[][];
+  /** Lines the Layout draws under the dominoes, in the same y-down mm as `PlanDomino.x`/`y`. */
+  guideLines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
 }
 
 export interface PlanModel {
@@ -82,6 +117,13 @@ export interface PlanModel {
   dominoes: PlanDomino[];
   rows: number;
   cols: number;
+  /** What a row is called on the page: "Row" for a grid, or the type's own word ("Circle"). */
+  rowName: string;
+  rowNamePlural: string;
+  /** Present only for an element that isn't a grid on the page. */
+  nonGrid?: PlanNonGrid;
+  /** Distances for the builder to mark out, when the element gives any. */
+  markings?: LayoutMarkings;
   /** The whole element's printed size, in millimetres at 1:1. */
   widthMm: number;
   heightMm: number;
@@ -148,8 +190,10 @@ export function buildPlanModel(
     col: number;
     colorKey: number;
     hidden: boolean;
-    centreX: number;
-    centreY: number;
+    centerX: number;
+    centerY: number;
+    directionX: number;
+    directionY: number;
   }
 
   const placed: Placed[] = [];
@@ -188,19 +232,24 @@ export function buildPlanModel(
       }
     }
 
-    const centreX = data.positions[3 * i];
-    const centreY = data.positions[3 * i + 1];
+    const centerX = data.positions[3 * i];
+    const centerY = data.positions[3 * i + 1];
+    const directionX = data.directions[2 * i];
+    const directionY = data.directions[2 * i + 1];
 
-    placed.push({ row, col, colorKey, hidden, centreX, centreY });
+    placed.push({ row, col, colorKey, hidden, centerX, centerY, directionX, directionY });
 
     if (row < minRow) minRow = row;
     if (row > maxRow) maxRow = row;
     if (col < minCol) minCol = col;
     if (col > maxCol) maxCol = col;
-    if (centreX - half.left < minX) minX = centreX - half.left;
-    if (centreX + half.right > maxX) maxX = centreX + half.right;
-    if (centreY - half.down < minY) minY = centreY - half.down;
-    if (centreY + half.up > maxY) maxY = centreY + half.up;
+    // The element's printed extent takes in each domino as it is actually
+    // turned, so a turned corner never hangs off the drawing.
+    const footprint = footprintBounds(centerX, centerY, directionX, directionY, half);
+    if (footprint.minX < minX) minX = footprint.minX;
+    if (footprint.maxX > maxX) maxX = footprint.maxX;
+    if (footprint.minY < minY) minY = footprint.minY;
+    if (footprint.maxY > maxY) maxY = footprint.maxY;
   }
 
   // Real colours are ordered by the inventory's own "sort by color" — the same
@@ -242,23 +291,67 @@ export function buildPlanModel(
   //
   //   - Rows. A fieldElement's row 0 is its *bottom* row, so the visual top row
   //     is the highest row number. Plan row 0 is the top one, which is what the
-  //     user counts from when reading "Rows 1-10" off a page header.
+  //     user counts from when reading "Rows 1-10" off a page header. (A circle
+  //     field numbers its rows downward from the innermost circle so that this
+  //     same flip puts the innermost circle first, the order it is built in.)
   //   - Y. The build plane's Y grows upwards; a printed page's grows downwards.
+  //     That includes the direction's y: a domino facing up the build plane
+  //     faces up the page, which is towards smaller page y.
+  //
+  // The unturned rectangle keeps its "up" side towards the top of the page, and
+  // turning it to the page direction about the domino's center carries that
+  // side round to where the footprint's "up" side really is, so the flip needs
+  // no special handling for a turned domino.
   const dominoes: PlanDomino[] = placed.map((p) => ({
     row: maxRow - p.row,
     col: p.col - minCol,
     colorIndex: p.hidden ? -1 : (indexByColorKey.get(p.colorKey) ?? -1),
-    x: p.centreX - half.left - minX,
-    y: maxY - (p.centreY + half.up),
+    x: p.centerX - half.left - minX,
+    y: maxY - (p.centerY + half.up),
     w: half.left + half.right,
     h: half.down + half.up,
+    directionX: p.directionX,
+    directionY: -p.directionY,
+    pivotX: p.centerX - minX,
+    pivotY: maxY - p.centerY,
   }));
+
+  const rowCount = maxRow - minRow + 1;
+
+  // An element that isn't a grid on the page says how its rows are batched and
+  // what lines to draw. Its answers are in its own rows, columns and y-up
+  // millimetres, so they go through the same flips as the dominoes above.
+  const nonGridSource = getNonGridBuildPlan(ddObject);
+  let nonGrid: PlanNonGrid | undefined;
+  if (nonGridSource) {
+    const batchStartsByRow: number[][] = [];
+    // Each plan row's batches, asked of the element by its own row number.
+    for (let planRow = 0; planRow < rowCount; planRow++) {
+      const elementRow = maxRow - planRow;
+      batchStartsByRow.push(nonGridSource.batchStartColumns(elementRow).map((col) => col - minCol));
+    }
+    nonGrid = {
+      numberingExplanation: nonGridSource.numberingExplanation,
+      batchRule: nonGridSource.batchRule,
+      batchStartsByRow,
+      guideLines: nonGridSource.layoutGuideLines().map((line) => ({
+        x1: line.from.x - minX,
+        y1: maxY - line.from.y,
+        x2: line.to.x - minX,
+        y2: maxY - line.to.y,
+      })),
+    };
+  }
 
   return {
     ddObjectName: ddObject.name,
     dominoes,
-    rows: maxRow - minRow + 1,
+    rows: rowCount,
     cols: maxCol - minCol + 1,
+    rowName: nonGridSource?.rowName ?? "Row",
+    rowNamePlural: nonGridSource?.rowNamePlural ?? "Rows",
+    nonGrid,
+    markings: getLayoutMarkings(ddObject),
     widthMm: maxX - minX,
     heightMm: maxY - minY,
     colors,

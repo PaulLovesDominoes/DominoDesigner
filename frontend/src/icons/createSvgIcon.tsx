@@ -15,7 +15,7 @@ const GLYPH_BOX_RATIO = 1.2;
 /**
  * The viewBox for a drawing `drawingWidth` by `drawingHeight`: a square box
  * enough bigger than the drawing to leave a Remixicon-like margin, with the
- * drawing centred in it.
+ * drawing centered in it.
  *
  * **The two numbers come straight off the first line of the exported .svg**,
  * which for a PowerPoint export reads `<svg width="829" height="845" ...>`.
@@ -64,7 +64,7 @@ export const paddedViewBox = (drawingWidth: number, drawingHeight: number): stri
  * The second is the margin around the drawing, which is what makes a custom
  * icon sit at the same visual weight as the Remixicon ones beside it. That is
  * paddedViewBox's job above, and passing its result is the normal thing to do.
- * A plain string is still accepted, for an icon that wants an off-centre or
+ * A plain string is still accepted, for an icon that wants an off-center or
  * deliberately tight crop.
  *
  * @param Svg the component from a `?react` import

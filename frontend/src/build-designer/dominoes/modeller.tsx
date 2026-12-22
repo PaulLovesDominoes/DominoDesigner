@@ -53,7 +53,7 @@ import { useStore } from "../../store";
 const SELECTED_OUTLINE_Z_BIAS = 0.5;
 
 // One domino's outline per domino size: the 12 box edges as line segments,
-// centred on the origin, axes matching the filled box below. Built once per
+// centered on the origin, axes matching the filled box below. Built once per
 // size and never freed — there are only as many as there are form factors, and
 // each field clones only its tiny position attribute. Keyed by the size object
 // itself, which is safe because sizes come from the form factor registry, so
@@ -83,8 +83,9 @@ const OUTLINE_COLOR = new THREE.Color().setHex(0x606060, THREE.SRGBColorSpace);
 const SELECTED_OUTLINE_COLOR = new THREE.Color().setHex(0xffffff, THREE.SRGBColorSpace);
 
 // A single line material shared by every field's outline, patched to place each
-// instance from its aOffset/aScale attributes (three has no instanced-line
-// transform of its own) and to color it per-instance via aOutlineColor —
+// instance from its aOffset/aScale/aDirection attributes (three has no
+// instanced-line transform of its own) and to color it per-instance via
+// aOutlineColor —
 // domino coloring mode outlines a selected domino in SELECTED_OUTLINE_COLOR,
 // everything else stays OUTLINE_COLOR (see DominoModeller's copy effect).
 // Stateless, so sharing across every field in the app is safe: the
@@ -100,12 +101,22 @@ outlineMaterial.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nattribute vec3 aOffset;\nattribute vec3 aScale;\nattribute vec3 aOutlineColor;\nvarying vec3 vOutlineColor;",
+      "#include <common>\nattribute vec3 aOffset;\nattribute vec3 aScale;\nattribute vec2 aDirection;\nattribute vec3 aOutlineColor;\nvarying vec3 vOutlineColor;",
     )
-    // Replaces the stock `vec3 transformed = vec3( position );`.
+    // Replaces the stock `vec3 transformed = vec3( position );`. Each corner of
+    // the one-domino outline is scaled, then turned about the vertical axis to
+    // face the domino's direction (a unit vector, so its x and y are the cosine
+    // and sine of the turn), then moved to the domino's place.
     .replace(
       "#include <begin_vertex>",
-      "vec3 transformed = position * aScale + aOffset;\nvOutlineColor = aOutlineColor;",
+      [
+        "vec3 scaled = position * aScale;",
+        "vec3 transformed = vec3(",
+        "  aDirection.x * scaled.x - aDirection.y * scaled.y,",
+        "  aDirection.y * scaled.x + aDirection.x * scaled.y,",
+        "  scaled.z) + aOffset;",
+        "vOutlineColor = aOutlineColor;",
+      ].join("\n"),
     );
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vOutlineColor;")
@@ -189,6 +200,10 @@ function buildOutlineGeometry(capacity: number, size: DominoSize) {
   g.setAttribute("position", dominoEdgesFor(size).getAttribute("position").clone());
   g.setAttribute("aOffset", new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
   g.setAttribute("aScale", new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
+  g.setAttribute(
+    "aDirection",
+    new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2),
+  );
   // Left zero-initialized: the copy effect writes an outline color for every
   // instance below d.count, and instanceCount keeps the rest from being drawn.
   g.setAttribute(
@@ -282,6 +297,7 @@ export function DominoModeller({
 
     const aOffset = outlineGeometry.getAttribute("aOffset") as THREE.InstancedBufferAttribute;
     const aScale = outlineGeometry.getAttribute("aScale") as THREE.InstancedBufferAttribute;
+    const aDirection = outlineGeometry.getAttribute("aDirection") as THREE.InstancedBufferAttribute;
     const aOutlineColor = outlineGeometry.getAttribute(
       "aOutlineColor",
     ) as THREE.InstancedBufferAttribute;
@@ -292,10 +308,12 @@ export function DominoModeller({
     const sx = (size.thickness + e.x0 + e.x1) / size.thickness;
     const sy = (size.width + e.y0 + e.y1) / size.width;
     const sz = (size.length + e.z0 + e.z1) / size.length;
-    // Both geometries are centred on their origin, so growing by different
-    // amounts on opposite faces is a scale plus a shift of the centre.
-    const shiftX = (e.x1 - e.x0) / 2;
-    const shiftY = (e.y1 - e.y0) / 2;
+    // Both geometries are centered on their origin, so growing by different
+    // amounts on opposite faces is a scale plus a shift of the center. The
+    // shift is in the domino's own terms (along its thickness, across its
+    // width), so it is turned with each domino below.
+    const shiftAlong = (e.x1 - e.x0) / 2;
+    const shiftAcross = (e.y1 - e.y0) / 2;
 
     // Non-null while a picture is being shown *behind* the dominoes, in which
     // case the ones with no colour yet are drawn short enough to disappear
@@ -305,11 +323,18 @@ export function DominoModeller({
     const unpaintedScaleZ = unpaintedTopZ === null ? 0 : unpaintedTopZ / size.length;
 
     for (let i = 0; i < d.count; i++) {
-      const x = d.positions[3 * i] + shiftX;
-      const y = d.positions[3 * i + 1] + shiftY;
-      // STANDING this version, so no rotation — just lift the centre so the base
-      // sits on the build plane at z = 0. Half the *grown* length, less whatever
-      // the element grew downward, or an expanded domino sinks through the plane.
+      // Which way the domino faces: a unit vector along its thickness, so it
+      // is the cosine and sine of its turn. (1, 0) for a domino not turned.
+      const directionX = d.directions[2 * i];
+      const directionY = d.directions[2 * i + 1];
+      // The Expand shift, turned to match: along the direction, then across it
+      // (a quarter-turn counter-clockwise from it, (-directionY, directionX)).
+      const x = d.positions[3 * i] + directionX * shiftAlong - directionY * shiftAcross;
+      const y = d.positions[3 * i + 1] + directionY * shiftAlong + directionX * shiftAcross;
+      // STANDING this version, so turned only about the vertical axis — and the
+      // center lifted so the base sits on the build plane at z = 0. Half the
+      // *grown* length, less whatever the element grew downward, or an expanded
+      // domino sinks through the plane.
       const z = d.positions[3 * i + 2] + (size.length + e.z1 - e.z0) / 2;
 
       // White outline for a domino the user selected *or* one under a paint
@@ -329,14 +354,22 @@ export function DominoModeller({
       // squashed domino covers exactly the same pixels — all that moves is where
       // it sits relative to the picture.
       const dominoScaleZ = squashed ? unpaintedScaleZ : sz;
-      const dominoCentreZ = squashed ? unpaintedTopZ! / 2 : z;
+      const dominocenterZ = squashed ? unpaintedTopZ! / 2 : z;
 
-      // makeScale/makeTranslation each reset the matrix, so this can't be two
-      // make* calls — the scale has to be built first and then positioned. Note
-      // the matrix is written at full size even when hidden: it's what the
-      // raycaster reads, so collapsing it would make the domino unclickable
-      // (see dominoFillMaterial).
-      scratchMatrix.makeScale(sx, sy, dominoScaleZ).setPosition(x, y, dominoCentreZ);
+      // The instance's matrix scales the one-domino box, turns it about the
+      // vertical axis to face its direction, and moves it into place, all in
+      // one. Written out directly (Matrix4.set takes it row by row) rather
+      // than built from three make* calls, each of which would reset the
+      // matrix; the turn's cosine and sine are just the direction's x and y.
+      // Note the matrix is written at full size even when hidden: it's what
+      // the raycaster reads, so collapsing it would make the domino
+      // unclickable (see dominoFillMaterial).
+      scratchMatrix.set(
+        directionX * sx, -directionY * sy, 0, x,
+        directionY * sx, directionX * sy, 0, y,
+        0, 0, dominoScaleZ, dominocenterZ,
+        0, 0, 0, 1,
+      );
       mesh.setMatrixAt(i, scratchMatrix);
       aVisible.setX(i, isHidden ? 0 : 1);
 
@@ -347,6 +380,7 @@ export function DominoModeller({
       const outlineScale =
         isHidden && !isHighlighted ? NO_OUTLINE_SCALE : { x: sx, y: sy, z: dominoScaleZ };
       aScale.setXYZ(i, outlineScale.x, outlineScale.y, outlineScale.z);
+      aDirection.setXY(i, directionX, directionY);
       // The outline alone takes the bias; the fill stays put, so a highlighted
       // domino is never drawn at a different height than its neighbours. A hover
       // box needs it as much as a selection box does: without it the neighbours
@@ -355,7 +389,7 @@ export function DominoModeller({
         i,
         x,
         y,
-        isHighlighted ? dominoCentreZ + SELECTED_OUTLINE_Z_BIAS : dominoCentreZ,
+        isHighlighted ? dominocenterZ + SELECTED_OUTLINE_Z_BIAS : dominocenterZ,
       );
       // colorIds[i] is a live reference into the inventory (0 = unpainted);
       // rgbById[...] is undefined for both the sentinel and a since-deleted
@@ -390,6 +424,7 @@ export function DominoModeller({
 
     aOffset.needsUpdate = true;
     aScale.needsUpdate = true;
+    aDirection.needsUpdate = true;
     aOutlineColor.needsUpdate = true;
     aVisible.needsUpdate = true;
     outlineGeometry.instanceCount = d.count;

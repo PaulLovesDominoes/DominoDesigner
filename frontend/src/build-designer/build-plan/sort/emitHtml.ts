@@ -17,8 +17,11 @@ import type { SortPlanOptions } from "./object-model";
  * Nothing loads late, so nothing reflows after the measurements are taken.
  */
 
-/** Renders one row as `Row 7: White(x14) - Khaki(x1) || White(x5)`. */
-function rowHtml(row: SortRow): string {
+/**
+ * Renders one row as `Row 7: White(x14) - Khaki(x1) || White(x5)`, with the
+ * element's own word for a row in place of "Row" ("Circle 3: …").
+ */
+function rowHtml(row: SortRow, rowName: string): string {
   const text = row.batches
     .map((batch) =>
       batch
@@ -27,7 +30,7 @@ function rowHtml(row: SortRow): string {
     )
     .join(" || ");
 
-  return `<div class="row" data-row="${row.number}"><span class="rowNo">Row ${row.number}:</span> ${text}</div>`;
+  return `<div class="row" data-row="${row.number}"><span class="rowNo">${escapeHtml(rowName)} ${row.number}:</span> ${text}</div>`;
 }
 
 /**
@@ -69,6 +72,7 @@ const PAGINATE_SCRIPT = `
   function paginate(pagesEl, flow) {
     var blocks = [].slice.call(flow.children);
     var planName = flow.getAttribute("data-plan-name") || "";
+    var rowNamePlural = flow.getAttribute("data-row-name-plural") || "Rows";
     flow.parentNode.removeChild(flow);
 
     function makePage() {
@@ -120,7 +124,9 @@ const PAGINATE_SCRIPT = `
       var text = "Page " + (p + 1) + " of " + pages.length;
       if (rows.length > 0) {
         text +=
-          " — Rows " +
+          " — " +
+          rowNamePlural +
+          " " +
           rows[0].getAttribute("data-row") +
           "-" +
           rows[rows.length - 1].getAttribute("data-row");
@@ -139,9 +145,16 @@ export function emitSortHtml(
   const geometry = pageGeometry(options.paper, options.orientation);
   const name = model.ddObjectName;
 
-  const batchNote = options.batching
-    ? `<div class="note">Batches of ${options.batchSize} are separated by <code>||</code> — one template load each. A gap counts as a slot.</div>`
-    : "";
+  // An element that isn't a grid is batched by its own rule rather than by a
+  // template's size. For a grid, a hidden domino still takes one of the
+  // template's slots, so a batch is counted in places, not dominoes; a circle
+  // field's quarters don't depend on what is hidden, so it only needs telling
+  // where the skip goes.
+  const batchNote = !options.batching
+    ? ""
+    : model.nonGrid
+      ? `<div class="note">Batches are separated by <code>||</code>: ${escapeHtml(model.nonGrid.batchRule)}. A hidden domino is listed as <em>skip</em>, in its place.</div>`
+      : `<div class="note">Batches of ${options.batchSize} are separated by <code>||</code> — one template load each. A hidden domino is listed as <em>skip</em> and still takes a slot of the template.</div>`;
 
   const legendPage =
     `<section class="page">` +
@@ -174,9 +187,9 @@ export function emitSortHtml(
     `,
     body:
       legendPage +
-      `<div id="flow" data-plan-name="${escapeHtml(name)}">${rows
-        .map(rowHtml)
-        .join("")}</div>`,
+      `<div id="flow" data-plan-name="${escapeHtml(name)}" data-row-name-plural="${escapeHtml(
+        model.rowNamePlural,
+      )}">${rows.map((row) => rowHtml(row, model.rowName)).join("")}</div>`,
     script: { name: "sortPlanPagination.js", code: PAGINATE_SCRIPT },
   });
 }

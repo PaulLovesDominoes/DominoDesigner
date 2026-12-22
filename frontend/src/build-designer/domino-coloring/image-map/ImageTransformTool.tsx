@@ -324,8 +324,8 @@ export default function ImageTransformTool() {
     useStore.getState().updateImageMap(dominoColoringId, target);
   };
 
-  const centreX = rect.x + rect.width / 2;
-  const centreY = rect.y + rect.height / 2;
+  const centerX = rect.x + rect.width / 2;
+  const centerY = rect.y + rect.height / 2;
 
   return (
     <group position={[origin.x, origin.y, 0]}>
@@ -341,7 +341,7 @@ export default function ImageTransformTool() {
           tools take turns, and this one is mounted only for as long as Resize
           and Move is. */}
       <mesh
-        position={[centreX, centreY, DISMISS_Z]}
+        position={[centerX, centerY, DISMISS_Z]}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           useStore.getState().setImageTransformActive(false);
@@ -360,7 +360,7 @@ export default function ImageTransformTool() {
           No visibility test: entering this mode shows the picture, so there is
           no such thing as being in here with a hidden one. */}
       <mesh
-        position={[centreX, centreY, MOVE_Z]}
+        position={[centerX, centerY, MOVE_Z]}
         scale={[rect.width, rect.height, 1]}
         renderOrder={MOVE_ORDER}
         onPointerDown={(e) => beginDrag("move", e)}
@@ -378,7 +378,7 @@ export default function ImageTransformTool() {
       {/* Border around the picture. */}
       <lineSegments
         geometry={unitEdges}
-        position={[centreX, centreY, BORDER_Z]}
+        position={[centerX, centerY, BORDER_Z]}
         scale={[rect.width, rect.height, 1]}
         renderOrder={BORDER_ORDER}
       >
@@ -407,7 +407,7 @@ export default function ImageTransformTool() {
           this mode is on. */}
       {dragging && (
         <mesh
-          position={[centreX, centreY, CATCH_Z]}
+          position={[centerX, centerY, CATCH_Z]}
           onPointerMove={onCatchMove}
           onPointerUp={() => endDrag(false)}
           onPointerLeave={() => endDrag(false)}

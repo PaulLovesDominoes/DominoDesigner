@@ -14,7 +14,7 @@ import type { DDObject } from "@/build-designer/object-types/registry";
 import type { DDObjectId } from "@/build-designer/object-types/base";
 import type { Bounds } from "@/types";
 import { allowedBuildPlaneRect } from "@/build-designer/build-model/buildPlaneResize";
-import { cursorFor, moveRect, resizeRect, type ResizeHandleId } from "./resizeHandles";
+import { cursorFor, moveRect, rectLiesWithin, resizeRect, type ResizeHandleId } from "./resizeHandles";
 import ResizeHandleMeshes from "./ResizeHandleMeshes";
 
 // Z layering, lowest first. Picking planes sit just above the build plane (a
@@ -362,9 +362,17 @@ export default function SelectionTool() {
     const s = useStore.getState();
     const obj = s.ddObjects[d.originalObject.id];
     if (!obj) return;
-    const patch = applyDDObjectBounds(obj, target);
+    // The handle goes along for a resize, so a type that keeps its proportions
+    // knows which edge is being dragged (setBounds in object-types/base.ts).
+    const patch = applyDDObjectBounds(obj, target, d.handle === "move" ? undefined : d.handle);
     // undefined = target too small/invalid; skip the frame, keep last valid.
-    if (patch) s.updateDDObject(obj.id, patch);
+    if (!patch) return;
+    // Nor may the element leave the build plane. Clamping the target already
+    // sees to that for a rectangle; a circle grows all round from any handle,
+    // so its result is checked too.
+    const resultBounds = getDDObjectBounds({ ...obj, ...patch } as DDObject);
+    if (resultBounds && !rectLiesWithin(resultBounds, root)) return;
+    s.updateDDObject(obj.id, patch);
   };
 
   /** Starts a drag on one of the build plane's handles. */
@@ -519,7 +527,7 @@ export default function SelectionTool() {
             <lineBasicMaterial color="#3246f9" transparent depthTest={false} />
           </lineSegments>
 
-          {/* Corner + edge resize handles. */}
+          {/* The corner and edge resize handles. */}
           <ResizeHandleMeshes
             bounds={selectedBounds}
             z={HANDLE_Z}

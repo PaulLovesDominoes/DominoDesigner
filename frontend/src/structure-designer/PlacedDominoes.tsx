@@ -64,21 +64,21 @@ export default function PlacedDominoes() {
     const drawnFrom: number[] = [];
     if (!group) return { matrices, drawnFrom };
 
-    const centre = new THREE.Vector3();
+    const center = new THREE.Vector3();
     const turn = new THREE.Quaternion();
     const size = new THREE.Vector3();
 
     for (let i = 0; i < group.dominoes.length && i < boxes.length; i++) {
       if (hideDominoesAbove && group.dominoes[i].layer > layer) continue;
       const box = boxes[i];
-      centre.set(box.centreX, box.centreY, (box.z0 + box.z1) / 2);
+      center.set(box.centerX, box.centerY, (box.z0 + box.z1) / 2);
       // compose() fills in one matrix from three separate facts: where the box
       // goes, how it is turned, and how big it is. A quaternion is three.js's way
       // of holding a rotation; this one is a turn about the upright axis by the
       // angle between the domino's two attachment points.
       turn.setFromAxisAngle(UP, Math.atan2(box.uY, box.uX));
       size.set(box.halfU * 2, box.halfV * 2, box.z1 - box.z0);
-      matrices.push(new THREE.Matrix4().compose(centre, turn, size));
+      matrices.push(new THREE.Matrix4().compose(center, turn, size));
       drawnFrom.push(i);
     }
 

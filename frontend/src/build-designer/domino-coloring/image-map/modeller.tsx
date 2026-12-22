@@ -44,7 +44,7 @@ export default function ImageMapModeller() {
 
   return (
     <group position={[origin.x, origin.y, 0]}>
-      {/* planeGeometry is centred on its own origin, so the position is the
+      {/* planeGeometry is centered on its own origin, so the position is the
           rectangle's middle rather than its corner. */}
       <mesh
         position={[

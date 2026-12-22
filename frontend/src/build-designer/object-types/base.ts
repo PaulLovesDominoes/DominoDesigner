@@ -7,9 +7,10 @@ import type {
   ReadonlyDominoColorsByCell,
 } from "../dominoes/colorMemory";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
-import type { Bounds } from "../../types";
+import type { Bounds, Position } from "../../types";
 import type { FormFactorId } from "../../form-factors/registry";
 import type { ElementOrigin } from "../build-model/elementOrigin";
+import type { ResizeHandleId } from "../canvas/resizeHandles";
 
 /** System-generated unique id for a DDObject in the hierarchy, e.g. "DDO-1". */
 export type DDObjectId = string;
@@ -62,7 +63,7 @@ export interface DominoRowCol {
 /**
  * Extra size added to a domino's drawn footprint, in mm, per side: x0/y0/z0 on
  * the -X/-Y/-Z faces, x1/y1/z1 on the +X/+Y/+Z. Per side rather than per axis so
- * a type whose dominoes don't sit centred in the room around them can grow into
+ * a type whose dominoes don't sit centered in the room around them can grow into
  * the space it actually has, rather than growing symmetrically and overlapping on
  * one edge. See `dominoExpansion` below.
  */
@@ -76,14 +77,120 @@ export interface DominoExpansion {
 }
 
 /**
- * What the app has decided for a new element before its type builds it — passed
- * to `createFromRegion`. Today that is only the form factor: a domino-producing
- * type has to know it before it can work out how many dominoes fit the region,
- * and the store remembers the one last chosen (see store.ts's
- * newElementFormFactor). A type with no dominoes ignores it.
+ * What the app has decided for a new element before its type builds it, passed
+ * to `createByDrag`'s `create`. A type reads what applies to it.
  */
 export interface DDObjectCreationContext {
+  /**
+   * A domino-producing type has to know its form factor before it can work out
+   * how many dominoes fit what was drawn; the store remembers the one last
+   * chosen (see store.ts's newElementFormFactor). A type with no dominoes
+   * ignores it.
+   */
   formFactor: FormFactorId;
+  /**
+   * The build plane's footprint. A new element must lie wholly on it, and the
+   * placement tool refuses one that doesn't. Both points of the drag are
+   * already on it, which is enough for a rectangle; a type whose shape reaches
+   * past its two points (a circle round its center) shrinks itself to fit.
+   */
+  planeBounds: Bounds;
+}
+
+/**
+ * The two ends of the drag that creates an element, in build-plane mm: where
+ * the button went down, and where the pointer is now (or was let go).
+ */
+export interface CreationDrag {
+  start: Position;
+  end: Position;
+}
+
+/**
+ * Props handed to a type's creation preview, which is drawn inside the
+ * designer's <Canvas> while the drag is under way.
+ */
+export interface DDObjectCreationPreviewProps {
+  drag: CreationDrag;
+  /** See DDObjectCreationContext.planeBounds; the preview should show what `create` will make. */
+  planeBounds: Bounds;
+  /** Height above the build plane to draw at, chosen by the placement tool so the preview sits above the plane. */
+  z: number;
+}
+
+/** See `createByDrag` on DDObjectTypeDefinition. */
+export interface DDObjectCreationByDrag<T extends DDObjectBase = DDObjectBase> {
+  /** What to draw while dragging: an R3F component, like a type's modeller. */
+  Preview: ComponentType<DDObjectCreationPreviewProps>;
+  /**
+   * The creation patch the drag makes (merged over create()'s defaults), or
+   * undefined when it is too small to make anything — the tool then discards
+   * the drag rather than creating a degenerate element.
+   */
+  create(drag: CreationDrag, context: DDObjectCreationContext): Partial<T> | undefined;
+}
+
+/** A straight line, from one point to another. */
+export interface LineSegment {
+  from: Position;
+  to: Position;
+}
+
+/**
+ * What the build plans need from a type whose dominoes don't stand in rows and
+ * columns on the page, such as a circle field's, which run round circles. See
+ * `nonGridBuildPlan` on DDObjectTypeDefinition.
+ */
+export interface DDObjectNonGridBuildPlan<T extends DDObjectBase = DDObjectBase> {
+  /**
+   * What one of its rows (in `dominoRowCol`'s sense) is called in a plan, where
+   * a grid says "Row", and the same word for several.
+   */
+  rowName: string;
+  rowNamePlural: string;
+  /**
+   * One or two sentences saying how its rows and columns are numbered, where a
+   * grid's are simply counted from its upper left. Shown with the CSV export,
+   * whose grid has nothing else to say which cell is which domino.
+   */
+  numberingExplanation: string;
+  /**
+   * How a row is cut into batches, in a few lowercase words ("one per quarter
+   * circle"). The Sort Plan shows it where a grid has its batch size.
+   */
+  batchRule: string;
+  /**
+   * The columns, in `dominoRowCol`'s numbering, where each batch of `row`
+   * starts: in increasing order, the first being the row's first column. A row
+   * that is one batch gives just that first column.
+   */
+  batchStartColumns(ddObject: T, row: number): readonly number[];
+  /**
+   * Optional straight lines the Layout draws under the dominoes to help the
+   * builder find their way round (a circle field's four axes, where its
+   * batches start). In the same mm as `DominoData.positions`: from the lower
+   * left of the element's `bounds()`, y up.
+   */
+  layoutGuideLines?(ddObject: T): readonly LineSegment[];
+}
+
+/** Distances for a builder to mark out, listed on the Layout's legend page. */
+export interface LayoutMarkings {
+  /** What they are, as a heading in sentence case ("Circle dimensions"). */
+  title: string;
+  /** The order they are listed in, in a few lowercase words ("from inside out"). */
+  order: string;
+  /** Where each is measured from and to, in a sentence. */
+  howMeasured: string;
+  /** The distances, in mm, in the order they are listed. */
+  distancesMm: readonly number[];
+  /**
+   * Where a `||` is written, so a long list can be followed: between every this
+   * many, or, for a type whose distances are one per printed row with the top
+   * row first, `"layoutRowRules"` — wherever the Layout draws a rule between two
+   * rows, so the list lines up with the printed rules however the user sets them.
+   */
+  groupSize: number | "layoutRowRules";
 }
 
 /**
@@ -232,10 +339,10 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * its encoding adds. The *decode*
    * from `flatIndex` to the live `(row, col)` depends on the current
    * `dominoesPerRow`; the anchor-relative meaning laid over it never does.
-   * A future spiral/rings type must uphold the same contract for its own
-   * scheme.
+   * circleField packs (circle, place round it), which a change of size or
+   * spacing never alters.
    * Types with no cell-id function simply don't get color preservation
-   * across a regenerate — today that's every type except fieldElement.
+   * across a regenerate.
    *
    * A cell id is the type's *private* packing of the domino's dimensions index
    * (see `dominoColorStorage` below) into one number, for use as a Map key.
@@ -314,8 +421,8 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * are what lets a pattern of colors copied from one element be pasted onto a
    * *different* kind of element — dominoes are organised into lines by their
    * very nature, so nearly every element type is row/col-like under some
-   * reading: a field is literally rows and columns; concentric circles and
-   * spirals are polar (col = rings out from the centre, row = position around);
+   * reading: a field is literally rows and columns; concentric circles are
+   * polar (row = which circle, col = place round it);
    * a line is row 0, col 0..n; a wall is a short wide field.
    *
    * Contract:
@@ -345,11 +452,27 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * The inverse of `dominoRowCol` — see its contract. Returns undefined when
    * (row, col) falls outside this instance's dominoes, and *that return is the
    * per-type control over paste's edge behavior*: a field rejects out-of-range
-   * so a stamped pattern is clipped at the boundary, whereas a concentric-circle
-   * type would wrap `row` all the way around the ring while still rejecting an
-   * out-of-range `col`.
+   * so a stamped pattern is clipped at the boundary, whereas circleField wraps
+   * `col` all the way round its circle while still rejecting a `row` that is no
+   * circle.
    */
   dominoIndexAt?(ddObject: T, row: number, col: number): number | undefined;
+  /**
+   * Optional, for a type whose dominoes don't stand in rows and columns on the
+   * page (see DDObjectNonGridBuildPlan). Declaring it changes the build plans
+   * in two ways: the Layout prints the whole element on one page, scaled to
+   * fit, since cutting it into pages by column ranges needs a grid; and each
+   * row is cut into batches by the type's own rule instead of by the Sort
+   * Plan's template size. A type without it is printed as a grid.
+   */
+  nonGridBuildPlan?: DDObjectNonGridBuildPlan<T>;
+  /**
+   * Optional distances a builder measures out on the floor with a ruler before
+   * setting up, so the element doesn't drift as it is built (a circle field's
+   * distance from its center to each circle, a field's from its top row to
+   * each row). The Layout always lists them on its legend page.
+   */
+  layoutMarkings?(ddObject: T): LayoutMarkings;
   /**
    * Snap an arbitrary point in this instance's parent-relative mm — the space
    * DominoData.positions lives in — onto its own grid.
@@ -357,19 +480,19 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * Domino coloring mode's shape-select gestures use it so a shape can be placed
    * on the lattice rather than wherever the cursor happened to land. That is
    * what makes a circle symmetric: it is impossible to click exactly on a
-   * domino's midpoint or exactly between two, and a centre a hair off takes a
-   * different count on each side. With the centre snapped, the midpoints are
+   * domino's midpoint or exactly between two, and a center a hair off takes a
+   * different count on each side. With the center snapped, the midpoints are
    * symmetric about it and the count matches at *every* radius.
    *
    * Declaring it is the whole of "this type has a grid" — a type that omits it
    * is simply never snapped, and shape-select substitutes an identity so no
    * variant has to branch on support. What counts as a snap point is entirely
-   * the type's business; a field offers every domino's centre plus every
+   * the type's business; a field offers every domino's center plus every
    * midpoint between them.
    *
    * Must NOT clamp to the instance's current extent. A shape's origin
    * legitimately sits outside it — a large circle whose arc merely clips the
-   * field is centred well away from it — so the lattice returned here is
+   * field is centered well away from it — so the lattice returned here is
    * conceptually infinite.
    */
   snapShapePoint?(ddObject: T, x: number, y: number): { x: number; y: number };
@@ -412,21 +535,32 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
   /**
    * Optional: realise a target footprint on this instance — the write path for
    * cursor-based move and resize, the manipulation analogue of
-   * `createFromRegion`. Returns the store patch that makes the instance occupy
+   * `createByDrag`. Returns the store patch that makes the instance occupy
    * `bounds`, or undefined if the target is too small/invalid (the manipulation
    * tool then discards that drag frame, keeping the last valid state). Per-type
    * because each type maps a rectangle onto its own position/size fields.
+   *
+   * `handle` is the resize handle being dragged, and is absent for a move. A
+   * rectangle can be read without it, but a shape that keeps its proportions
+   * needs it: a circle field keeps its center still and takes its new radius
+   * from whichever edge the handle drives. The tools build each frame's
+   * rectangle from where the drag started, while handing over the element as it
+   * is now, so the rectangle alone can't always say which edge moved.
    */
-  setBounds?(ddObject: T, bounds: Bounds): Partial<T> | undefined;
+  setBounds?(ddObject: T, bounds: Bounds, handle?: ResizeHandleId): Partial<T> | undefined;
   /**
-   * Optional: how a region drawn on the build plane becomes an instance of
-   * this type. Returns the creation patch (merged over create()'s defaults),
-   * or undefined if the region is too small/invalid — the placement tool
-   * discards drags like that rather than creating a degenerate DDObject.
-   * `context` carries the choices the app makes for every new element; a type
-   * reads what applies to it.
+   * Optional: how an element of this type is drawn onto the build plane with a
+   * press and a drag. A type without it can't be placed from the New menu.
+   *
+   * The placement tool (canvas/CreateByRegionTool.tsx) owns everything every
+   * type shares — arming, the plane that catches the drag, keeping both points
+   * on the build plane, Escape, and opening the dialog — and hands the type
+   * the two points. What the points mean, and what is drawn between them while
+   * dragging, is the type's: a field takes them as opposite corners, a circle
+   * field as the center and a point on the edge. `rectangleDrag`
+   * (object-types/creationDrag.tsx) supplies the common rectangular case.
    */
-  createFromRegion?(region: Bounds, context: DDObjectCreationContext): Partial<T> | undefined;
+  createByDrag?: DDObjectCreationByDrag<T>;
 }
 
 /**

@@ -40,7 +40,7 @@ export interface TriangleSelectState {
    */
   windingSign: number;
   /**
-   * How far outside each edge a domino's centre may sit and still count, in the
+   * How far outside each edge a domino's center may sit and still count, in the
    * units `edgeCross` returns rather than in millimetres — see buildTriangleState
    * for why that conversion is done here instead of per domino.
    */
@@ -186,7 +186,7 @@ export const triangleSelectDefinition: ShapeSelectDefinition<TriangleSelectState
   },
 
   /**
-   * Is the domino centred on (x, y) inside the triangle?
+   * Is the domino centered on (x, y) inside the triangle?
    *
    * A point is inside exactly when it is on the same side of all three edges.
    * `edgeCross` gives the side as a sign, and multiplying by the triangle's own

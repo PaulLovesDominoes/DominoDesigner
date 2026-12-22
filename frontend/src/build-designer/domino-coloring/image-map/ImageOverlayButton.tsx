@@ -126,7 +126,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
    * The point of it is an edge grip, which stretches the picture out of shape
    * (only a corner grip holds the proportions). There is no other way back.
    *
-   * It keeps the *centre* rather than the stored x/y, which is the lower-left
+   * It keeps the *center* rather than the stored x/y, which is the lower-left
    * corner: growing out of one corner would shift the picture across the field,
    * and "reset the size" should not move anything.
    *

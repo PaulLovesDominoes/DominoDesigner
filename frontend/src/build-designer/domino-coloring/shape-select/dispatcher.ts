@@ -17,7 +17,7 @@ import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from 
  *
  * Midpoint, deliberately. The goal of shape selection is a set of dominoes that
  * approximates the shape as closely as possible, and testing each domino's
- * centre is what achieves that. Requiring a domino to be fully enclosed, or
+ * center is what achieves that. Requiring a domino to be fully enclosed, or
  * accepting any domino the outline merely touches, both give unnecessarily
  * jagged edges. Do not "correct" this to an intersection test against
  * DominoColoringTool's `footprint()`.
@@ -27,7 +27,7 @@ import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from 
  * absent from this whole subsystem: it changes how big a domino is *drawn*, not
  * where its midpoint is, so a shape takes exactly the same dominoes whether it
  * is on or off. The rectangle band's predicates do consult it, because they
- * test against a domino's drawn footprint rather than its centre.
+ * test against a domino's drawn footprint rather than its center.
  *
  * Ascending order matters: DominoColoringTool's sameIndices redraw guard is a plain
  * elementwise compare over these lists.
@@ -52,11 +52,11 @@ export function indicesInShape(
  * needs.
  *
  * A gesture defines itself by points, not by dominoes: a rubber band by its
- * press and release, a circle by its centre and its rim. None of those need
+ * press and release, a circle by its center and its rim. None of those need
  * land on a domino — a press can fall in the gap between two, in the element's
  * margin, or (Ctrl+drag) off the element entirely. But
  * selectionMovingCornerIndex is stepped by nearestInDirection and
- * selectionFixedCornerIndex is measured by rectFromIndices, both of which take
+ * selectionFixedCornerIndex is measured by indicesWithCentersBetween, both of which take
  * indices, so each point has to be snapped onto one.
  *
  * `candidates` is deliberately the gesture's own result rather than every

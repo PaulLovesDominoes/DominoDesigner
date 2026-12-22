@@ -3,7 +3,7 @@ import type { StateCreator } from "zustand";
 import type { AppState } from "../../store";
 import type { Bounds } from "../../types";
 import { createDDObject, type DDObject, type DDObjectType } from "../object-types/registry";
-import type { DDObjectId } from "../object-types/base";
+import type { CreationDrag, DDObjectId } from "../object-types/base";
 import { DEFAULT_BUILD_NAME, type BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
 import { applyRemoveDDObject } from "../object-types/ddObjectOps";
 import { pushUndoEdit, withCameraShiftAdded } from "../history/appStoreSlice";
@@ -86,9 +86,9 @@ export interface BuildModelSlice {
 
   // Mint a DDObject of `type` under the root, apply `patch`, and open its
   // properties in creating mode. Registry-driven, so any element tool uses it
-  // unchanged — the store stays free of per-type creation logic. `region` is
-  // the rectangle drawn to make it, kept as store.ts's creationRegion.
-  createElement: (type: DDObjectType, patch: Partial<DDObject>, region: Bounds) => void;
+  // unchanged — the store stays free of per-type creation logic. `drag` is the
+  // drag that made it, kept as store.ts's creationDrag.
+  createElement: (type: DDObjectType, patch: Partial<DDObject>, drag: CreationDrag) => void;
   // The single write path for property editors: shallow-merge into a DDObject.
   updateDDObject: (id: DDObjectId, patch: Partial<DDObject>) => void;
   // Delete a DDObject and its descendants. The root plane cannot be deleted.
@@ -359,7 +359,7 @@ export const createBuildModelSlice: StateCreator<
       });
     },
 
-    createElement: (type, patch, region) =>
+    createElement: (type, patch, drag) =>
       set((s) => {
         const id = `DDO-${s.nextDDObjectNumber}`;
         const element = { ...createDDObject(type, id), ...patch } as DDObject;
@@ -376,7 +376,7 @@ export const createBuildModelSlice: StateCreator<
           editingDDObjectId: id,
           editingSnapshot: element,
           creatingDDObjectId: id,
-          creationRegion: region,
+          creationDrag: drag,
           // A fresh creation shouldn't leave a previous selection highlighted.
           selectedDDObjectId: null,
         };

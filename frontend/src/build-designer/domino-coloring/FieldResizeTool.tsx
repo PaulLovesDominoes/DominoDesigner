@@ -4,9 +4,13 @@ import { useShallow } from "zustand/shallow";
 import { EdgesGeometry, PlaneGeometry } from "three";
 
 import { useStore } from "@/store";
-import { applyDDObjectBounds, getDDObjectBounds, type DDObject } from "@/build-designer/object-types/registry";
+import {
+  applyDDObjectBounds,
+  getDDObjectBounds,
+  type DDObject,
+} from "@/build-designer/object-types/registry";
 import type { Bounds } from "@/types";
-import { cursorFor, resizeRect, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
+import { cursorFor, rectLiesWithin, resizeRect, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
 import ResizeHandleMeshes from "@/build-designer/canvas/ResizeHandleMeshes";
 
 // Heights above the build plane, which only order these pieces among
@@ -187,10 +191,16 @@ export default function FieldResizeTool() {
     const s = useStore.getState();
     const current = s.ddObjects[drag.originalDDObject.id];
     if (!current) return;
-    const patch = applyDDObjectBounds(current, target);
+    // The handle goes along so a circle knows which edge is being dragged.
+    const patch = applyDDObjectBounds(current, target, drag.handle);
     // undefined: the type refuses that size (too small to hold a domino). Skip
     // this move and keep the last size it accepted.
-    if (patch) s.updateDDObject(current.id, patch);
+    if (!patch) return;
+    // Nor may the element leave the build plane, which a circle growing all
+    // round could (see SelectionTool's onCatchMove).
+    const resultBounds = getDDObjectBounds({ ...current, ...patch } as DDObject);
+    if (resultBounds && !rectLiesWithin(resultBounds, plane)) return;
+    s.updateDDObject(current.id, patch);
   };
 
   /**

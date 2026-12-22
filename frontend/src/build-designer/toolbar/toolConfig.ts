@@ -31,7 +31,7 @@ export const SELECT_TOOL = {
  */
 export interface PlacementToolDef {
   /**
-   * The type this places, through that type's own createFromRegion. Its icon
+   * The type this places, through that type's own createByDrag. Its icon
    * comes from the type too (the registry's getDDObjectIcon), so the New menu
    * and the hierarchy panel can't show a type under two different glyphs.
    */
@@ -50,6 +50,11 @@ export const PLACEMENT_TOOLS: PlacementToolDef[] = [
     elementType: "fieldElement",
     label: "Field",
     placementHint: "Drag on the build plane to place a field",
+  },
+  {
+    elementType: "circleField",
+    label: "Circle Field",
+    placementHint: "Press where the middle goes, then drag out to the edge",
   },
 ];
 

@@ -11,7 +11,7 @@ import {
  *
  * A <mesh> is one drawn thing in the three.js scene: a shape (the
  * planeGeometry) plus a material saying how to colour it. planeGeometry is
- * centred on its own origin, hence the half-width/half-height offset that puts
+ * centered on its own origin, hence the half-width/half-height offset that puts
  * the plane's lower-left corner at (0, 0). meshBasicMaterial ignores lighting
  * and paints its colour flat, which is what the whole app does.
  */

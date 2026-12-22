@@ -70,6 +70,20 @@ export function readOneOf<T extends string>(
   return value as T;
 }
 
+/** One of a fixed list of numbers, such as how many dominoes a circle adds. */
+export function readNumberOneOf<T extends number>(
+  propertyFields: PropertyFields,
+  key: string,
+  options: readonly T[],
+  where: string,
+): T {
+  const value = propertyFields[key];
+  if (typeof value !== "number" || !(options as readonly number[]).includes(value)) {
+    fail(where, key, `one of ${options.join(", ")}`);
+  }
+  return value as T;
+}
+
 /** A point `{ x, y }` in millimeters. */
 export function readPosition(
   propertyFields: PropertyFields,

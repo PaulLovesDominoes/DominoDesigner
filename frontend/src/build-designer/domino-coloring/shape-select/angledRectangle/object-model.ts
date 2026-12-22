@@ -231,14 +231,14 @@ export const angledRectangleSelectDefinition: ShapeSelectDefinition<AngledRectan
   },
 
   /**
-   * Is the domino centred on (x, y) inside the rectangle? The offset from the
+   * Is the domino centered on (x, y) inside the rectangle? The offset from the
    * starting corner is measured along the drawn side and out from it, and both
    * have to fall inside the ranges worked out in buildRectangleState — which
    * already carry the margin and the direction each extent runs.
    *
    * A rectangle with no width is therefore a strip a millimetre either side of
    * the drawn line, which is why the opening drag takes the occasional domino
-   * whose centre it passes through. That is accepted rather than special-cased:
+   * whose center it passes through. That is accepted rather than special-cased:
    * the line is meant to select nothing much, not exactly nothing.
    */
   contains: (state, x, y) => {

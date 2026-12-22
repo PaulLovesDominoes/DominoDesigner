@@ -20,10 +20,10 @@ import type { CircleSelectState } from "../circle/object-model";
  * **Why both variants exist**, since "another way to draw a circle" undersells
  * it. They snap different things, and neither guarantee subsumes the other:
  *
- *   - **By radius** snaps the *centre*, so the dominoes it takes are symmetric
- *     about that centre at every radius.
+ *   - **By radius** snaps the *center*, so the dominoes it takes are symmetric
+ *     about that center at every radius.
  *   - **By diameter** snaps *both ends*, so the circle spans exactly between two
- *     dominoes the user picked. Its centre is only derived, as their midpoint,
+ *     dominoes the user picked. Its center is only derived, as their midpoint,
  *     and lands between snap points whenever the two ends are an odd number of
  *     half-pitches apart — so this one is not always symmetric.
  */
@@ -45,8 +45,8 @@ export interface CircleByDiameterSelectState extends CircleSelectState {
 /**
  * The circle with the given two ends of its diameter.
  *
- * CircleSelectState holds a centre and a point on the rim, which fits this
- * gesture with no new maths: the centre is the midpoint of the two ends, and
+ * CircleSelectState holds a center and a point on the rim, which fits this
+ * gesture with no new maths: the center is the midpoint of the two ends, and
  * either end serves as the rim point, so the radius comes out as half the span
  * automatically.
  */
@@ -109,7 +109,7 @@ export const circleByDiameterSelectDefinition: ShapeSelectDefinition<CircleByDia
   },
 
   // The two ends of the diameter — both snapped, so both land on real dominoes.
-  // Deliberately not the centre, which this gesture only derives and which can
+  // Deliberately not the center, which this gesture only derives and which can
   // sit in the gap between two dominoes.
   controlPoints: (state) => ({
     selectionFixedCornerPoint: { x: 2 * state.cx - state.ex, y: 2 * state.cy - state.ey },

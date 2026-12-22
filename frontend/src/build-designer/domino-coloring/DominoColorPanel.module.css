@@ -96,7 +96,7 @@
 /*
  * Marks a swatch that is in the mapping palette. It sits inside the swatch
  * rather than beside it so the colour it belongs to is unmistakable, and in the
- * top-left because the shortcut label is centred and the caret's old strip is on
+ * top-left because the shortcut label is centered and the caret's old strip is on
  * the right.
  *
  * text-shadow rather than a plate behind it: a plate would cover the very colour
@@ -117,7 +117,7 @@
  * Marks a colour from Other Dominoes: one the user doesn't own
  * (domino-inventory's InventoryEntry `inOtherDominoes`). Yellow rather than
  * red, since it is worth noticing but not an error. Top-right, clear of the
- * tick's corner and the centred shortcut. A plate of its own, unlike the tick,
+ * tick's corner and the centered shortcut. A plate of its own, unlike the tick,
  * because it must read on every colour and is small enough to hide little.
  */
 .otherDominoesBadge {

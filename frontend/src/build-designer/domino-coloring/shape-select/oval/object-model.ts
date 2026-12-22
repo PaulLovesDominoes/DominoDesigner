@@ -41,7 +41,7 @@ const PREVIEW_WIDTH_RATIO = 0.5;
  */
 export interface OvalSelectState {
   /**
-   * Centre — the midpoint of the oval's two ends, not a point the user pressed.
+   * center — the midpoint of the oval's two ends, not a point the user pressed.
    * It therefore *moves* during the opening drag, as the far end is dragged
    * around while the near end stays put.
    *
@@ -50,7 +50,7 @@ export interface OvalSelectState {
    * apart and their midpoint lands on a snap point only when that number is
    * even. The other half of the time it falls midway between two, somewhere no
    * single press could have produced. So an oval is not always symmetric about
-   * the domino centres the way a snapped circle always is.
+   * the domino centers the way a snapped circle always is.
    *
    * That is a price worth paying, because what snapping both ends actually buys
    * is an **exact angle**. With both ends on the lattice, the span between them
@@ -58,7 +58,7 @@ export interface OvalSelectState {
    * be horizontal lands on exactly horizontal and one meant to be vertical on
    * exactly vertical. Before it, axis-aligned ovals always came out slightly
    * canted and looked wrong — which is the problem this solved. Landing the ends
-   * on chosen dominoes is a second, smaller benefit; centre symmetry is the one
+   * on chosen dominoes is a second, smaller benefit; center symmetry is the one
    * thing given up.
    */
   centerX: number;
@@ -126,7 +126,7 @@ function buildOvalState(
  * one it has reached, both already snapped to the grid.
  *
  * The opening drag runs the oval's full length, end to end, rather than out
- * from its middle. So the centre is the midpoint of the two ends and *moves*
+ * from its middle. So the center is the midpoint of the two ends and *moves*
  * as the far end is dragged around, while the near end stays where it was
  * pressed. The half-length is half the distance between them.
  */
@@ -273,7 +273,7 @@ export const ovalSelectDefinition: ShapeSelectDefinition<OvalSelectState> = {
   },
 
   /**
-   * Is the domino centred on (x, y) inside the oval? The offset from the centre
+   * Is the domino centered on (x, y) inside the oval? The offset from the center
    * is measured along the oval's own two axes, then each is divided by that
    * axis's half-length; a point is inside when those two scaled distances
    * satisfy u² + v² <= 1, which is the circle test written in the oval's own
@@ -300,7 +300,7 @@ export const ovalSelectDefinition: ShapeSelectDefinition<OvalSelectState> = {
   // are places the user aimed at directly, and both are snapped, so each lands
   // on a real domino.
   //
-  // Deliberately not the centre, which the ends-based gesture only derives — it
+  // Deliberately not the center, which the ends-based gesture only derives — it
   // can land midway between two snap points and so sit in the gap between
   // dominoes, which is a poor place to start a Shift+Arrow from. The width end
   // is not used either: it is a size the user adjusted, not a place they aimed.

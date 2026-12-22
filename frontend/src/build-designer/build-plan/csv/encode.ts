@@ -64,7 +64,10 @@ export function encodeLayoutCsv(model: PlanModel): string {
   if (model.skipCount > 0) {
     lines.push(csvRow([`Gaps (no domino): ${model.skipCount}`]));
   }
-  lines.push(csvRow([`${model.rows} rows × ${model.cols} columns`]));
+  // A circle field's rows are its circles, so they are counted in its own word.
+  lines.push(csvRow([`${model.rows} ${model.rowNamePlural.toLowerCase()} × ${model.cols} columns`]));
+  // And since its grid isn't a picture of it, the file says how to read it.
+  if (model.nonGrid) lines.push(csvRow([model.nonGrid.numberingExplanation]));
 
   return UTF8_BOM + lines.join(LINE_END) + LINE_END;
 }

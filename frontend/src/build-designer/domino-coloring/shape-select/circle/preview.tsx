@@ -31,7 +31,7 @@ export default function CircleSelectPreview({
   previewStyle: ShapePreviewStyle;
 }) {
   // The one square root in the whole variant: once per frame, rather than once
-  // per domino as a centre/radius state shape would have forced.
+  // per domino as a center/radius state shape would have forced.
   const r = Math.sqrt(radiusSquared(state));
   if (r <= 0) return null; // a click's zero-radius circle draws nothing
 

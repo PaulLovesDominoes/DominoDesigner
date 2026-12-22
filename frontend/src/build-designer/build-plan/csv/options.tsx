@@ -14,10 +14,22 @@ import type { CsvPlanOptions } from "./object-model";
 export default function CsvPlanEditor({ model }: BuildPlanOptionsProps<CsvPlanOptions>) {
   return (
     <div className={styles.summary}>
-      <div>
-        A grid of <strong>{model.rows}</strong> rows &times;{" "}
-        <strong>{model.cols}</strong> columns, numbered from 1 at the upper left
-      </div>
+      {/* A grid reads like the element seen from above. An element that isn't
+          a grid (a circle field) says how its own rows and columns run. */}
+      {model.nonGrid ? (
+        <>
+          <div>
+            A grid of <strong>{model.rows}</strong> {model.rowNamePlural.toLowerCase()} &times;{" "}
+            <strong>{model.cols}</strong> columns
+          </div>
+          <div>{model.nonGrid.numberingExplanation}</div>
+        </>
+      ) : (
+        <div>
+          A grid of <strong>{model.rows}</strong> rows &times; <strong>{model.cols}</strong>{" "}
+          columns, numbered from 1 at the upper left
+        </div>
+      )}
       <div>
         <strong>{model.totalDominoes}</strong> dominoes in{" "}
         <strong>{model.colors.length}</strong>{" "}

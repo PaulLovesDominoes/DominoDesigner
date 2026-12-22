@@ -79,7 +79,7 @@ export const previewStyleFor = (mode: SelectionGestureMode): ShapePreviewStyle =
 const SEGMENTS = 64;
 
 /**
- * A filled disc and a matching outline ring, both of radius 1 and centred on
+ * A filled disc and a matching outline ring, both of radius 1 and centered on
  * the origin, shared by every round shape — circle scales them evenly, oval
  * scales x and y by different amounts to squash the disc into an ellipse. Any
  * later round-ish shape (a ring, an arc) wants the same two.

@@ -25,8 +25,9 @@ export interface SortRow {
   /** Counted from 1 at the top, the same way the layout's page headers count. */
   number: number;
   /**
-   * One entry per template-load when batching is on, and exactly one entry
-   * holding the whole row when it is off.
+   * One entry per template-load (or, for an element that isn't a grid, per
+   * batch by its own rule) when batching is on, and exactly one entry holding
+   * the whole row when it is off.
    */
   batches: SortRun[][];
   /** Dominoes and gaps together — what the row occupies, not what it uses. */
@@ -50,6 +51,17 @@ export function encodeSortRows(
   const batchSize =
     options.batching && options.batchSize >= 1 ? Math.floor(options.batchSize) : 0;
 
+  /**
+   * Whether a new batch starts at `col` of `row`. A grid is cut every
+   * `batchSize` positions; an element that isn't a grid says where its own
+   * batches start (a circle field's quarters), in place of the batch size.
+   */
+  const batchStartsAt = (row: number, col: number): boolean => {
+    if (!options.batching || col === 0) return false;
+    if (model.nonGrid) return model.nonGrid.batchStartsByRow[row].includes(col);
+    return batchSize > 0 && col % batchSize === 0;
+  };
+
   const rows: SortRow[] = [];
 
   for (let row = 0; row < model.rows; row++) {
@@ -69,7 +81,7 @@ export function encodeSortRows(
     for (let col = 0; col < length; col++) {
       // A gap still occupies a slot in the template, so batch boundaries are
       // counted in positions rather than in dominoes.
-      if (batchSize > 0 && col > 0 && col % batchSize === 0) {
+      if (batchStartsAt(row, col)) {
         if (run) batch.push(run);
         run = null;
         batches.push(batch);

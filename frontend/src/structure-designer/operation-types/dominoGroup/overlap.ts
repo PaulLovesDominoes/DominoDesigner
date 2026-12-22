@@ -42,9 +42,9 @@ import { placedDominoPlacement, type PlacedDomino } from "./dominoes";
  * below split into a flat rectangle in X/Y and a plain range of heights.
  */
 export interface DominoBox {
-  /** The centre of the footprint, on the build plane, in mm. */
-  centreX: number;
-  centreY: number;
+  /** The center of the footprint, on the build plane, in mm. */
+  centerX: number;
+  centerY: number;
   /**
    * The unit vector along u — the direction from one attachment point to the
    * other. The other footprint axis, v, is this turned a quarter-turn
@@ -88,10 +88,10 @@ export interface PickRay {
 
 /** Where a placed domino's box is, once the height of its layer's floor is known. */
 export function dominoBox(domino: PlacedDomino, floorZ: number): DominoBox {
-  const { centre, angleRad, extents } = placedDominoPlacement(domino, floorZ);
+  const { center, angleRad, extents } = placedDominoPlacement(domino, floorZ);
   return {
-    centreX: centre[0],
-    centreY: centre[1],
+    centerX: center[0],
+    centerY: center[1],
     uX: Math.cos(angleRad),
     uY: Math.sin(angleRad),
     halfU: extents[0] / 2,
@@ -101,7 +101,7 @@ export function dominoBox(domino: PlacedDomino, floorZ: number): DominoBox {
   };
 }
 
-/** How far the box reaches along one direction, measured from its own centre. */
+/** How far the box reaches along one direction, measured from its own center. */
 const radiusAlong = (box: DominoBox, axisX: number, axisY: number) =>
   Math.abs(box.uX * axisX + box.uY * axisY) * box.halfU +
   // v is u turned a quarter-turn anticlockwise.
@@ -119,10 +119,10 @@ export function boxFootprintBounds(box: DominoBox): PlaneRect {
   const reachX = radiusAlong(box, 1, 0);
   const reachY = radiusAlong(box, 0, 1);
   return {
-    minX: box.centreX - reachX,
-    minY: box.centreY - reachY,
-    maxX: box.centreX + reachX,
-    maxY: box.centreY + reachY,
+    minX: box.centerX - reachX,
+    minY: box.centerY - reachY,
+    maxX: box.centerX + reachX,
+    maxY: box.centerY + reachY,
   };
 }
 
@@ -147,8 +147,8 @@ export function boxFootprintBounds(box: DominoBox): PlaneRect {
 export function boxesOverlap(a: DominoBox, b: DominoBox): boolean {
   if (Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) <= OVERLAP_EPS_MM) return false;
 
-  const betweenX = b.centreX - a.centreX;
-  const betweenY = b.centreY - a.centreY;
+  const betweenX = b.centerX - a.centerX;
+  const betweenY = b.centerY - a.centerY;
 
   // Each box's u and its v. Written out rather than looped so the quarter-turn
   // is visible at the one place it happens.
@@ -179,10 +179,10 @@ export function pointInBoxFootprint(
   x: number,
   y: number,
 ): boolean {
-  const fromCentreX = x - box.centreX;
-  const fromCentreY = y - box.centreY;
-  const alongU = fromCentreX * box.uX + fromCentreY * box.uY;
-  const alongV = -fromCentreX * box.uY + fromCentreY * box.uX;
+  const fromcenterX = x - box.centerX;
+  const fromcenterY = y - box.centerY;
+  const alongU = fromcenterX * box.uX + fromcenterY * box.uY;
+  const alongV = -fromcenterX * box.uY + fromcenterY * box.uX;
   return (
     Math.abs(alongU) < box.halfU - OVERLAP_EPS_MM &&
     Math.abs(alongV) < box.halfV - OVERLAP_EPS_MM
@@ -206,8 +206,8 @@ export function boxFootprintTouchesRect(
 ): boolean {
   const rectHalfX = (rect.maxX - rect.minX) / 2;
   const rectHalfY = (rect.maxY - rect.minY) / 2;
-  const betweenX = (rect.minX + rect.maxX) / 2 - box.centreX;
-  const betweenY = (rect.minY + rect.maxY) / 2 - box.centreY;
+  const betweenX = (rect.minX + rect.maxX) / 2 - box.centerX;
+  const betweenY = (rect.minY + rect.maxY) / 2 - box.centerY;
 
   // Along X and along Y, where the rectangle's own reach is just its half size.
   if (Math.abs(betweenX) > radiusAlong(box, 1, 0) + rectHalfX) return false;
@@ -253,14 +253,14 @@ export function rayBoxDistance(
   box: DominoBox,
   ray: PickRay,
 ): number | undefined {
-  const fromCentreX = ray.origin[0] - box.centreX;
-  const fromCentreY = ray.origin[1] - box.centreY;
-  const fromCentreZ = ray.origin[2] - (box.z0 + box.z1) / 2;
+  const fromcenterX = ray.origin[0] - box.centerX;
+  const fromcenterY = ray.origin[1] - box.centerY;
+  const fromcenterZ = ray.origin[2] - (box.z0 + box.z1) / 2;
 
   const starts = [
-    fromCentreX * box.uX + fromCentreY * box.uY,
-    -fromCentreX * box.uY + fromCentreY * box.uX,
-    fromCentreZ,
+    fromcenterX * box.uX + fromcenterY * box.uY,
+    -fromcenterX * box.uY + fromcenterY * box.uX,
+    fromcenterZ,
   ];
   const steps = [
     ray.direction[0] * box.uX + ray.direction[1] * box.uY,

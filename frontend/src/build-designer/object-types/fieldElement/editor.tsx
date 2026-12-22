@@ -14,6 +14,7 @@ import {
 } from "../../../form-factors/registry";
 import { inventoryFormFactors } from "../../../domino-inventory/object-model";
 import type { DDObjectEditorProps } from "../base";
+import { rectangleOfDrag } from "../creationDrag";
 import {
   normalizeField,
   refitFieldFormFactor,
@@ -58,7 +59,7 @@ export default function FieldElementEditor({
   update,
 }: DDObjectEditorProps<FieldElementDDObject>) {
   const creating = useStore((s) => s.creatingDDObjectId === ddObject.id);
-  const creationRegion = useStore((s) => s.creationRegion);
+  const creationDrag = useStore((s) => s.creationDrag);
   const inventoryEntries = useStore((s) => s.inventoryEntries);
   const setNewElementFormFactor = useStore((s) => s.setNewElementFormFactor);
 
@@ -103,8 +104,8 @@ export default function FieldElementEditor({
             // Remembered, so the next field drawn starts with the same one.
             setNewElementFormFactor(formFactor);
             update(
-              creationRegion
-                ? refitFieldFormFactor(ddObject, formFactor, creationRegion)
+              creationDrag
+                ? refitFieldFormFactor(ddObject, formFactor, rectangleOfDrag(creationDrag))
                 : normalizeField({ ...ddObject, formFactor }),
             );
           }}
@@ -136,8 +137,8 @@ export default function FieldElementEditor({
         value={(ddObject.rows * ddObject.dominoesPerRow).toLocaleString()}
       />
 
-      {/* Both spacings are the clear gap between neighbours, not centre-to-
-          centre pitch — the domino's own footprint is added on top. */}
+      {/* Both spacings are the clear gap between neighbours, not center-to-
+          center pitch — the domino's own footprint is added on top. */}
       <NumberField
         label="Row spacing"
         value={ddObject.rowSpacing}

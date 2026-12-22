@@ -4,7 +4,7 @@ import { getDominoExpansion, getDominoSize } from "../object-types/registry";
 import type { DDObject } from "../object-types/registry";
 
 /**
- * How far a domino's footprint reaches from its centre on each side, in mm. Per
+ * How far a domino's footprint reaches from its center on each side, in mm. Per
  * side rather than per axis, because the room an element gives its dominoes
  * (`DominoExpansion`) is per side.
  */
@@ -32,7 +32,7 @@ export const halfExtentsOf = (
 
 /**
  * How much build plane a domino owns, as a half-extent on each side of its
- * centre.
+ * center.
  *
  * The element type answers this for itself through `dominoExpansion` — the same
  * member the Expand toggle uses. For a field it is half the spacing on each

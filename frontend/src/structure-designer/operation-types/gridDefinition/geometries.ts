@@ -148,13 +148,13 @@ function honeycomb({ spacingX: s }: GridLatticeInput): GridLattice {
  * squares and triangles in Expanded-Hexagon.png. Four segments meet at every
  * junction.
  *
- * The hexagons keep their own centres on a triangular lattice; separating them
- * by a square widens the step between neighbouring centres from the hexagon's
+ * The hexagons keep their own centers on a triangular lattice; separating them
+ * by a square widens the step between neighbouring centers from the hexagon's
  * width to that plus one segment, which is where the (1 + root 3) comes from.
  * The basis is one hexagon's six corners, and no other shape contributes a
  * corner of its own — every square and triangle corner is already a hexagon's.
  *
- * Anchor: a hexagon otherwise sits centred on the corner, three-quarters of it
+ * Anchor: a hexagon otherwise sits centered on the corner, three-quarters of it
  * off the plane, leaving two stray dots behind. Moving back by half a step
  * across and half a segment up drops it entirely and brings the next hexagon
  * down onto the corner whole — the same seating the plain honeycomb gets, with
@@ -183,7 +183,7 @@ function rhombitrihexagonal({ spacingX: s }: GridLatticeInput): GridLattice {
  * square grid becomes when every corner is cut off. Three segments meet at every
  * junction.
  *
- * The octagon centres sit on a plain square lattice whose step is the octagon's
+ * The octagon centers sit on a plain square lattice whose step is the octagon's
  * width across the flats. The basis is the four corners of one of the small
  * squares: every junction in the pattern is a corner of exactly one of them, so
  * four per repeat is the whole of it.
@@ -195,19 +195,19 @@ function rhombitrihexagonal({ spacingX: s }: GridLatticeInput): GridLattice {
  */
 function truncatedSquare({ spacingX: s }: GridLatticeInput): GridLattice {
   const step = s * (1 + Math.sqrt(2));
-  const centre = step / 2;
+  const center = step / 2;
   // Half the small square's diagonal — the reach from its middle to a corner.
   const reach = s / Math.sqrt(2);
   return {
     a1: pt(step, 0),
     a2: pt(0, step),
     basis: [
-      pt(centre - reach, centre),
-      pt(centre + reach, centre),
-      pt(centre, centre - reach),
-      pt(centre, centre + reach),
+      pt(center - reach, center),
+      pt(center + reach, center),
+      pt(center, center - reach),
+      pt(center, center + reach),
     ],
-    anchor: pt(-centre, -centre),
+    anchor: pt(-center, -center),
   };
 }
 
@@ -217,7 +217,7 @@ function truncatedSquare({ spacingX: s }: GridLatticeInput): GridLattice {
  * junction, as they do in the packed version: an octagon's straight edge, its
  * slanted one, and the side of the square.
  *
- * The step between octagon centres is therefore the packed pattern's step plus
+ * The step between octagon centers is therefore the packed pattern's step plus
  * one segment, which is the only difference between this and truncatedSquare
  * worth holding on to. The basis is one octagon's own eight corners; the squares
  * and the open diamonds between them contribute none, since every corner they

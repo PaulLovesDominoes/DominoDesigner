@@ -3,38 +3,31 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { useShallow } from "zustand/shallow";
 
 import { useStore } from "@/store";
-import { getDDObjectBounds, getDDObjectCreateFromRegion } from "@/build-designer/object-types/registry";
+import {
+  createDDObject,
+  getDDObjectBounds,
+  getDDObjectCreateByDrag,
+  type DDObject,
+} from "@/build-designer/object-types/registry";
 import { startingFormFactor } from "@/domino-inventory/object-model";
+import type { Position } from "@/types";
+import { rectLiesWithin } from "./resizeHandles";
 
 // Just above the build plane, and the preview just above that, so neither
 // z-fights the surface it sits on.
 const PICK_Z = 0.5;
 const PREVIEW_Z = 1;
 
-/** A point on the build plane, in millimetres from its lower-left corner. */
-interface Point {
-  x: number;
-  y: number;
-}
-
-/** Lower-left corner plus extent, normalised for drag direction. */
-function rectOf(a: Point, b: Point) {
-  return {
-    x: Math.min(a.x, b.x),
-    y: Math.min(a.y, b.y),
-    width: Math.abs(a.x - b.x),
-    height: Math.abs(a.y - b.y),
-  };
-}
-
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(Math.max(v, lo), hi);
 
 /**
- * Drag-to-place for DDObject types that declare `createFromRegion`. Generic on
+ * Drag-to-place for DDObject types that declare `createByDrag`. Generic on
  * purpose: it knows nothing about the root's concrete type or the type it is
- * placing, only the registry — the type-specific mapping from a drawn
- * rectangle to a creation patch lives with the type, in `createFromRegion`.
+ * placing, only the registry. It owns what every type shares — the press, the
+ * drag and the release, both kept on the build plane — and the type decides
+ * what the two points mean, what is drawn between them, and the creation patch
+ * (see `createByDrag` in object-types/base.ts).
  *
  * Lives inside the <Canvas> because the region has to be read in build-plane
  * millimetres, and a raycast against a plane gives exactly that —
@@ -64,11 +57,15 @@ export default function CreateByRegionTool() {
     s.activeTool === "newElement" ? s.newElementType : null,
   );
 
+  // How the armed type is drawn; undefined when nothing is armed, or the type
+  // can't be placed by a drag.
+  const createByDrag = elementType ? getDDObjectCreateByDrag(elementType) : undefined;
+
   // Where the drag began; null means no drag in flight. A ref because
   // onPointerUp must see the value written by onPointerDown in the same gesture,
   // and because Escape clears it synchronously.
-  const startRef = useRef<Point | null>(null);
-  const [current, setCurrent] = useState<Point | null>(null);
+  const startRef = useRef<Position | null>(null);
+  const [current, setCurrent] = useState<Position | null>(null);
 
   // The dialog is modeless and the canvas stays interactive above its scrim, so
   // without the `!editing` guard a user could start a second drag behind the
@@ -76,7 +73,7 @@ export default function CreateByRegionTool() {
   // A root whose type declares no bounds() leaves the tool unable to size or
   // clamp a picking plane, so it stays disarmed too; CameraRig already warns
   // about that condition, so this doesn't need to warn again.
-  const armed = !!elementType && !editing && !!rootBounds;
+  const armed = !!elementType && !!createByDrag && !editing && !!rootBounds;
 
   const cancelDrag = () => {
     startRef.current = null;
@@ -107,10 +104,11 @@ export default function CreateByRegionTool() {
 
   if (!armed) return null;
 
-  // Non-null once `armed` is true (armed requires !!rootBounds).
+  // Non-null once `armed` is true (armed requires both).
   const bounds = rootBounds!;
+  const { Preview, create } = createByDrag!;
 
-  const at = (e: ThreeEvent<PointerEvent>): Point => ({
+  const at = (e: ThreeEvent<PointerEvent>): Position => ({
     x: clamp(e.point.x, bounds.x, bounds.x + bounds.width),
     y: clamp(e.point.y, bounds.y, bounds.y + bounds.height),
   });
@@ -132,29 +130,38 @@ export default function CreateByRegionTool() {
     // No drag in flight means this release follows an Escape — ignore it.
     if (!start) return;
 
-    const rect = rectOf(start, at(e));
+    const drag = { start, end: at(e) };
     startRef.current = null;
     setCurrent(null);
 
     // Read at the moment of creation rather than subscribed to: neither the
     // inventory nor the remembered form factor changes during a drag.
     const { newElementFormFactor, inventoryEntries } = useStore.getState();
-    const patch = getDDObjectCreateFromRegion(elementType, rect, {
+    const patch = create(drag, {
       formFactor: startingFormFactor(newElementFormFactor, inventoryEntries),
+      planeBounds: bounds,
     });
-    // A region the type considers too small/invalid is discarded like a
-    // cancelled drag: nothing is created and placement mode stays active.
-    if (!patch) {
+
+    // A new element must lie wholly on the build plane: resizing the plane and
+    // keeping elements on it both rely on that. Each type keeps itself on it,
+    // so this only catches a type that didn't. Checked on the element the
+    // patch makes, so it needs to know nothing about the type.
+    const madeBounds = patch
+      ? getDDObjectBounds({ ...createDDObject(elementType, "DDO-new"), ...patch } as DDObject)
+      : undefined;
+
+    // A drag the type considers too small, or one that wouldn't stay on the
+    // plane, is discarded like a cancelled drag: nothing is created and
+    // placement mode stays active.
+    if (!patch || (madeBounds && !rectLiesWithin(madeBounds, bounds))) {
       invalidate();
       return;
     }
 
-    createElement(elementType, patch, rect);
+    createElement(elementType, patch, drag);
   };
 
-  const preview = startRef.current && current
-    ? rectOf(startRef.current, current)
-    : null;
+  const previewDrag = startRef.current && current ? { start: startRef.current, end: current } : null;
 
   return (
     <>
@@ -174,23 +181,8 @@ export default function CreateByRegionTool() {
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      {preview && preview.width > 0 && preview.height > 0 && (
-        <mesh
-          position={[
-            preview.x + preview.width / 2,
-            preview.y + preview.height / 2,
-            PREVIEW_Z,
-          ]}
-        >
-          <planeGeometry args={[preview.width, preview.height]} />
-          <meshBasicMaterial
-            color="#4c8dff"
-            transparent
-            opacity={0.25}
-            depthWrite={false}
-          />
-        </mesh>
-      )}
+      {/* What the type draws between the two points while dragging. */}
+      {previewDrag && <Preview drag={previewDrag} planeBounds={bounds} z={PREVIEW_Z} />}
     </>
   );
 }

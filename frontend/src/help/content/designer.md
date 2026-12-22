@@ -5,7 +5,7 @@
 This is the page where you can edit your overall domino build:
 
 - You can add domino elements
-    -  Currently, the only element available is a domino field
+    -  Domino fields, and [circle fields](circle-fields)
 - You can modify elements:  Move, resize, delete
 - You can color elements:  By double-clicking them
     -  For more information go to [Coloring Dominoes](domino-coloring)
@@ -24,7 +24,8 @@ Display controls available in the Build Designer:
 
 Use the "New" button in the toolbar to add a new element to the build plane.
 
--  Currently, the only element available is a "Domino Field" element
+-  **Field** - a rectangle of dominoes in rows
+-  **Circle Field** - rings of dominoes, one inside the other (see [Circle Fields](circle-fields))
 
 ## Edit elements in your build
 
@@ -37,6 +38,7 @@ Once the element is selected, you can:
 -  Click-drag the element to move it
 -  Press {{deleteElement}} to delete the element
 -  Click-drag on an element's handle (the blue squares) to resize it
+    -  A circle field stays round, keeping its middle where it is
 
 ## Editing domino colors
 

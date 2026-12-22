@@ -52,7 +52,7 @@ export default function StructureOperationDialog() {
 
   if (!modifyingOperationId) return null;
 
-  // Keyed so each opening starts with a freshly centred, undragged dialog.
+  // Keyed so each opening starts with a freshly centered, undragged dialog.
   return <Dialog key={modifyingOperationId} operationId={modifyingOperationId} />;
 }
 
@@ -79,7 +79,7 @@ function Dialog({ operationId }: { operationId: StructureOperationId }) {
   // Grab offset within the dialog plus its size, captured at pointer-down.
   const drag = useRef<{ dx: number; dy: number; w: number; h: number } | null>(null);
 
-  // Centre over the canvas area on first paint. Measuring in a layout effect
+  // center over the canvas area on first paint. Measuring in a layout effect
   // avoids duplicating the CSS sizing rule here, and runs before paint so the
   // dialog is never seen in the wrong place.
   useLayoutEffect(() => {

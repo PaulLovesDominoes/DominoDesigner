@@ -19,6 +19,17 @@ Both are printed from the **⋮** menu in the sidebar (hover over the field).
 
 To improve readability, colors on paper are also printed with a number. The first page of the document will be a legend mapping numbers to colors, color names, and quantity required.
 
+### Marking out distances
+
+The legend page also lists distances you can mark on the floor with a ruler before you build,
+so the build doesn't drift as you go. Choose **English** (inches, to the nearest 1/8) or
+**Metric** (centimeters, to the millimeter) in the dialog.
+
+-  **For a field**, the row dimensions: how far each row is from the top row, measured between
+   the middles of the dominoes. A `||` marks each place the Layout draws a line between rows.
+-  **For a circle field**, the circle dimensions: how far each circle is from the middle, along
+   the line straight up from it. A `||` comes after every fourth circle.
+
 ### Plan dividers
 
 **Major** divisions get a thick line, **minor** divisions a thin one.
@@ -64,14 +75,22 @@ color name:
 Pages are worked out from how much text actually fits, and a row is never split
 across a page.
 
+## Circle fields
+
+A circle field's plans work a little differently (see [Circle Fields](circle-fields)):
+
+-  Each row is a **circle**, numbered from 1 in the middle, and starting at its bottom domino
+-  The Layout prints the whole field on one page, so there are no dividers or page settings
+-  The Sort Plan's batches are one per quarter circle, starting at the bottom, instead of a
+   template size
+
 ## Hidden dominoes
 
 A hidden domino means no domino stands in that spot. In the Layout it is drawn as
 an empty cell, so you can see the hole in the grid. In the Sort Plan it is
 written as `skip` — lowercase, so it never reads as a color name.
 
-Gaps count as slots when batching, because an empty tooth is still a tooth on the
-template.
+Gaps count as slots when batching, because an empty slot on the template is still a slot.
 
 ## Unassigned dominoes
 

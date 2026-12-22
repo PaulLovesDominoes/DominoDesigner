@@ -58,7 +58,7 @@ export type SelectionGestureMode = "replace" | "add" | "remove";
  *
  * Handed to nextStep as a separate argument rather than pre-applied to the
  * event's coordinates, because *which* points should snap is shape-specific: a
- * circle snaps only its centre and lets the rim stay continuous, where a future
+ * circle snaps only its center and lets the rim stay continuous, where a future
  * shape may snap every vertex, or none. Passing the capability lets the variant
  * decide; pre-snapping the event would decide for it.
  *
@@ -73,18 +73,18 @@ export type SnapShapePoint = (p: ShapePoint) => ShapePoint;
 export const NO_SNAP: SnapShapePoint = (p) => p;
 
 /**
- * How far outside a shape a domino's centre may sit and still be taken (mm).
+ * How far outside a shape a domino's center may sit and still be taken (mm).
  *
  * Without it, a shape drawn from snapped points has an edge that lands exactly
- * on a domino's centre — so that one domino is precisely on the boundary and is
+ * on a domino's center — so that one domino is precisely on the boundary and is
  * taken, while its neighbours, which the shape may cover 49.9% of, are not. The
  * result is a single domino sticking out of an otherwise clean edge, and it
  * reads as a mistake rather than as a choice.
  *
  * Applied by every shape whose drawn-from points snap. `circle` is the
- * exception and deliberately has none: it snaps its *centre* rather than
+ * exception and deliberately has none: it snaps its *center* rather than
  * anything on its rim, so its boundary almost never lands exactly on a domino
- * centre and there is no orphan to fix.
+ * center and there is no orphan to fix.
  *
  * **Applied when a variant's state is built, never per domino, and only to the
  * containment test — never to the drawn shape.** At any zoom this app reaches,

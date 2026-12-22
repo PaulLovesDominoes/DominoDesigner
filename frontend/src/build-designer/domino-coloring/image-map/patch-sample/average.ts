@@ -1,10 +1,11 @@
 import { MIN_OPAQUE_FRACTION, type PatchSampleDefinition } from "./base";
+import { rowFirstX, rowLastX } from "./patchBounds";
 
 /**
  * The average color over the patch — the right answer for photographs.
  *
- * Averaging rather than reading the single pixel at the patch's centre is what
- * stops a detailed picture turning into noise: a centre sample picks whichever
+ * Averaging rather than reading the single pixel at the patch's center is what
+ * stops a detailed picture turning into noise: a center sample picks whichever
  * speck of the image happened to land there, where an average gives the color
  * that area actually reads as.
  *
@@ -18,7 +19,7 @@ export const averagePatchSample: PatchSampleDefinition = {
 
   sample: (pixels, bounds) => {
     const { width, data } = pixels;
-    const { firstX, firstY, lastX, lastY } = bounds;
+    const { firstY, lastY } = bounds;
 
     let red = 0;
     let green = 0;
@@ -26,7 +27,11 @@ export const averagePatchSample: PatchSampleDefinition = {
     let alphaSum = 0;
     let pixelCount = 0;
 
+    // Each row of the patch, from the first pixel under the domino to the last
+    // (the whole row, unless the domino is turned — see patchBounds.ts).
     for (let y = firstY; y <= lastY; y++) {
+      const firstX = rowFirstX(bounds, y);
+      const lastX = rowLastX(bounds, y);
       let offset = (y * width + firstX) * 4;
       for (let x = firstX; x <= lastX; x++) {
         const alpha = data[offset + 3];

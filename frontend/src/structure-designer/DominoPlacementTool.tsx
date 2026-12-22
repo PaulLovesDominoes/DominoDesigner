@@ -48,7 +48,7 @@ import { useStructureStore } from "./store";
 /**
  * The wedge a Shift+arrow hunts in, clockwise of the arrow's own direction.
  *
- * Twenty to seventy degrees — a wedge centred on the forty-five a rectangular
+ * Twenty to seventy degrees — a wedge centered on the forty-five a rectangular
  * grid puts its diagonal neighbour at, wide enough to take in the thirty and
  * sixty an isometric or hexagonal grid uses. On a clock face, Shift+Up looks
  * between three minutes twenty seconds and eleven minutes forty.
@@ -629,11 +629,11 @@ function DominoPreview({
   domino: PlacedDomino;
   floorZ: number;
 }) {
-  const { centre, angleRad, extents } = placedDominoPlacement(domino, floorZ);
+  const { center, angleRad, extents } = placedDominoPlacement(domino, floorZ);
 
   return (
     <group
-      position={[centre[0], centre[1], centre[2]]}
+      position={[center[0], center[1], center[2]]}
       rotation={[0, 0, angleRad]}
       scale={[extents[0], extents[1], extents[2]]}
     >

@@ -74,8 +74,31 @@ and rings", which would otherwise read as a reason to want PDF. SVG has the same
 (`path`, arcs, rotated `rect`, text on a path), the browser rasterises it at *printer* resolution,
 and it survives Save-as-PDF as vectors. It also makes the thick division rules plain `<line>`
 elements: drawn as cell *borders* they would shrink the cells they landed on and make the grid
-uneven. What genuinely would not carry over to a non-grid type is page **cutting**, which assumes a
-column range maps to a rectangle. That is honest future work.
+uneven. What genuinely does not carry over to a non-grid type is page **cutting**, which assumes a
+column range maps to a rectangle.
+
+**So a type whose dominoes aren't a grid on the page declares `nonGridBuildPlan`**
+(`object-types/base.ts`), and `model.ts` turns it into `PlanModel.nonGrid`. A circle field is the
+one today. Three things change:
+
+- **The Layout prints the element whole on one page**, scaled to fit and capped like any other
+  (`paginate.ts`'s `wholeElementCapacity`). Its options hide the dividers and pagination, which
+  mean nothing without a grid.
+- **Its guide lines are drawn instead of division rules.** For a circle field these are its four
+  axes. They go *under* the dominoes, so they show in the spaces without crossing a number.
+- **Its batches are its own**, as plan columns per row (`batchStartsByRow`), replacing the Sort
+  Plan's batch size. A circle field gives one batch per quarter. The batch size cannot be
+  overridden, so the options show the type's `batchRule` instead.
+
+Its rows are called by the type's word (`rowName`, "Circle") everywhere a plan says "Row". Splitting
+a non-grid element across several sheets is not done.
+
+**Any type, grid or not, may give distances to mark out** (`layoutMarkings`: a circle field's
+distance from its center to each circle, a field's from its top row to each row). The Layout always
+lists them under its legend, in English or Metric units at the user's choice, and a field's are
+split by `||` wherever a row rule is printed, so they follow the row divisions. They are for a
+builder measuring with a ruler on the floor, so they are rounded to what a ruler shows rather than
+to the model's precision.
 
 **Each document is split into `paginate`/`encode` (pure geometry or data, no markup) and
 `emitHtml`.** The split is inside each folder rather than on `BuildPlanDefinition`, because that is
@@ -99,14 +122,16 @@ type. **Two existing sources answer two different questions, and keeping them ap
 - **`dominoRowCol`** answers *what a domino is called* — row and column numbers on the page, where
   the division rules fall, and the order the sort plan walks in.
 
-So a future spiral or ring type needs no new geometry code here. The one real gap is **rotation**:
-`DominoData.orientations` is standing/sideways/flat with no angle, so a type whose dominoes turn
-would need that column widened.
+So a future spiral or ring type needs no new geometry code here. **A turned domino** (from
+`DominoData.directions`) keeps the same unturned `x`/`y`/`w`/`h` and carries its direction and the
+point it stands on; the Layout draws it as that rectangle with an SVG `rotate` about that point,
+keeping its number upright, and the element's extent is measured round the turned footprints.
+Pagination still measures rows and columns from the unturned rectangles, which only a grid needs.
 
 **Two flips happen in `model.ts` and nowhere else**, and getting either backwards mirrors both
 documents: `planRow = maxRow - row`, because `fieldElement`'s row 0 is its *bottom* row and plan row
 1 is the top one; and `planY = maxY - (posY + halfUp)`, because the build plane's Y grows up while a
-printed page's grows down.
+printed page's grows down — and with it the direction's y, which is negated.
 
 **Colour numbering is `compareColor`**, the inventory table's own Color-column comparator, reused
 rather than reimplemented. An id with no inventory entry resolves to Unassigned — deliberately

@@ -156,8 +156,8 @@ export const SPAN_MATCH_EPS_MM = 1e-3;
 
 /** Where a domino's box sits in the world, once its layer's floor is known. */
 export interface DominoPlacement {
-  /** The centre of the box, in world mm. */
-  centre: readonly [number, number, number];
+  /** The center of the box, in world mm. */
+  center: readonly [number, number, number];
   /** How far the box is turned about the vertical axis, in radians. */
   angleRad: number;
   /** The box's size along (u, v, w) — see DOMINO_ORIENTATIONS. */
@@ -168,12 +168,12 @@ export interface DominoPlacement {
  * Where a placed domino's box actually is, given the height of the layer it
  * stands on.
  *
- * The centre is the near attachment point plus one step along each of the three
+ * The center is the near attachment point plus one step along each of the three
  * local directions. All three steps say the same thing — *the attachment points
  * are inset half a thickness from the edges of their face* — which is why one
  * expression covers all three orientations:
  *
- * - Along **u**, the two points are one span apart and the box is centred
+ * - Along **u**, the two points are one span apart and the box is centered
  *   between them, so the step is half a span.
  * - Along **v**, the face's own width less one thickness, halved. That comes out
  *   zero for upright and sideways, whose downward face is only one thickness
@@ -204,7 +204,7 @@ export function placedDominoPlacement(
   const stepV = (extentV - DOMINO_SIZE.thickness) / 2;
 
   return {
-    centre: [
+    center: [
       domino.from[0] + uX * stepU + vX * stepV,
       domino.from[1] + uY * stepU + vY * stepV,
       floorZ + extentW / 2,

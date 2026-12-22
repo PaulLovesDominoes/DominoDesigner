@@ -22,11 +22,12 @@ import {
   type DominoSwatchId,
 } from "../dominoes/swatches";
 import {
-  extent,
+  indicesWithCentersBetween,
   nearestInDirection,
   type DominoData,
   type Direction,
 } from "../dominoes/object-model";
+import { footprintBounds, footprintTouchesRect } from "../../utils/orientedRect";
 import {
   useDominoSelectionStore,
   type DominoSelectionEntry,
@@ -74,7 +75,7 @@ const MODE_OUTLINE_COLOR = "#FFFFFF";
 // gesture can be *started* anywhere as well as dragged anywhere. Ending
 // off-plane matters because a drag that loses pointermove/pointerup is stranded
 // half-finished; starting off-plane matters most for shape select, where the
-// centre of a large circle whose arc just clips the field naturally falls well
+// center of a large circle whose arc just clips the field naturally falls well
 // outside it. Same size as SelectionTool.tsx's mid-drag catch plane.
 //
 // Two consequences, both intended. A click far off the build plane now clears
@@ -119,50 +120,41 @@ interface Rect {
 }
 
 /**
- * A domino's footprint on the build plane, parent-relative. Every hit test below
- * measures against this, with `half` from dominoes/expansion.ts's
- * resolveDominoHalfExtents, so it follows both the element's form factor and the
- * Expand toggle: a domino drawn oversized must be selectable at the size it is
- * drawn, or the rubber band visibly cuts through one without taking it. `half`
- * is per side, hence four terms rather than two.
+ * The smallest axis-aligned rectangle holding a domino's footprint on the build
+ * plane, parent-relative — the footprint itself for a domino that hasn't been
+ * turned. Every hit test below measures against the footprint, with `half` from
+ * dominoes/expansion.ts's resolveDominoHalfExtents, so it follows both the
+ * element's form factor and the Expand toggle: a domino drawn oversized must be
+ * selectable at the size it is drawn, or the rubber band visibly cuts through
+ * one without taking it. `half` is per side, hence four terms rather than two.
  */
-function footprint(data: DominoData, i: number, half: DominoHalfExtents) {
-  const x = data.positions[3 * i];
-  const y = data.positions[3 * i + 1];
-  return {
-    minX: x - half.left,
-    maxX: x + half.right,
-    minY: y - half.down,
-    maxY: y + half.up,
-  };
+function footprint(data: DominoData, i: number, half: DominoHalfExtents): Rect {
+  return footprintBounds(
+    data.positions[3 * i],
+    data.positions[3 * i + 1],
+    data.directions[2 * i],
+    data.directions[2 * i + 1],
+    half,
+  );
 }
 
 /**
  * Where the mode outline is drawn: MODE_OUTLINE_MARGIN outside every domino's
  * drawn footprint, in world coordinates. Falls back to the element's own bounds
- * for an element with no dominoes, which is the one case `extent` can't answer.
+ * for an element with no dominoes.
  *
- * This is `extent`'s first caller — the generic footprint primitive in
- * dominoes/object-model.ts, kept for exactly this. Using it here keeps the
- * outline type-agnostic, and is safe in a way substituting it for a type's
+ * Measured off the dominoes rather than the element's `bounds()`, which keeps
+ * the outline type-agnostic and is safe in a way substituting this for a type's
  * `bounds()` would not be: the outline is decorative, and nothing measures a
- * drag against it.
- *
- * Two details `extent` leaves to the caller. It reports the bounding box of
- * domino *centres*, so each domino's half-extents are added here — and padding
- * a centres-box is only the same as unioning every domino's own `footprint`
- * because every domino in an element is drawn the same size (one form factor
- * per element, and expansion is per element). That is the assumption
- * `footprint` already makes by ignoring `orientations`; if a type ever mixes
- * orientations, both need revisiting together.
+ * drag against it. Each domino's own footprint goes in, since dominoes may be
+ * turned and a turned one reaches out by a different amount on each axis.
  */
 function modeOutlineRect(
   bounds: Bounds,
   data: DominoData | undefined,
   half: DominoHalfExtents,
 ): Bounds {
-  const e = data && extent(data);
-  if (!e) {
+  if (!data || data.count === 0) {
     return {
       x: bounds.x - MODE_OUTLINE_MARGIN,
       y: bounds.y - MODE_OUTLINE_MARGIN,
@@ -170,30 +162,26 @@ function modeOutlineRect(
       height: bounds.height + 2 * MODE_OUTLINE_MARGIN,
     };
   }
-  // DominoData positions are parent-relative, so bounds.x/y (the element's
-  // position) is what puts them back into world coordinates.
-  const padX0 = half.left + MODE_OUTLINE_MARGIN;
-  const padX1 = half.right + MODE_OUTLINE_MARGIN;
-  const padY0 = half.down + MODE_OUTLINE_MARGIN;
-  const padY1 = half.up + MODE_OUTLINE_MARGIN;
-  return {
-    x: bounds.x + e.x - padX0,
-    y: bounds.y + e.y - padY0,
-    width: e.width + padX0 + padX1,
-    height: e.height + padY0 + padY1,
-  };
-}
-
-/** Full-containment test: every domino whose own footprint fits inside `rect`. */
-function enclosedIndices(data: DominoData, rect: Rect, half: DominoHalfExtents): number[] {
-  const result: number[] = [];
+  // The rectangle holding every domino's footprint, parent-relative.
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
   for (let i = 0; i < data.count; i++) {
     const f = footprint(data, i, half);
-    if (f.minX >= rect.minX && f.maxX <= rect.maxX && f.minY >= rect.minY && f.maxY <= rect.maxY) {
-      result.push(i);
-    }
+    minX = Math.min(minX, f.minX);
+    minY = Math.min(minY, f.minY);
+    maxX = Math.max(maxX, f.maxX);
+    maxY = Math.max(maxY, f.maxY);
   }
-  return result;
+  // DominoData positions are parent-relative, so bounds.x/y (the element's
+  // position) is what puts them back into world coordinates.
+  return {
+    x: bounds.x + minX - MODE_OUTLINE_MARGIN,
+    y: bounds.y + minY - MODE_OUTLINE_MARGIN,
+    width: maxX - minX + 2 * MODE_OUTLINE_MARGIN,
+    height: maxY - minY + 2 * MODE_OUTLINE_MARGIN,
+  };
 }
 
 /**
@@ -201,37 +189,27 @@ function enclosedIndices(data: DominoData, rect: Rect, half: DominoHalfExtents):
  * however slightly. This is what a rubber-band drag uses — a box the user can
  * see cutting across a row is expected to take that row.
  *
- * Deliberately not a replacement for enclosedIndices above: Shift+Arrow's rect
- * comes from rectFromIndices, whose edges land flush on the two corner
- * dominoes' own boundaries, so an intersection test there would let neighbours
- * on the far side of a tight pitch bleed in.
+ * Deliberately not used for Shift+Arrow, whose box runs exactly to the edges
+ * of the two corner dominoes (dominoes/object-model.ts's
+ * indicesWithCentersBetween): an overlap test there would take the next row
+ * out, on the far side of a tight pitch.
  */
 function touchedIndices(data: DominoData, rect: Rect, half: DominoHalfExtents): number[] {
   const result: number[] = [];
   for (let i = 0; i < data.count; i++) {
-    const f = footprint(data, i, half);
-    if (f.maxX >= rect.minX && f.minX <= rect.maxX && f.maxY >= rect.minY && f.minY <= rect.maxY) {
-      result.push(i);
-    }
+    // The turned footprint itself, not the rectangle holding it, which would
+    // take a turned domino whose empty corner the box merely clipped.
+    const touches = footprintTouchesRect(
+      data.positions[3 * i],
+      data.positions[3 * i + 1],
+      data.directions[2 * i],
+      data.directions[2 * i + 1],
+      half,
+      rect,
+    );
+    if (touches) result.push(i);
   }
   return result;
-}
-
-/** The tight rectangle spanning two dominoes' own footprints. */
-function rectFromIndices(
-  data: DominoData,
-  i1: number,
-  i2: number,
-  half: DominoHalfExtents,
-): Rect {
-  const a = footprint(data, i1, half);
-  const b = footprint(data, i2, half);
-  return {
-    minX: Math.min(a.minX, b.minX),
-    maxX: Math.max(a.maxX, b.maxX),
-    minY: Math.min(a.minY, b.minY),
-    maxY: Math.max(a.maxY, b.maxY),
-  };
 }
 
 /**
@@ -265,12 +243,13 @@ function sameIndices(a: number[], b: number[]): boolean {
 
 /**
  * Shift+Arrow's live selection: everything preserved from before the
- * Shift+Arrow sequence began, unioned with the rectangle spanning the two
- * selection corners — recomputed fresh on every press, never accumulated, so
- * the rectangle can shrink back down as freely as it grows.
+ * Shift+Arrow sequence began, unioned with the dominoes whose centers lie in
+ * the box reaching the edges of the two selection corners — recomputed fresh on every
+ * press, never accumulated, so the box can shrink back down as freely as it
+ * grows.
  *
  * This is the only reader of either corner index in the app; every other site
- * that touches them only seeds them for a Shift+Arrow that may follow.
+ * that touches them only sets them for a Shift+Arrow that may follow.
  */
 function recomputeFromRect(
   data: DominoData,
@@ -279,14 +258,14 @@ function recomputeFromRect(
   selectionMovingCornerIndex: number,
   half: DominoHalfExtents,
 ): Set<number> {
-  const rect = rectFromIndices(
+  const selected = new Set(baseSelection);
+  const between = indicesWithCentersBetween(
     data,
     selectionFixedCornerIndex,
     selectionMovingCornerIndex,
     half,
   );
-  const selected = new Set(baseSelection);
-  for (const i of enclosedIndices(data, rect, half)) selected.add(i);
+  for (const i of between) selected.add(i);
   return selected;
 }
 
@@ -508,8 +487,8 @@ export default function DominoColoringTool() {
   useEffect(() => () => unitEdges.dispose(), [unitEdges]);
 
   // Memoized rather than computed inline: this component re-renders on every
-  // pointermove of a rubber-band drag, and modeOutlineRect's extent() call is an
-  // O(count) pass over the dominoes.
+  // pointermove of a rubber-band drag, and modeOutlineRect is a pass over every
+  // domino.
   const outlineRect = useMemo(
     () =>
       dominoColoringId && fieldBounds
@@ -1416,7 +1395,7 @@ export default function DominoColoringTool() {
       {/* Catches every gesture in the mode — well beyond the build plane, not
           just the field's own footprint, so a selection can start and end
           anywhere (see CATCH_SIZE). Transparent, not invisible, so it still
-          raycasts. Centred on the build plane so it stays symmetric about what
+          raycasts. centered on the build plane so it stays symmetric about what
           the user is looking at. One plane rather than a second mounted
           mid-gesture, so no two handler meshes ever compete for the same
           pointerdown. */}

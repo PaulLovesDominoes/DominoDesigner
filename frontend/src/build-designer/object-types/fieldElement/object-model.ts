@@ -16,7 +16,8 @@ import {
   readPosition,
   readWholeNumber,
 } from "../../build-model/file/readPropertyFields";
-import type { DDObjectBase, DDObjectTypeDefinition } from "../base";
+import type { DDObjectBase, DDObjectCreationContext, DDObjectTypeDefinition } from "../base";
+import { rectangleDrag } from "../creationDrag";
 import FieldElementEditor from "./editor";
 import FieldElementModeller from "./modeller";
 
@@ -86,7 +87,7 @@ export interface FieldElementDDObject extends DDObjectBase {
 
   /**
    * Absolute build-plane mm position of the field's original creation
-   * corner. Set once (create()/createFromRegion()) and shifted only by an
+   * corner. Set once (create()/fieldFromRectangle()) and shifted only by an
    * actual translation of the whole field — a move — never by a resize. layoutField
    * (modeller.tsx) anchors every domino here (offset by originRow/originDomino
    * and the domino's current row and place in its row), which is why growing or shrinking from any
@@ -164,7 +165,7 @@ export const gridOriginWorld = (field: GridAnchored) => {
 };
 
 /**
- * Parent-relative mm of the row-0 / col-0 domino's *centre* — the grid's phase
+ * Parent-relative mm of the row-0 / col-0 domino's *center* — the grid's phase
  * in the space DominoData.positions and shape-select's ShapePoint both live in.
  *
  * The half-extents turn the origin corner into the first domino's middle, and
@@ -408,6 +409,40 @@ export const refitFieldFormFactor = (
   });
 };
 
+/**
+ * How a rectangle drawn on the build plane becomes a field: the rectangle gives
+ * the physical size, and the counts are fitted to it via the same
+ * fitCountsThenSize create() uses — there is no FieldElementDDObject yet to
+ * call normalizeField itself with, only the size subset, which is exactly what
+ * normalizeSize was generalised to accept.
+ *
+ * Note that the original field will always have anchorX and anchorY be both the
+ * position of the 0,0 domino and also the lower-left hand point of the original
+ * bounding box, where the field will always start when created.
+ */
+function fieldFromRectangle(
+  rectangle: Bounds,
+  { formFactor }: DDObjectCreationContext,
+): Partial<FieldElementDDObject> | undefined {
+  const fitted = fitCountsThenSize({
+    width: rectangle.width,
+    height: rectangle.height,
+    rows: 0,
+    dominoesPerRow: 0,
+    ...fieldDefaults(formFactor),
+  });
+  if (fitted.rows < 1 || fitted.dominoesPerRow < 1) return undefined;
+
+  return {
+    position: { x: rectangle.x, y: rectangle.y },
+    anchorX: rectangle.x,
+    anchorY: rectangle.y,
+    originRow: 0,
+    originDomino: 0,
+    ...fitted,
+  };
+}
+
 export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject> = {
   type: "fieldElement",
   icon: RiGridFill,
@@ -558,15 +593,37 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
       ? row * field.dominoesPerRow + col
       : undefined,
 
-  // Half a pitch, so the lattice carries a point on every domino's centre AND
-  // one in the middle of every gap between them. Both are useful centres for a
+  // How far each row is from the top one, for marking out with a ruler down
+  // the side of the field. Listed from the top because the Layout numbers its
+  // rows from there, and grouped where its row rules fall, so the list matches
+  // the printed rows.
+  layoutMarkings: (field) => {
+    const rowPitch = pitchY(fieldDominoSize(field), field.rowSpacing);
+    // Every row, the top one being where the measuring starts.
+    const distancesMm: number[] = [];
+    for (let rowFromTop = 0; rowFromTop < field.rows; rowFromTop++) {
+      distancesMm.push(rowFromTop * rowPitch);
+    }
+    return {
+      title: "Row dimensions",
+      order: "from the top row down",
+      howMeasured:
+        "Measured from the middle of the top row's dominoes to the middle of each row's, along the " +
+        "side of the field.",
+      distancesMm,
+      groupSize: "layoutRowRules",
+    };
+  },
+
+  // Half a pitch, so the lattice carries a point on every domino's center AND
+  // one in the middle of every gap between them. Both are useful centers for a
   // circle: on a domino it takes an odd count each side, between two an even
   // one, and either way the counts match — which is the whole point (see
   // snapShapePoint's contract in base.ts).
   //
   // Deliberately NOT clamped to rows/dominoesPerRow. The lattice keeps going
   // past the field's own dominoes, because a shape's origin legitimately sits
-  // outside it — a big circle whose arc just clips one edge is centred nowhere
+  // outside it — a big circle whose arc just clips one edge is centered nowhere
   // near the field, and clamping would drag it back onto the boundary.
   snapShapePoint: (field, x, y) => {
     const base = gridBaseLocal(field);
@@ -591,7 +648,7 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   // and what CreateByRegionTool clamps a new region to. Note this is the box,
   // not the dominoes' own bounding box: after a handle-drag it can sit a
   // sub-pitch gap outside them (see the interface doc above), so it is not
-  // interchangeable with dominoes/object-model.ts's extent().
+  // interchangeable with the dominoes' own bounding box.
   bounds: (field) => ({
     x: field.position.x,
     y: field.position.y,
@@ -599,35 +656,9 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
     height: field.height,
   }),
 
-  // How a region drawn on the build plane becomes a field: the region gives the
-  // physical size, and the counts are fitted to it via the same
-  // fitCountsThenSize create() uses — there is no FieldElementDDObject yet to
-  // call normalizeField itself with, only the size subset, which is exactly
-  // what normalizeSize was generalised to accept.
-  //
-  // Note that the original field will always have anchorX and anchorY be both the
-  // position of the 0,0 domino and also the lower-left hand point of the original
-  // bounding box, where the field will always start when created.
-
-  createFromRegion: (region, { formFactor }) => {
-    const fitted = fitCountsThenSize({
-      width: region.width,
-      height: region.height,
-      rows: 0,
-      dominoesPerRow: 0,
-      ...fieldDefaults(formFactor),
-    });
-    if (fitted.rows < 1 || fitted.dominoesPerRow < 1) return undefined;
-
-    return {
-      position: { x:region.x, y:region.y },
-      anchorX: region.x,
-      anchorY: region.y,
-      originRow: 0,
-      originDomino: 0,
-      ...fitted,
-    };
-  },
+  // A field is drawn corner to corner, and the rectangle becomes a field
+  // through fieldFromRectangle above.
+  createByDrag: rectangleDrag(fieldFromRectangle),
 
   // Cursor move/resize: realise a target footprint on an existing field.
   //
@@ -675,7 +706,7 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
     const rows = rowsBelowAnchor + rowsAboveAnchor;
 
     // Too small to hold a domino — discard this drag frame (min-size guard,
-    // exactly as createFromRegion does).
+    // exactly as fieldFromRectangle does).
     if (rows < 1 || dominoesPerRow < 1) return undefined;
 
     // Note that when resized, the anchor positions do not change, only the position.(xy) position can change.

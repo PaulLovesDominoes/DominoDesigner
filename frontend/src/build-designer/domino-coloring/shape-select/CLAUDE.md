@@ -28,15 +28,15 @@ each axis, so a drag the user meant to be horizontal lands on *exactly* horizont
 be vertical on *exactly* vertical. Before it, axis-aligned ovals came out perceptibly canted and
 looked broken; that is the bug two-end snapping fixed.
 
-It costs symmetry, and knowingly. A two-end shape's centre is only *derived*, as the midpoint, and
+It costs symmetry, and knowingly. A two-end shape's center is only *derived*, as the midpoint, and
 since snap points sit half a pitch apart that midpoint lands on a snap point only when the two ends
 are an even number of half-pitches apart. So `oval` and `circleByDiameter` are not always symmetric
-about the domino centres, where `circle` — which snaps its centre — always is. It is also why the
-two-end shapes' `controlPoints` return their ends rather than their centre, which can now sit in the
+about the domino centers, where `circle` — which snaps its center — always is. It is also why the
+two-end shapes' `controlPoints` return their ends rather than their center, which can now sit in the
 gap between two dominoes.
 
 **That is what makes the two circle variants both worth having**, rather than one being a
-convenience: `circle` snaps the centre and guarantees symmetry at every radius; `circleByDiameter`
+convenience: `circle` snaps the center and guarantees symmetry at every radius; `circleByDiameter`
 snaps both ends and guarantees the circle spans exactly between two chosen dominoes. Neither
 guarantee implies the other. `circleByDiameter` reuses `circle`'s `CircleSelectState` and
 `CircleSelectPreview` outright — a deliberate exception to one-folder-per-variant, since the two are
@@ -48,7 +48,7 @@ resemble each other should still each own their maths.
 file claimed the two polygons deliberately snapped nothing, on the reasoning that a triangle has no
 orientation worth squaring up; using them disproved it, and the rule is simply the oval's rule
 applied (mostly) everywhere. `triangle` snaps all three corners and `angledRectangle` both ends of its drag
-line. `circle` (by radius) is the exception and stays as it is: it snaps its *centre* instead, which is what
+line. `circle` (by radius) is the exception and stays as it is: it snaps its *center* instead, which is what
 buys its symmetry, and its rim is free.
 
 The split is between points that *place* a shape and points that only *size* one. The oval's width
@@ -57,7 +57,7 @@ click places a corner, so it snaps. A triangle with one level side and two ragge
 worse than one with none.
 
 **`SELECTION_MARGIN_MM` (`base.ts`) exists because snapping creates its own artefact.** A snapped
-edge lands exactly on a domino's centre, so that domino is precisely on the boundary and is taken
+edge lands exactly on a domino's center, so that domino is precisely on the boundary and is taken
 while its neighbours — which the shape may cover 49.9% of — are not, leaving one domino sticking out
 of a clean edge. Every shape that snaps carries the margin; `circle` (by radius) again does not, since its
 boundary is never snapped to anything. Two rules about it:
@@ -130,16 +130,16 @@ Decisions a fresh session would plausibly reverse:
   to `NO_SNAP` and passes it into `nextStep` as a third argument, so a variant calls it
   unconditionally — the same branch-free reasoning as `dominoes/expansion.ts`'s zeroed record.
   It is deliberately **not** pre-applied to `ShapeSelectEvent`'s coordinates: *which* points snap
-  is shape-specific, and circle snaps only its centre while letting the rim stay continuous. Two
-  things not to reverse: the field's lattice is **half-pitch** (a point on every domino centre
+  is shape-specific, and circle snaps only its center while letting the rim stay continuous. Two
+  things not to reverse: the field's lattice is **half-pitch** (a point on every domino center
   *and* every midpoint between them, so a circle can sit symmetrically on a domino or on a gap),
   and it is **unclamped** to the field's own rows/columns, because a big circle whose arc merely
-  clips the field is centred well outside it and clamping would drag it back onto the boundary.
+  clips the field is centered well outside it and clamping would drag it back onto the boundary.
   The rectangle band is never snapped — its edges already mean what the user drew.
-  *Why this fixes lopsided circles:* the centre used to land wherever the cursor was, at a
+  *Why this fixes lopsided circles:* the center used to land wherever the cursor was, at a
   different phase relative to the lattice on each side, so the boundary cut a different count left
-  and right. On a lattice point the domino midpoints are symmetric about the centre, which makes
-  the counts match at **every** radius — which is why snapping the centre alone is sufficient and
+  and right. On a lattice point the domino midpoints are symmetric about the center, which makes
+  the counts match at **every** radius — which is why snapping the center alone is sufficient and
   the radius needs no quantising.
 - **A click behaves the same whatever is armed, and the tool enforces that — not the variants.**
   `DominoColoringTool` does not start a shape on the press: it waits until the pointer has travelled
@@ -180,7 +180,7 @@ Decisions a fresh session would plausibly reverse:
   hold independent state while `replace`ing the same selection entry. That one plane is
   **always `CATCH_SIZE`**, far past the build plane, so a gesture can be *started* off-plane as
   well as dragged off it — which is what makes a large circle whose arc merely clips the field
-  usable, its centre being nowhere near the plane. Two intended consequences: a click far off the
+  usable, its center being nowhere near the plane. Two intended consequences: a click far off the
   plane clears the selection exactly as an empty click on it does, and `BuildDesignerCanvas`'s
   `onPointerMissed` becomes unreachable in the mode (it only ever acted for `"select"`, so it was
   already a no-op here).
@@ -216,7 +216,7 @@ needs to enter the other. Keep both imports type-only.
 `dispatcher.ts`'s `selectionFrom` is the other half of that: the Ctrl union onto the
 pre-sequence snapshot and the `nearestToPoint` corner seeding, shared verbatim, which is
 what shrank `resolveDragToSelection` rather than duplicating it. `nearestToPoint` exists because a gesture
-defines itself by *points* — a band's press/release, a circle's centre/rim, none of which need
+defines itself by *points* — a band's press/release, a circle's center/rim, none of which need
 land on a domino — while the corners must be domino *indices*; snapping against the gesture's own
 result, never all dominoes, is what keeps both corners inside the set just selected.
 

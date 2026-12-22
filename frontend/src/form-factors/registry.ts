@@ -16,7 +16,7 @@ const MICRO_SIZE: DominoSize = { length: 10, width: 5, thickness: 2 };
 // ── Spacing rules ──
 
 /**
- * The clear gap that gives dominoes `pitch` mm apart, centre to centre. Builders
+ * The clear gap that gives dominoes `pitch` mm apart, center to center. Builders
  * quote a template's spacing that way, while a field stores the gap, so the
  * domino's own thickness comes off. Rounded to a thousandth of a mm so the
  * subtraction's floating-point residue never shows up in a number field.
@@ -26,7 +26,7 @@ const gapFromPitch = (pitch: number, size: DominoSize) =>
 
 /**
  * The default for a form factor with no template of its own: dominoes two and a
- * half thicknesses apart, centre to centre, which leaves one and a half
+ * half thicknesses apart, center to center, which leaves one and a half
  * thicknesses of clear gap.
  */
 const defaultGap = (size: DominoSize) => 1.5 * size.thickness;

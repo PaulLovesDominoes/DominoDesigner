@@ -2,7 +2,7 @@ import type { DominoData } from "../../dominoes/object-model";
 import type { DominoBrushDefinition } from "./base";
 
 /**
- * Every domino whose centre is under the nib, with the nib centred on
+ * Every domino whose center is under the nib, with the nib centered on
  * `centerX`/`centerY` — parent-relative mm, the space DominoData.positions
  * lives in.
  *

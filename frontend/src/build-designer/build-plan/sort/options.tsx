@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import {
   CheckboxField,
   NumberField,
+  ReadOnlyField,
   SelectField,
   Separator,
 } from "../../../components/PropertyFields";
@@ -16,6 +17,9 @@ import {
 import styles from "../planOptions.module.css";
 import { encodeSortRows } from "./encode";
 import type { SortPlanOptions } from "./object-model";
+
+/** The text with its first letter made a capital, for a phrase shown on its own. */
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * The Sort Plan's options.
@@ -63,19 +67,25 @@ export default function SortPlanEditor({
         value={options.batching}
         onChange={(batching) => update({ batching })}
       />
-      <NumberField
-        label="Dominoes per batch"
-        value={options.batchSize}
-        min={1}
-        unit="dom"
-        disabled={!options.batching}
-        onChange={(batchSize) => update({ batchSize })}
-      />
+      {/* An element that isn't a grid batches its rows by its own rule (a
+          circle field's quarters), so there is no batch size to set. */}
+      {model.nonGrid ? (
+        <ReadOnlyField label="Batches" value={sentenceCase(model.nonGrid.batchRule)} />
+      ) : (
+        <NumberField
+          label="Dominoes per batch"
+          value={options.batchSize}
+          min={1}
+          unit="dom"
+          disabled={!options.batching}
+          onChange={(batchSize) => update({ batchSize })}
+        />
+      )}
 
       <div className={styles.summary}>
         <div>
-          <strong>{rows.length}</strong> rows, <strong>{runCount}</strong> runs to count
-          out
+          <strong>{rows.length}</strong> {model.rowNamePlural.toLowerCase()},{" "}
+          <strong>{runCount}</strong> runs to count out
         </div>
         <div>
           {model.totalDominoes} dominoes

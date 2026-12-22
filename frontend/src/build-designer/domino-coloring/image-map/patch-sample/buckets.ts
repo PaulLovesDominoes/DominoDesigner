@@ -1,5 +1,5 @@
 import { MIN_OPAQUE_FRACTION, type SampledColor } from "./base";
-import type { PatchBounds } from "./patchBounds";
+import { rowFirstX, rowLastX, type PatchBounds } from "./patchBounds";
 
 /**
  * Sorting a patch's pixels into coarse color buckets and counting them. Shared by
@@ -78,12 +78,16 @@ export interface BucketTally {
  */
 export function tallyPatchBuckets(pixels: ImageData, bounds: PatchBounds): BucketTally | null {
   const { width, data } = pixels;
-  const { firstX, firstY, lastX, lastY } = bounds;
+  const { firstY, lastY } = bounds;
 
   let alphaSum = 0;
   let pixelCount = 0;
 
+  // Each row of the patch, from the first pixel under the domino to the last
+  // (the whole row, unless the domino is turned — see patchBounds.ts).
   for (let y = firstY; y <= lastY; y++) {
+    const firstX = rowFirstX(bounds, y);
+    const lastX = rowLastX(bounds, y);
     let offset = (y * width + firstX) * 4;
     for (let x = firstX; x <= lastX; x++) {
       const alpha = data[offset + 3];
@@ -128,14 +132,17 @@ export function averageChosenBuckets(
   bounds: PatchBounds,
 ): SampledColor | null {
   const { width, data } = pixels;
-  const { firstX, firstY, lastX, lastY } = bounds;
+  const { firstY, lastY } = bounds;
 
   let red = 0;
   let green = 0;
   let blue = 0;
   let alphaSum = 0;
 
+  // The same pixels the tally counted, row by row.
   for (let y = firstY; y <= lastY; y++) {
+    const firstX = rowFirstX(bounds, y);
+    const lastX = rowLastX(bounds, y);
     let offset = (y * width + firstX) * 4;
     for (let x = firstX; x <= lastX; x++) {
       const alpha = data[offset + 3];

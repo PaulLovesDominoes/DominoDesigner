@@ -15,13 +15,22 @@ the form factor registry's own objects — every field of one form factor hands 
 the half-extents that the image map, the build plans and domino coloring's hit tests all read.
 
 `object-model.ts` defines `DominoData`, a **Structure of Arrays**: one flat typed array per
-attribute (`positions` stride 3, `orientations` and `colorIds` stride 1), plus
-`count`/`capacity`. That shape exists because it is what an `InstancedMesh` consumes and because
-tens of thousands of dominoes must cost no per-object allocation. `generateDominoes(count)`
-allocates and defaults them; `extent(data)` derives a footprint from the dominoes themselves,
-which is how an element type *can* report a footprint without duplicating layout maths — though
-no type does today, and `fieldElement`'s `bounds()` deliberately reports something else (its
-boundary rectangle, which is not the dominoes' bounding box — see *The field's anchor model*).
+attribute (`positions` stride 3, `directions` stride 2, `orientations` and `colorIds` stride 1),
+plus `count`/`capacity`. That shape exists because it is what an `InstancedMesh` consumes and
+because tens of thousands of dominoes must cost no per-object allocation.
+`generateDominoes(count)` allocates and defaults them.
+
+**A domino's turn on the build plane is a direction, not an angle**: `directions` holds a unit
+vector along each domino's thickness, the way a standing domino falls, defaulting to (1, 0) — not
+turned, which is every field's domino. A vector because every consumer wants the turn's cosine and
+sine, which the vector already is: the modeller writes it straight into the instance matrix and the
+outline's `aDirection`, and `utils/orientedRect.ts`'s footprint tests (bounds, touching a
+rectangle, containing a point) run on multiplications alone, with no trig per domino. **The
+half-extents stay in the domino's own terms** — `left`/`right` along the direction, `down`/`up`
+across it — so the room an element gives its dominoes turns with them. Anything that measures a
+domino's footprint must go through those helpers; reading `positions` plus half-extents as an
+axis-aligned box is correct only for an unturned domino. Things that go by domino centers alone
+(shape selection, paint brushes, arrow keys) need nothing.
 
 **A domino's color is a live reference, not a copy.** `colorIds[i]` holds the `inventoryNumber` of a
 domino-inventory `InventoryEntry` (`0` = unpainted). Nothing resolves that to actual RGB until

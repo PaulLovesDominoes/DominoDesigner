@@ -19,7 +19,7 @@ import {
  * noise in it — a JPEG, a screenshot that has been rescaled, a band with a faint
  * gradient. The buckets are a fixed grid, so a region whose color happens to sit
  * on a boundary between two of them has its pixels split across both, each
- * getting half the votes. A smaller but better-centred pile then wins, and the
+ * getting half the votes. A smaller but better-centered pile then wins, and the
  * domino comes out a color that covers only a fraction of its patch. Shifting the
  * picture by a pixel changes which dominoes it happens to, which is what it looks
  * like from the outside: a stray domino or two in the middle of a flat band, in

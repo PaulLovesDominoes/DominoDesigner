@@ -171,7 +171,7 @@ export function imageWorldRect(
 /**
  * Where a newly loaded picture goes: scaled to *cover* the element's boundary
  * box — big enough to reach both edges, so every domino has picture over it —
- * and centred, which leaves it overhanging on whichever axis is the looser fit.
+ * and centered, which leaves it overhanging on whichever axis is the looser fit.
  *
  * Returned in anchor-relative mm, ready to store.
  */

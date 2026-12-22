@@ -118,7 +118,8 @@ folder; what sits directly under `src/` is shared.
 | `settings/` | the user's own settings (Your Name), kept in browser storage |
 
 `utils/` holds the small helpers both designers use — `platform.ts`, `RightDragGesture.tsx` and
-the colour, CSV, download and unit helpers. `form-factors/` is the registry of domino form factors
+the colour, CSV, download and unit helpers — plus `orientedRect.ts`, the footprint tests for a
+domino turned on the plane, which the Build Designer uses and the Structure Designer could adopt. `form-factors/` is the registry of domino form factors
 (pro, mini, plank and so on) and their measurements, read by the inventory and both designers.
 
 ## Domain conventions
@@ -136,6 +137,9 @@ These are load-bearing for correctness and are easy to get backwards:
   the two can legitimately differ by up to one pitch — see *The field's anchor model*.
 - Dominoes are set up **standing**, so a domino's length runs vertically (+Z) and it presents
   only its narrow footprint when viewed from above.
+- A domino can be **turned on the plane** (a circle field's are), so its footprint is not
+  necessarily square to the axes. Its turn is a direction, not an angle; see
+  `build-designer/dominoes/CLAUDE.md`, and measure footprints through `utils/orientedRect.ts`.
 - A domino's measurements come from its **form factor** (`src/form-factors/`), and every
   domino-producing element has exactly one. In the Build Designer, ask the element through the
   registry's `getDominoSize(ddObject)` rather than assuming any one size; never hard-code one.
@@ -260,7 +264,10 @@ drawn type, plus one registry line:
 
 - **`object-model.ts`** — the data `interface` *and* the `DDObjectTypeDefinition` (`base.ts`):
   `icon`/`defaultName`, the `create()` factory, and the wiring of `editor`/`modeller`/`bounds`/
-  `createFromRegion`. Any pure geometry the type needs lives here too.
+  `createByDrag`. Any pure geometry the type needs lives here too. **How an element is drawn
+  onto the plane is the type's**: the placement tool hands `createByDrag` the press and release
+  points, and the type says what they mean and what is previewed between them
+  (`object-types/creationDrag.tsx`'s `rectangleDrag` is the common case).
 - **`editor.tsx`** — the property editor, assembled from the shared inputs in
   `components/PropertyFields.tsx` and hosted by `PropertiesDialog.tsx`. Resolved through the
   registry; **imported by nothing but its own definition module**.
@@ -343,15 +350,14 @@ Deliberate decisions **not** derivable from the code, which a fresh session coul
   `object-model.ts` while that module imports the modeller as a value — a cycle that is benign
   *only* because nothing reads across it during module initialisation. **Never call
   `pitchX`/`pitchY`/`fitCount`/`signedFitCount`/`normalizeSize`/`fitCountsThenSize`/
-  `normalizeField`/`createFromRegion`/`setBounds` at module scope.**
-- **`extent()` is not interchangeable with a type's `bounds()`**, and never will be. `bounds()`
-  reports the **boundary rectangle**, needs no generated dominoes and is always defined; `extent`
-  reports where the dominoes actually are, and the two are *expected* to differ after a resize by
-  the gap above. Swapping `extent()` in for `bounds()` would silently shrink a field's selection
-  overlay onto its dominoes and break `SelectionTool`'s drag maths. Its one caller is the mode
-  outline, which can use it precisely because it is decorative — nothing measures a drag against
-  it. Note it reports the bounding box of domino **centres**; half-extent and expansion padding are
-  the caller's job.
+  `normalizeField`/`fieldFromRectangle`/`setBounds` at module scope.** The circle field has the
+  same cycle and the same rule for its own geometry.
+- **A type's `bounds()` is not the dominoes' bounding box**, and never will be. `bounds()`
+  reports the **boundary rectangle**, needs no generated dominoes and is always defined; the two
+  are *expected* to differ after a resize by the gap above. Measuring the dominoes instead would
+  silently shrink a field's selection overlay onto its dominoes and break `SelectionTool`'s drag
+  maths. Only the mode outline measures the dominoes, which it can precisely because it is
+  decorative — nothing measures a drag against it.
 - **There is one modal shell, `components/ModalDialog.tsx`**, and every modal dialog is built on
   it rather than with its own copy of what it does: its scrim dims the canvas too, it keeps every
   keydown from the window-level handlers behind it (so they can't keep editing the thing being

@@ -9,7 +9,7 @@
  * without this the screen was made as wide as whichever tool's hint bar was
  * longer and hung off the right of the window (#root clips it, so there was not
  * even a scrollbar to show it happening). The canvas is inside that width, so
- * the build plane sat off-centre and jumped sideways whenever the tool changed.
+ * the build plane sat off-center and jumped sideways whenever the tool changed.
  *
  * Both the hint bar and the canvas area clip their own overflow, so nothing is
  * lost by saying the screen may be as narrow as the window.

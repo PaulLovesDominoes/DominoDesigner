@@ -16,11 +16,13 @@ import {
   type PaperSizeId,
 } from "../paper";
 import styles from "../planOptions.module.css";
-import { paginateLayout } from "./paginate";
+import { paginateLayout, type PaginatedLayout } from "./paginate";
 import {
+  MARKING_UNITS,
   PAGE_BREAK_RULES,
   PAGINATION_MODES,
   type LayoutPlanOptions,
+  type MarkingUnits,
   type PageBreakRule,
   type PaginationMode,
 } from "./object-model";
@@ -57,9 +59,89 @@ export default function LayoutPlanEditor({
         options={PAPER_SIZE_OPTIONS}
         onChange={(paper) => update({ paper: paper as PaperSizeId })}
       />
+      {model.markings && (
+        <MarkingsOption title={model.markings.title} options={options} update={update} />
+      )}
 
       <Separator />
 
+      {/* An element that isn't a grid prints whole on one page, so there are no
+          rows and columns to divide and no pages to cut it into. */}
+      {model.nonGrid ? (
+        <>
+          <div className={styles.hint}>
+            This element prints whole on one page, scaled to fit the paper, with thin lines
+            marking where its batches start.
+          </div>
+          <Separator />
+          <div className={styles.summary}>
+            <div>
+              <strong>2</strong> pages — one legend page plus one of layout
+            </div>
+            <div>
+              Each domino prints <strong>{capacity.cellWidthMm.toFixed(1)}</strong> &times;{" "}
+              <strong>{capacity.cellHeightMm.toFixed(1)}</strong> mm
+            </div>
+            <div>
+              {model.rows} {model.rowNamePlural.toLowerCase()}, {model.totalDominoes} dominoes
+            </div>
+          </div>
+          {capacity.legibilityWarning && (
+            <div className={styles.warning}>{capacity.legibilityWarning}</div>
+          )}
+        </>
+      ) : (
+        <GridLayoutOptions model={model} options={options} update={update} plan={plan} />
+      )}
+    </>
+  );
+}
+
+/**
+ * The units the element's distances for marking out are listed in, on the
+ * legend page, as one sentence: "Output circle dimensions in [English] units".
+ * They are always listed for an element that gives them, so the units are the
+ * only choice.
+ */
+function MarkingsOption({
+  title,
+  options,
+  update,
+}: {
+  /** What the distances are, from the element ("Circle dimensions"). */
+  title: string;
+  options: LayoutPlanOptions;
+  update: (patch: Partial<LayoutPlanOptions>) => void;
+}) {
+  return (
+    <div className={styles.sentenceOption}>
+      Output {title.toLowerCase()} in
+      <select
+        aria-label={`Units for ${title.toLowerCase()}`}
+        value={options.markingUnits}
+        onChange={(e) => update({ markingUnits: e.target.value as MarkingUnits })}
+      >
+        {MARKING_UNITS.map((units) => (
+          <option key={units} value={units}>
+            {units}
+          </option>
+        ))}
+      </select>
+      units
+    </div>
+  );
+}
+
+/** The settings and summary for an element laid out in rows and columns. */
+function GridLayoutOptions({
+  model,
+  options,
+  update,
+  plan,
+}: BuildPlanOptionsProps<LayoutPlanOptions> & { plan: PaginatedLayout }) {
+  const { capacity } = plan;
+  return (
+    <>
       <SectionHeader>Plan Dividers</SectionHeader>
 
       <NumberPairField

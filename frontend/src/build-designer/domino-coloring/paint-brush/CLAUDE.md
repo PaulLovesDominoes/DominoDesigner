@@ -28,8 +28,8 @@ dominoes are selected. And a brush carries a size menu.
 
 `DominoBrushDefinition` is correspondingly small: `label`, `hint`, `contains(sizeMm, dx, dy)`,
 `Preview`, plus `sizeMm` and `sizeIcons` (below). `contains` is a **midpoint test on the domino's
-own centre**, exactly as shape-select's is and for the same reason — Expand changes how big a
-domino is *drawn*, not where its centre sits, so a brush takes the same dominoes with it on or off.
+own center**, exactly as shape-select's is and for the same reason — Expand changes how big a
+domino is *drawn*, not where its center sits, so a brush takes the same dominoes with it on or off.
 `coverage.ts`'s `indicesUnderBrush` is a second copy of `shape-select/dispatcher.ts`'s
 `indicesInShape` loop rather than a shared generic: the two registries erase different definition
 types and their `contains` signatures differ, so sharing would cost more machinery than the eight

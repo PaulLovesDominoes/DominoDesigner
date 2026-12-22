@@ -58,6 +58,15 @@ generic** — it manipulates any DDObject the registry reports as selectable-wit
 names no concrete type. It arms only for the Select tool with no dialog open, so it and
 `CreateByRegionTool` are mutually exclusive.
 
+**Every element lies wholly on the build plane.** Creating (`CreateByRegionTool`), moving and
+resizing (`SelectionTool`, and domino coloring's `FieldResizeTool`) each check the `bounds()` the
+element would have, through `resizeHandles.ts`'s `rectLiesWithin`, and refuse anything off the
+plane. Clamping the dragged edge is enough for a rectangle but not for a circle, which grows all
+round from whichever handle is dragged (the tools pass the handle to `setBounds` for that). The
+Properties dialog can't refuse a keystroke the same way, since it previews every edit live, so it
+turns Save off instead while an edit has pushed an element off the plane
+(`build-model/elementsOnPlane.ts`) — editing the plane's own size included.
+
 **It also carries the build plane's own resize handles**, which behave differently from an
 element's in two ways:
 

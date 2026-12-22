@@ -1,5 +1,7 @@
-import { legendHtml, mm, pageHeaderHtml, planDocument } from "../html";
+import { inchesAndFraction } from "../../../utils/units";
+import { escapeHtml, legendHtml, mm, pageHeaderHtml, planDocument } from "../html";
 import type { PlanDomino } from "../model";
+import type { LayoutPlanOptions } from "./object-model";
 import { EDGE_BLEED_MM, type PaginatedLayout } from "./paginate";
 
 /**
@@ -25,6 +27,8 @@ const MAJOR_RULE_MM = 1.0;
 const MINOR_RULE_MM = 0.45;
 /** The grid's own outline, where no division falls on it. */
 const BORDER_RULE_MM = 0.5;
+/** An element's guide lines, when it isn't a grid; thinner than any division rule. */
+const GUIDE_LINE_MM = 0.3;
 
 /**
  * Lays the dominoes out by plan row and column so each page can pick out its own
@@ -65,21 +69,63 @@ function pageSvg(
       const h = domino.h * scale;
       const color = plan.model.colors[domino.colorIndex];
 
+      // A turned domino is the same rectangle, turned about where the domino
+      // stands. SVG's `rotate(angle cx cy)` does exactly that, so the cell needs
+      // no corners worked out. A domino square to the page gets no transform,
+      // keeping a field's document as it always was.
+      const turned = domino.directionX !== 1 || domino.directionY !== 0;
+      const pivotX = (domino.pivotX - page.originXMm) * scale;
+      const pivotY = (domino.pivotY - page.originYMm) * scale;
+      const turnAttribute = turned
+        ? ` transform="rotate(${mm(
+            (Math.atan2(domino.directionY, domino.directionX) * 180) / Math.PI,
+          )} ${mm(pivotX)} ${mm(pivotY)})"`
+        : "";
+
       // A hidden domino is a gap in the field: outlined so the hole is visible
       // in the grid, but with no fill and no number to read.
       rects.push(
         `<rect x="${mm(x)}" y="${mm(y)}" width="${mm(w)}" height="${mm(h)}" fill="${
           color ? color.hex : "none"
-        }"/>`,
+        }"${turnAttribute}/>`,
       );
       if (color && numberFontMm > 0) {
+        // The number goes in the middle of the drawn cell but stays upright, so
+        // it is not turned with the rectangle: instead the rectangle's middle is
+        // carried round the pivot by hand. Turning an offset (a, b) to face
+        // (dx, dy) gives (a·dx − b·dy, a·dy + b·dx).
+        const offsetX = x + w / 2 - pivotX;
+        const offsetY = y + h / 2 - pivotY;
+        const numberX = pivotX + offsetX * domino.directionX - offsetY * domino.directionY;
+        const numberY = pivotY + offsetX * domino.directionY + offsetY * domino.directionX;
         numbers.push(
-          `<text x="${mm(x + w / 2)}" y="${mm(y + h / 2)}" fill="${color.textColor}">${
+          `<text x="${mm(numberX)}" y="${mm(numberY)}" fill="${color.textColor}">${
             color.number
           }</text>`,
         );
       }
     }
+  }
+
+  // An element that isn't a grid has no division rules and no edges to mark:
+  // it is on this one page whole. It draws its own guide lines instead (a
+  // circle field's four lines out from the center, where its batches start),
+  // under the dominoes, so they show in the spaces between them without
+  // crossing any number.
+  const guideLines = plan.model.nonGrid?.guideLines;
+  if (guideLines) {
+    const guides = guideLines.map(
+      (line) =>
+        `<line x1="${mm((line.x1 - page.originXMm) * scale)}" y1="${mm(
+          (line.y1 - page.originYMm) * scale,
+        )}" x2="${mm((line.x2 - page.originXMm) * scale)}" y2="${mm((line.y2 - page.originYMm) * scale)}"/>`,
+    );
+    return svgPage(
+      widthMm,
+      heightMm,
+      `<g stroke="#000" stroke-width="${GUIDE_LINE_MM}">${guides.join("")}</g>` +
+        cellsAndNumbers(rects, numbers, numberFontMm),
+    );
   }
 
   // Division rules *inside* this page. Counted from the whole plan's origin, so
@@ -130,11 +176,32 @@ function pageSvg(
     )}" stroke-width="${bottom}"/>`,
   );
 
-  // An SVG stroke straddles the line it sits on, so an edge rule would lose its
-  // outer half off the side of the drawing. The bleed is room for that half; the
-  // content is shifted in by the same amount so the grid still starts where the
-  // pagination put it. resolveCapacity takes the same allowance off the page, so
-  // this cannot push the grid past the margin.
+  return svgPage(
+    widthMm,
+    heightMm,
+    cellsAndNumbers(rects, numbers, numberFontMm) + `<g stroke="#000">${rules.join("")}</g>`,
+  );
+}
+
+/** The dominoes' cells, then their numbers on top, as SVG groups. */
+function cellsAndNumbers(rects: string[], numbers: string[], numberFontMm: number): string {
+  return (
+    `<g stroke="#888" stroke-width="${CELL_STROKE_MM}">${rects.join("")}</g>` +
+    `<g font-size="${mm(numberFontMm)}" text-anchor="middle" dominant-baseline="central"
+         font-family="Arial, sans-serif">${numbers.join("")}</g>`
+  );
+}
+
+/**
+ * One page's drawing, `widthMm` by `heightMm` of content, as an SVG.
+ *
+ * An SVG stroke straddles the line it sits on, so an edge rule would lose its
+ * outer half off the side of the drawing. The bleed is room for that half; the
+ * content is shifted in by the same amount so the grid still starts where the
+ * pagination put it. resolveCapacity takes the same allowance off the page, so
+ * this cannot push the grid past the margin.
+ */
+function svgPage(widthMm: number, heightMm: number, content: string): string {
   const b = EDGE_BLEED_MM;
   const outerW = widthMm + 2 * b;
   const outerH = heightMm + 2 * b;
@@ -142,12 +209,7 @@ function pageSvg(
   return `<svg width="${mm(outerW)}mm" height="${mm(outerH)}mm" viewBox="0 0 ${mm(
     outerW,
   )} ${mm(outerH)}" xmlns="http://www.w3.org/2000/svg">
-    <g transform="translate(${mm(b)} ${mm(b)})">
-      <g stroke="#888" stroke-width="${CELL_STROKE_MM}">${rects.join("")}</g>
-      <g font-size="${mm(numberFontMm)}" text-anchor="middle" dominant-baseline="central"
-         font-family="Arial, sans-serif">${numbers.join("")}</g>
-      <g stroke="#000">${rules.join("")}</g>
-    </g>
+    <g transform="translate(${mm(b)} ${mm(b)})">${content}</g>
   </svg>`;
 }
 
@@ -161,11 +223,50 @@ function ruleWidth(index: number, major: number, minor: number): number {
   return 0;
 }
 
-export function emitLayoutHtml(plan: PaginatedLayout): string {
+/**
+ * The element's distances for marking out, as a line under the legend: in the
+ * chosen units, with a `||` between every group. Empty when there are none.
+ */
+function markingsHtml(plan: PaginatedLayout, options: LayoutPlanOptions): string {
+  const markings = plan.model.markings;
+  if (!markings || markings.distancesMm.length === 0) return "";
+
+  const metric = options.markingUnits === "Metric";
+  const unitName = metric ? "cm" : "inches";
+  // Centimeters to one decimal, which is to the millimeter.
+  const written = markings.distancesMm.map((distanceMm) =>
+    metric ? (distanceMm / 10).toFixed(1) : inchesAndFraction(distanceMm),
+  );
+
+  // Whether a new group starts at this distance: where the Layout draws a rule
+  // before that row, when the distances are one per printed row, or else every
+  // groupSize distances.
+  const { groupSize } = markings;
+  const startsGroup = (index: number) =>
+    groupSize === "layoutRowRules"
+      ? ruleWidth(index, options.majorRows, options.minorRows) > 0
+      : index % groupSize === 0;
+
+  // The distances in groups, joined with dashes within a group and || between.
+  const groups: string[][] = [];
+  written.forEach((distance, index) => {
+    if (index === 0 || startsGroup(index)) groups.push([]);
+    groups[groups.length - 1].push(distance);
+  });
+
+  return `<div class="markings">
+      <div><strong>${escapeHtml(markings.title)} (${escapeHtml(markings.order)}, in ${unitName}):</strong>
+        ${groups.map((group) => group.join(" -- ")).join(" &nbsp;||&nbsp; ")}</div>
+      <div class="markingsNote">${escapeHtml(markings.howMeasured)}</div>
+    </div>`;
+}
+
+export function emitLayoutHtml(plan: PaginatedLayout, options: LayoutPlanOptions): string {
   const cells = indexByRowCol(plan);
   const name = plan.model.ddObjectName;
 
-  const legendPage = `<section class="page">${legendHtml(plan.model)}</section>`;
+  const legendPage =
+    `<section class="page">${legendHtml(plan.model)}${markingsHtml(plan, options)}</section>`;
 
   const gridPages = plan.pages
     .map(
@@ -181,6 +282,8 @@ export function emitLayoutHtml(plan: PaginatedLayout): string {
     styles: `
       .grid { line-height: 0; }
       svg { display: block; }
+      .markings { margin-top: 4mm; font-size: 10pt; line-height: 1.5; }
+      .markingsNote { color: #555; }
     `,
     body: legendPage + gridPages,
   });
