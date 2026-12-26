@@ -34,13 +34,22 @@ const NUMBER_PADDING_MM = 0.5;
 export const HEADER_HEIGHT_MM = 8;
 
 /**
- * How large a domino is ever printed.
+ * How large a domino's shorter side is ever printed: its width on a field,
+ * where a cell is taller than it is wide, and its height on a heck wall, where
+ * the dominoes lie on their sides.
  *
  * Without a ceiling, a small field on a big sheet grows until it fills the page:
  * a 10 x 5 field on Letter came out at 19.6mm per domino, a handful of giant
  * squares with nothing gained. The cap applies in every pagination mode.
  */
-const MAX_CELL_WIDTH_MM = 8;
+const MAX_CELL_SIZE_MM = 8;
+
+/**
+ * The most of a cell's height its number may take up. On a field the cell's
+ * width is always what limits the number; on a heck wall, whose cells are
+ * wider than they are tall, it is this.
+ */
+const NUMBER_HEIGHT_SHARE = 0.7;
 
 /**
  * Room left round the grid for the page-edge rules.
@@ -67,12 +76,60 @@ export interface Tracks {
   /** Millimetres, model space. Indexed by plan column. */
   colStartMm: Float64Array;
   colEndMm: Float64Array;
-  /** Indexed by plan row. */
+  /**
+   * Indexed by plan row. Rows run down the page as their numbers grow, except
+   * for an element whose rows count up (PlanModel.rowsCountUp), where they run
+   * up it.
+   */
   rowStartMm: Float64Array;
   rowEndMm: Float64Array;
-  /** The widest column and tallest row — what capacity is worked out from. */
-  cellWidthMm: number;
-  cellHeightMm: number;
+  /**
+   * How far each column starts from the one before it (the largest such step),
+   * and how much further than that one column reaches. A field's columns tile
+   * edge to edge, so its overhang is nothing; a heck wall's staggered columns
+   * each take in dominoes from two rows half a step apart, so they overlap by
+   * the stagger. Either way, n columns side by side span at most
+   * n × advance + overhang, which is what capacity is worked out from.
+   */
+  colAdvanceMm: number;
+  colOverhangMm: number;
+  /** The same for rows. */
+  rowAdvanceMm: number;
+  rowOverhangMm: number;
+  /**
+   * The largest room any one domino takes up on the page: what its number has
+   * to fit in, and what the size limits apply to. The same as a column's width
+   * and a row's height for a field, but narrower than a staggered column.
+   */
+  dominoWidthMm: number;
+  dominoHeightMm: number;
+}
+
+/**
+ * How far each track (a column, or a row) starts from the one before it, and how
+ * much further than that the widest one reaches. See Tracks.colAdvanceMm.
+ * Tracks holding no domino are skipped, having no start of their own. Steps are
+ * measured either way, since an element's rows may run up the page.
+ */
+function advanceAndOverhang(
+  startsMm: Float64Array,
+  endsMm: Float64Array,
+): { advanceMm: number; overhangMm: number } {
+  let widestMm = 0;
+  let advanceMm = 0;
+  let previousStartMm: number | undefined;
+  // Every track holding dominoes, in order.
+  for (let index = 0; index < startsMm.length; index++) {
+    if (!Number.isFinite(startsMm[index])) continue;
+    widestMm = Math.max(widestMm, endsMm[index] - startsMm[index]);
+    if (previousStartMm !== undefined) {
+      advanceMm = Math.max(advanceMm, Math.abs(startsMm[index] - previousStartMm));
+    }
+    previousStartMm = startsMm[index];
+  }
+  // A single track, or tracks all starting in one place, step by their width.
+  if (advanceMm <= 0) return { advanceMm: widestMm, overhangMm: 0 };
+  return { advanceMm, overhangMm: Math.max(0, widestMm - advanceMm) };
 }
 
 function measureTracks(model: PlanModel): Tracks {
@@ -80,7 +137,10 @@ function measureTracks(model: PlanModel): Tracks {
   const colEndMm = new Float64Array(model.cols).fill(-Infinity);
   const rowStartMm = new Float64Array(model.rows).fill(Infinity);
   const rowEndMm = new Float64Array(model.rows).fill(-Infinity);
+  let dominoWidthMm = 0;
+  let dominoHeightMm = 0;
 
+  // Every domino widens its column and row to take it in.
   for (const domino of model.dominoes) {
     if (domino.x < colStartMm[domino.col]) colStartMm[domino.col] = domino.x;
     if (domino.x + domino.w > colEndMm[domino.col]) {
@@ -90,28 +150,42 @@ function measureTracks(model: PlanModel): Tracks {
     if (domino.y + domino.h > rowEndMm[domino.row]) {
       rowEndMm[domino.row] = domino.y + domino.h;
     }
+    dominoWidthMm = Math.max(dominoWidthMm, domino.w);
+    dominoHeightMm = Math.max(dominoHeightMm, domino.h);
   }
+
+  // Measured before the empty tracks below are given a start, which they
+  // don't really have.
+  const columns = advanceAndOverhang(colStartMm, colEndMm);
+  const rows = advanceAndOverhang(rowStartMm, rowEndMm);
 
   // A row or column with no dominoes in it at all would still be spanned by the
   // page it falls in, so give it zero width rather than leaving it infinite.
-  let cellWidthMm = 0;
   for (let col = 0; col < model.cols; col++) {
     if (!Number.isFinite(colStartMm[col])) {
       colStartMm[col] = 0;
       colEndMm[col] = 0;
     }
-    cellWidthMm = Math.max(cellWidthMm, colEndMm[col] - colStartMm[col]);
   }
-  let cellHeightMm = 0;
   for (let row = 0; row < model.rows; row++) {
     if (!Number.isFinite(rowStartMm[row])) {
       rowStartMm[row] = 0;
       rowEndMm[row] = 0;
     }
-    cellHeightMm = Math.max(cellHeightMm, rowEndMm[row] - rowStartMm[row]);
   }
 
-  return { colStartMm, colEndMm, rowStartMm, rowEndMm, cellWidthMm, cellHeightMm };
+  return {
+    colStartMm,
+    colEndMm,
+    rowStartMm,
+    rowEndMm,
+    colAdvanceMm: columns.advanceMm,
+    colOverhangMm: columns.overhangMm,
+    rowAdvanceMm: rows.advanceMm,
+    rowOverhangMm: rows.overhangMm,
+    dominoWidthMm,
+    dominoHeightMm,
+  };
 }
 
 /** How many dominoes a page boundary must be a multiple of. */
@@ -168,14 +242,23 @@ function pageCuts(total: number, perPage: number, step: number): Array<[number, 
 /** The number's size: sized to the number, then held back by the cell it has to sit in. */
 function numberFontFor(cellWidthMm: number, cellHeightMm: number, digits: number): number {
   return Math.min(
-    cellHeightMm * 0.7,
+    cellHeightMm * NUMBER_HEIGHT_SHARE,
     Math.max(0, cellWidthMm - 2 * NUMBER_PADDING_MM) / (digits * DIGIT_ASPECT),
   );
 }
 
 /**
+ * How many dominoes a page boundary across the columns must be a multiple of.
+ * Staggered columns have no divisions (their rules would cut through every
+ * other row), so a page may end after any column.
+ */
+function columnBreakStep(model: PlanModel, options: LayoutPlanOptions): number {
+  return model.staggeredColumns ? 1 : breakStep(options.colBreak, options.majorCols, options.minorCols);
+}
+
+/**
  * The capacity of an element that isn't a grid, which prints whole on one page:
- * scaled down to fit the page, but never past MAX_CELL_WIDTH_MM, as for a grid.
+ * scaled down to fit the page, and never up past MAX_CELL_SIZE_MM, as for a grid.
  *
  * There are no tracks to measure a cell from (a circle field's "columns" are
  * places round each circle, and run all over the drawing), so the cell is one
@@ -197,7 +280,8 @@ function wholeElementCapacity(
     model.widthMm > 0 && model.heightMm > 0
       ? Math.min(gridWidthMm / model.widthMm, gridHeightMm / model.heightMm)
       : 1;
-  const scale = dominoWidthMm > 0 ? Math.min(fitScale, MAX_CELL_WIDTH_MM / dominoWidthMm) : fitScale;
+  const shorterSideMm = Math.min(dominoWidthMm, dominoHeightMm);
+  const scale = shorterSideMm > 0 ? Math.min(fitScale, MAX_CELL_SIZE_MM / shorterSideMm) : fitScale;
 
   const cellWidthMm = dominoWidthMm * scale;
   const cellHeightMm = dominoHeightMm * scale;
@@ -291,11 +375,13 @@ export function resolveCapacity(
     return wholeElementCapacity(model, gridWidthMm, gridHeightMm, minCellWidthMm, digits);
   }
 
-  const colStep = breakStep(options.colBreak, options.majorCols, options.minorCols);
+  const colStep = columnBreakStep(model, options);
   const rowStep = breakStep(options.rowBreak, options.majorRows, options.minorRows);
+  const { colAdvanceMm, colOverhangMm, rowAdvanceMm, rowOverhangMm, dominoWidthMm, dominoHeightMm } =
+    tracks;
 
   // Guard against a degenerate element with no measurable footprint.
-  if (tracks.cellWidthMm <= 0 || tracks.cellHeightMm <= 0) {
+  if (colAdvanceMm <= 0 || rowAdvanceMm <= 0 || dominoWidthMm <= 0 || dominoHeightMm <= 0) {
     return {
       scale: 1,
       cellWidthMm: 0,
@@ -309,11 +395,16 @@ export function resolveCapacity(
   }
 
   // The smallest cell whose number still reads. Everything starts from here,
-  // because it is the size that fits the most on a page.
-  const minScale = minCellWidthMm / tracks.cellWidthMm;
+  // because it is the size that fits the most on a page. The number must fit
+  // the domino's width, and its height too where that is the shorter side (a
+  // heck wall's dominoes, lying on their sides).
+  const minScale = Math.max(
+    minCellWidthMm / dominoWidthMm,
+    MIN_NUMBER_FONT_MM / (NUMBER_HEIGHT_SHARE * dominoHeightMm),
+  );
 
-  // How large a cell may be before the 8mm ceiling stops it.
-  const maxScale = MAX_CELL_WIDTH_MM / tracks.cellWidthMm;
+  // How large a cell may be before MAX_CELL_SIZE_MM stops it.
+  const maxScale = MAX_CELL_SIZE_MM / Math.min(dominoWidthMm, dominoHeightMm);
 
   /**
    * How many columns and rows fit at a given scale.
@@ -325,17 +416,27 @@ export function resolveCapacity(
    * division, and pushes a two-page layout onto three. The slack is far smaller
    * than any real difference in fit and far larger than the rounding error.
    * fieldElement's `GEOMETRY_EPS` exists for the same reason in `fitCount`.
+   *
+   * n columns span n × advance + overhang (see Tracks.colAdvanceMm), so the
+   * overhang comes off the page before the advances are counted. A field has
+   * none, which leaves this the plain width over cell width it always was.
    */
   const fitsAt = (scale: number) => ({
-    cols: Math.max(1, Math.floor(gridWidthMm / (tracks.cellWidthMm * scale) + FIT_EPS)),
-    rows: Math.max(1, Math.floor(gridHeightMm / (tracks.cellHeightMm * scale) + FIT_EPS)),
+    cols: Math.max(
+      1,
+      Math.floor((gridWidthMm / scale - colOverhangMm) / colAdvanceMm + FIT_EPS),
+    ),
+    rows: Math.max(
+      1,
+      Math.floor((gridHeightMm / scale - rowOverhangMm) / rowAdvanceMm + FIT_EPS),
+    ),
   });
 
   /** The largest scale at which a page still holds `cols` by `rows`. */
   const scaleHolding = (cols: number, rows: number) =>
     Math.min(
-      gridWidthMm / (cols * tracks.cellWidthMm),
-      gridHeightMm / (rows * tracks.cellHeightMm),
+      gridWidthMm / (cols * colAdvanceMm + colOverhangMm),
+      gridHeightMm / (rows * rowAdvanceMm + rowOverhangMm),
     );
 
   let scale: number;
@@ -421,18 +522,21 @@ export function resolveCapacity(
     rowsPerPage = perPageDown(room.rows, model.rows, rowStep);
   }
 
-  const cellWidthMm = tracks.cellWidthMm * scale;
-  const cellHeightMm = tracks.cellHeightMm * scale;
-
-  if (cellWidthMm < minCellWidthMm - 1e-6) {
-    const legibleCols = Math.max(1, Math.floor(gridWidthMm / minCellWidthMm));
-    legibilityWarning =
-      `At ${colsPerPage} dominoes across, each is ${cellWidthMm.toFixed(1)}mm wide and ` +
-      `its number will be too small to read. About ${legibleCols} across is the most ` +
-      `this page size can show legibly.`;
-  }
-
+  // The size each domino prints at, which is what its number has to fit in.
+  const cellWidthMm = dominoWidthMm * scale;
+  const cellHeightMm = dominoHeightMm * scale;
   const numberFontMm = numberFontFor(cellWidthMm, cellHeightMm, digits);
+
+  // Too small to read, whether the domino's width or its height is what limits
+  // the number. (On a field it is always the width, so this is the same test as
+  // the cell being narrower than minCellWidthMm.)
+  if (numberFontMm < MIN_NUMBER_FONT_MM - 1e-6) {
+    const legibleCols = fitsAt(minScale).cols;
+    legibilityWarning =
+      `At ${colsPerPage} dominoes across, each prints ${cellWidthMm.toFixed(1)} × ` +
+      `${cellHeightMm.toFixed(1)}mm and its number will be too small to read. About ` +
+      `${legibleCols} across is the most this page size can show legibly.`;
+  }
 
   return {
     scale,
@@ -472,17 +576,24 @@ export function paginateLayout(
     return { model, options, geometry, capacity, tracks, pages: [wholePage] };
   }
 
-  const colStep = breakStep(options.colBreak, options.majorCols, options.minorCols);
+  const colStep = columnBreakStep(model, options);
   const rowStep = breakStep(options.rowBreak, options.majorRows, options.minorRows);
 
   const colRuns = pageCuts(model.cols, capacity.colsPerPage, colStep);
   const rowRuns = pageCuts(model.rows, capacity.rowsPerPage, rowStep);
 
+  // Every page: each run of rows (from row 1, which is at the bottom of the
+  // drawing when the rows count up), crossed with each run of columns.
   const pages: LayoutPage[] = [];
   rowRuns.forEach(([rowStart, rowEnd], pageRow) => {
     colRuns.forEach(([colStart, colEnd], pageCol) => {
-      const originXMm = tracks.colStartMm[colStart];
-      const originYMm = tracks.rowStartMm[rowStart];
+      // The window takes in the whole of its first and last tracks. Measured
+      // from both ends because rows that count up run up the page, so the
+      // first row is then the lowest rather than the highest.
+      const originXMm = Math.min(tracks.colStartMm[colStart], tracks.colStartMm[colEnd - 1]);
+      const farXMm = Math.max(tracks.colEndMm[colStart], tracks.colEndMm[colEnd - 1]);
+      const originYMm = Math.min(tracks.rowStartMm[rowStart], tracks.rowStartMm[rowEnd - 1]);
+      const farYMm = Math.max(tracks.rowEndMm[rowStart], tracks.rowEndMm[rowEnd - 1]);
       pages.push({
         pageRow,
         pageCol,
@@ -497,8 +608,8 @@ export function paginateLayout(
           `Rows ${rowStart + 1}-${rowEnd}, Columns ${colStart + 1}-${colEnd}`,
         originXMm,
         originYMm,
-        windowWidthMm: tracks.colEndMm[colEnd - 1] - originXMm,
-        windowHeightMm: tracks.rowEndMm[rowEnd - 1] - originYMm,
+        windowWidthMm: farXMm - originXMm,
+        windowHeightMm: farYMm - originYMm,
       });
     });
   });

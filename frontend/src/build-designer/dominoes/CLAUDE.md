@@ -30,7 +30,10 @@ half-extents stay in the domino's own terms** — `left`/`right` along the direc
 across it — so the room an element gives its dominoes turns with them. Anything that measures a
 domino's footprint must go through those helpers; reading `positions` plus half-extents as an
 axis-aligned box is correct only for an unturned domino. Things that go by domino centers alone
-(shape selection, paint brushes, arrow keys) need nothing.
+(shape selection, paint brushes) need nothing. Arrow keys go by centers too, except on a type
+declaring `arrowKeysFollowAxes` (a field, a heck wall), where `nearestInDirection` also takes the
+starting domino's half-extents, to stay within its own span across the direction of travel. That
+is why such a type must not turn its dominoes.
 
 **A domino's color is a live reference, not a copy.** `colorIds[i]` holds the `inventoryNumber` of a
 domino-inventory `InventoryEntry` (`0` = unpainted). Nothing resolves that to actual RGB until
@@ -174,10 +177,16 @@ Load-bearing conventions:
   index stability the same way — the drawing half still has the mechanism it needs, since the
   outline's `aScale` collapses an instance to nothing at zero and the fill's matrix does the
   same. Do not reintroduce a column speculatively.
-- **Positions are parent-relative**; the modeller puts them under a `<group>` at the parent's
-  position, so moving a whole element is a transform, not a buffer rewrite.
-- `positions` carries a **z** and `orientations` carries **sideways/flat** that are unused in
-  this version. They exist so later element types need no data migration.
+- **Positions are on the element's domino surface** (the registry's `getDominoSurface`): the
+  build plane at the corner of `bounds()` by default, a heck wall's tilted face for that type.
+  The modeller puts them under a `<group>` carrying the surface's place and turn
+  (`surfaceTransform.ts`), so moving a whole element is a transform, not a buffer rewrite.
+- **Orientation is measured against the surface, not the world**, and is drawn per domino
+  (standing, sideways or flat), while the footprint (`footprint.ts`) reads the element's one
+  `dominoOrientation`. A heck wall's dominoes are flat. No type uses sideways yet, but all three
+  are drawn and measured already, so a sideways field needs only a property. Builders call a heck
+  wall's dominoes "sideways" because the board stands up; in the code that is flat, and sideways
+  means on its long edge on the surface. `positions`' **z**, a lift off the surface, is unused.
 - Buffers are **mutated in place**; `versions[parentId]` in the store is the change signal.
   Consumers subscribe to the version, not the buffer.
 - `initDominoData()` must be called once at startup (it is, from `main.tsx`). It frees an
@@ -228,10 +237,18 @@ background the two tie the depth test, and which wins a tie is nothing but draw 
 gaps between dominoes that only costs the inner half of each line and goes unnoticed; the
 moment dominoes touch — expanded (*Domino coloring mode*), or a field whose spacing is zero —
 every shared edge disappears into the neighbour's face and the field renders as one solid
-block. Offsetting the *fill* away from the camera fixes it at any camera angle. Nudging the
-outline toward the camera in +Z would too, but only while the view stays top-down, and
-`polygonOffset` on the line material is not an option: WebGL only exposes
-`POLYGON_OFFSET_FILL`, never a line equivalent.
+block. Offsetting the *fill* away from the camera fixes it. Nudging the outline toward the
+camera in +Z would too, but only while the view stays top-down, and `polygonOffset` on the line
+material is not an option: WebGL only exposes `POLYGON_OFFSET_FILL`, never a line equivalent.
+**The push is the fill shader's own (`fillDepthPush.ts`), not WebGL's `polygonOffset`.** It
+needs two properties at once, and `polygonOffset` can give only one. It must grow with how steeply a
+face is seen: in a tilted view the coplanar faces of touching dominoes would otherwise win along
+their shared edges, and the dominoes blend into a slab (a constant-only push was tried and did
+exactly that). And it must have a ceiling: `polygonOffset`'s sloped push also grows as the view
+zooms out, until a heck wall's board, seen from behind, is pushed behind the dominoes on its far
+side and they show through it. `addFillDepthPush` works out the same sloped push and caps it at
+less than the thinnest domino. Anything drawn beside the dominoes uses it too (the heck wall's
+boards), since surfaces pushed by different rules can be put out of order.
 
 **`SELECTED_OUTLINE_Z_BIAS` is the same problem one level up**, between two *outlines*. Every
 outline in a field is a single instanced draw call, so two dominoes sharing an edge tie there

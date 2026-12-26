@@ -122,13 +122,14 @@ with the pointer in the mapping sidebar, which does hold form controls.
 
 ## Where the picture lives, and why it isn't the boundary box
 
-A record's rectangle is stored in mm **relative to the element's `dominoLayoutAnchor`**
+A record's rectangle is stored in mm on the element's domino surface (so it lies on a heck wall's
+face as the dominoes do), **relative to the element's `dominoLayoutAnchor`**
 (`object-types/base.ts`), never to its `position` or its `bounds()`. Dragging a field's west or
 south handle moves `position` while the anchor model deliberately keeps every existing domino where
 it is, recomputing their parent-relative coordinates to compensate — so a picture stored against the
 box would slide out of registration with the very dominoes it exists to be matched against. A type
-declaring no anchor falls back to its `bounds()` corner, which is right for a type whose box and
-grid are the same thing; `image-map/object-model.ts`'s `imageOriginFor` is the one place that
+declaring no anchor falls back to its surface's corner (its `bounds()` corner on the build plane),
+which is right for a type whose box and grid are the same thing; `image-map/object-model.ts`'s `imageOriginFor` is the one place that
 fallback lives, and the modeller, the transform tool and the mapping all read it, so the picture
 drawn, the picture dragged and the picture sampled cannot be three different rectangles.
 
@@ -141,8 +142,10 @@ R3F boundary*.
 `layer: "below"` means *above the unpainted dominoes, below the coloured ones*. Every domino is the
 same height, so no single height for the picture does both. `image-map/underlay.ts`'s
 `resolveUnpaintedTopZ` squashes the unpainted ones instead, and it costs nothing visually: the
-camera is orthographic and top-down, so a shorter domino covers exactly the same pixels, and the
-only thing that changes is which of them the picture ends up in front of. The picture is
+camera is orthographic and looks straight at the dominoes' surface, so a shorter domino covers
+exactly the same pixels, and the only thing that changes is which of them the picture ends up in
+front of. "Height" is how far a domino reaches out of its surface (`dominoHeightOffSurface`): its
+length standing, its thickness lying flat on a heck wall. The picture is
 `transparent` with `depthWrite={false}` and `depthTest` on — opaque geometry draws first, so a
 full-height painted domino writes depth nearer than the plane and hides it, while a squashed one
 does not. No stencil, no draw-order trickery.

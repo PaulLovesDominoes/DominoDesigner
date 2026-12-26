@@ -56,6 +56,11 @@ export const PLACEMENT_TOOLS: PlacementToolDef[] = [
     label: "Circle Field",
     placementHint: "Press where the middle goes, then drag out to the edge",
   },
+  {
+    elementType: "heckWall",
+    label: "Heck Wall",
+    placementHint: "Press where the wall's front left goes, then drag across to its width",
+  },
 ];
 
 /** The entry for `elementType`, or undefined when nothing is armed. */

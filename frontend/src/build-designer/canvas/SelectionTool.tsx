@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { useShallow } from "zustand/shallow";
-import { EdgesGeometry, PlaneGeometry } from "three";
+import {
+  DoubleSide,
+  EdgesGeometry,
+  Mesh,
+  Plane,
+  PlaneGeometry,
+  Vector3,
+  type Intersection,
+  type Raycaster,
+} from "three";
 
 import { useStore } from "@/store";
 import {
   applyDDObjectBounds,
+  dominoesLieOnBuildPlane,
   getDDObjectBounds,
+  getDominoSurface,
+  getResizeHandles,
   isDDObjectSelectable,
   isDominoColorable,
 } from "@/build-designer/object-types/registry";
+import { surfaceTransform } from "@/build-designer/dominoes/surfaceTransform";
 import type { DDObject } from "@/build-designer/object-types/registry";
 import type { DDObjectId } from "@/build-designer/object-types/base";
 import type { Bounds } from "@/types";
@@ -19,9 +32,11 @@ import ResizeHandleMeshes from "./ResizeHandleMeshes";
 
 // Z layering, lowest first. Picking planes sit just above the build plane (a
 // domino in front of them is a no-handler mesh, so the ray still reaches the
-// plane behind it). The visible overlay draws with depthTest off + a high
-// renderOrder instead of a tall z, so it floats over the standing dominoes
-// without this generic tool needing to know how tall a domino is.
+// plane behind it); an element whose dominoes stand off the plane gets a
+// second one on its domino surface (see PickPlane). The visible overlay draws
+// with depthTest off + a high renderOrder instead of a tall z, so it floats
+// over the standing dominoes without this generic tool needing to know how
+// tall a domino is.
 //
 // The build plane's own handles sit under the elements' click targets. A
 // handle straddles the plane's edge, so the half outside the plane can always
@@ -72,6 +87,29 @@ type CursorOwner =
 const FILL_CURSOR: CursorOwner = { kind: "fill" };
 const HANDLE_CURSOR: CursorOwner = { kind: "handle" };
 const PLANE_HANDLE_CURSOR: CursorOwner = { kind: "planeHandle" };
+
+// The horizontal plane at CATCH_Z, where the mid-drag catch plane meets the
+// pointer. Plane(normal, constant) holds the points p with normal·p + constant
+// = 0, here z = CATCH_Z.
+const CATCH_HEIGHT_PLANE = new Plane(new Vector3(0, 0, 1), -CATCH_Z);
+const scratchCatchPoint = new Vector3();
+
+/**
+ * Where a press's ray crosses the catch plane's height, in build-plane mm.
+ *
+ * A drag measures its movement as the catch plane's pointer points minus this
+ * start, so the two must be found at the same height. The point the press
+ * itself landed on (`e.point`) can be far from it: a press on a heck wall's
+ * tilted face lands well up off the floor, and in a tilted view that point
+ * sits over a different part of the build plane than the catch plane's, which
+ * made the wall jump when the drag began. `e.ray` is the line from the camera
+ * through the pointer. It only misses the plane when the view is exactly edge-on;
+ * then the landing point is the best there is.
+ */
+function pointAtCatchHeight(e: ThreeEvent<PointerEvent>): { x: number; y: number } {
+  const crossing = e.ray.intersectPlane(CATCH_HEIGHT_PLANE, scratchCatchPoint);
+  return crossing ? { x: crossing.x, y: crossing.y } : { x: e.point.x, y: e.point.y };
+}
 
 /** Whether two owners name the same mesh. A PickPlane's is made afresh each time, so ids are compared. */
 function sameCursorOwner(first: CursorOwner | null, second: CursorOwner): boolean {
@@ -330,7 +368,7 @@ export default function SelectionTool() {
     if (e.button !== 0) return;
     e.stopPropagation();
     dragRef.current = {
-      pointerStart: { x: e.point.x, y: e.point.y },
+      pointerStart: pointAtCatchHeight(e),
       original: bounds,
       originalObject: ddObject,
       handle,
@@ -380,7 +418,7 @@ export default function SelectionTool() {
     if (e.button !== 0) return;
     e.stopPropagation();
     planeDragRef.current = {
-      pointerStart: { x: e.point.x, y: e.point.y },
+      pointerStart: pointAtCatchHeight(e),
       handle,
       thresholdMm: DRAG_THRESHOLD_PIXELS / camera.zoom,
       pastThreshold: false,
@@ -478,7 +516,10 @@ export default function SelectionTool() {
             beginDrag("move", ddObject, bounds, e);
           }}
           onEnterDominoColoring={enterDominoColoring}
-          dragging={dragging}
+          // Either kind of drag: a build plane handle dragged across a wall's
+          // face must not be blocked by it either.
+          dragging={dragging || planeDragging}
+          isDraggingNow={() => dragRef.current !== null || planeDragRef.current !== null}
           setCursor={setCursor}
           releaseCursor={releaseCursor}
         />
@@ -527,9 +568,11 @@ export default function SelectionTool() {
             <lineBasicMaterial color="#3246f9" transparent depthTest={false} />
           </lineSegments>
 
-          {/* The corner and edge resize handles. */}
+          {/* The corner and edge resize handles, as many as the element's
+              type offers. */}
           <ResizeHandleMeshes
             bounds={selectedBounds}
+            handles={getResizeHandles(selected)}
             z={HANDLE_Z}
             renderOrder={HANDLE_ORDER}
             color="#4283fb"
@@ -578,13 +621,21 @@ function PickPlane({
   onSelectAndBeginMove,
   onEnterDominoColoring,
   dragging,
+  isDraggingNow,
   setCursor,
   releaseCursor,
 }: {
   ddObjectId: DDObjectId;
   onSelectAndBeginMove: (ddObject: DDObject, bounds: Bounds, e: ThreeEvent<PointerEvent>) => void;
   onEnterDominoColoring: (id: DDObjectId) => void;
+  /** Whether a drag is under way, as of the last render. */
   dragging: boolean;
+  /**
+   * Whether a drag is under way at this very moment. `dragging` only catches
+   * up once React has re-rendered, which can be too late for an event the
+   * browser sends right after the press or release that changed it.
+   */
+  isDraggingNow: () => boolean;
   setCursor: (owner: CursorOwner | null, c: string) => void;
   releaseCursor: (owner: CursorOwner) => void;
 }) {
@@ -593,32 +644,94 @@ function PickPlane({
   const b = getDDObjectBounds(ddObject);
   if (!b) return null;
 
+  // An element whose dominoes stand off the build plane (a heck wall's board)
+  // is mostly seen above its footprint in a tilted view, so clicking only the
+  // footprint would miss it. Its domino surface — the board's face — gets a
+  // pick plane too, which a click on any of its dominoes also reaches, since
+  // the dominoes have no handlers of their own.
+  const surface = dominoesLieOnBuildPlane(ddObject) ? undefined : getDominoSurface(ddObject);
+  const surfacePlacement = surface ? surfaceTransform(surface) : undefined;
+
+  // `raycast` is the method three.js calls to ask a mesh whether a ray hits
+  // it. This one lets rays pass through the surface's plane while a drag is
+  // under way (see the comment where the plane is drawn). It asks
+  // isDraggingNow rather than reading `dragging`, because a double-click
+  // arrives straight after the release that ended its drag, before React has
+  // re-rendered with `dragging` false, and would otherwise pass through too.
+  // A plain function, not an arrow, so three.js can hand it the mesh as `this`.
+  const raycastUnlessDragging = function (
+    this: Mesh,
+    raycaster: Raycaster,
+    intersects: Intersection[],
+  ) {
+    if (isDraggingNow()) return;
+    Mesh.prototype.raycast.call(this, raycaster, intersects);
+  };
+
+  // The same handlers on both planes: a press on either selects the element and
+  // starts moving it, and a double-click enters domino coloring.
+  const pickHandlers = {
+    onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+      if (e.button !== 0) return;
+      onSelectAndBeginMove(ddObject, b, e);
+    },
+    onDoubleClick: (e: ThreeEvent<MouseEvent>) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      if (isDominoColorable(ddObject)) onEnterDominoColoring(ddObjectId);
+    },
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      // The build plane's handles lie under this where the element meets the
+      // plane's edge, and R3F hovers them too. A press here moves the
+      // element, so its hand must win; stopping the event keeps the handle's
+      // resize cursor from replacing it.
+      e.stopPropagation();
+      if (!dragging) setCursor({ kind: "pick", id: ddObjectId }, "pointer");
+    },
+    onPointerOut: () => {
+      if (!dragging) releaseCursor({ kind: "pick", id: ddObjectId });
+    },
+  };
+
   return (
-    <mesh
-      position={[b.x + b.width / 2, b.y + b.height / 2, PICK_Z]}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        onSelectAndBeginMove(ddObject, b, e);
-      }}
-      onDoubleClick={(e) => {
-        if (e.button !== 0) return;
-        e.stopPropagation();
-        if (isDominoColorable(ddObject)) onEnterDominoColoring(ddObjectId);
-      }}
-      onPointerOver={(e) => {
-        // The build plane's handles lie under this where the element meets the
-        // plane's edge, and R3F hovers them too. A press here moves the
-        // element, so its hand must win; stopping the event keeps the handle's
-        // resize cursor from replacing it.
-        e.stopPropagation();
-        if (!dragging) setCursor({ kind: "pick", id: ddObjectId }, "pointer");
-      }}
-      onPointerOut={() => {
-        if (!dragging) releaseCursor({ kind: "pick", id: ddObjectId });
-      }}
-    >
-      <planeGeometry args={[b.width, b.height]} />
-      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-    </mesh>
+    <>
+      <mesh position={[b.x + b.width / 2, b.y + b.height / 2, PICK_Z]} {...pickHandlers}>
+        <planeGeometry args={[b.width, b.height]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {/* Rays pass through this plane while anything is being dragged. It
+          stands up between the camera and the drag's catch plane, and R3F
+          keeps stopping every pointer move at an object whose pointer-over
+          handler stopped the event (as this one's does) for as long as the
+          pointer stays over it, so the drag would freeze until the pointer
+          left the wall. The footprint's plane needs no such care: it lies
+          below the catch plane, which the ray therefore reaches first.
+
+          It is switched off rather than unmounted, and that matters for a
+          double-click: R3F hands a click or double-click only to an object
+          that was under the pointer when the button went down, and forgets an
+          object once it is unmounted. Every press starts a drag, so an
+          unmounted plane would come back as a new mesh R3F never saw pressed,
+          and the double-click would be ignored. So the mesh stays, and its
+          ray test (raycastUnlessDragging) reports no hit while dragging. */}
+      {surface && surfacePlacement && (
+        // A <group> is a three.js node that applies its position and turn to
+        // everything inside it; this one carries the surface's, so the plane
+        // inside is laid out in the surface's own coordinates.
+        <group position={surfacePlacement.position} quaternion={surfacePlacement.turn}>
+          <mesh
+            position={[surface.width / 2, surface.height / 2, 0]}
+            raycast={raycastUnlessDragging}
+            {...pickHandlers}
+          >
+            <planeGeometry args={[surface.width, surface.height]} />
+            {/* Both sides: three.js's ray test skips the back of a one-sided
+                plane, and the wall must be clickable from behind too. */}
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} side={DoubleSide} />
+          </mesh>
+        </group>
+      )}
+    </>
   );
 }

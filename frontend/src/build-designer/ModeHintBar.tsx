@@ -230,8 +230,9 @@ export default function ModeHintBar() {
               ? `Use handles to resize selected element, click-drag to move, ` +
                 `double-click to edit colors, ${keyLabel("deleteElement")} to delete.`
               : `Click on an element to select it, double-click to edit colors, ` +
-                `${keyLabel("pan")} to pan.`
-            : `Click "New" to add an element to your build plane, ${keyLabel("pan")} to pan.`}
+                `${keyLabel("pan")} to pan, ${keyLabel("rotate")} to rotate.`
+            : `Click "New" to add an element to your build plane, ${keyLabel("pan")} to pan, ` +
+              `${keyLabel("rotate")} to rotate.`}
         </span>
       );
     } else {

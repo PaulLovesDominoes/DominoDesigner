@@ -195,6 +195,7 @@ export function NumberField({
   unit,
   step,
   float = false,
+  narrow = false,
   disabled = false,
   onChange,
 }: FieldProps & {
@@ -204,6 +205,8 @@ export function NumberField({
   unit?: string;
   /** When set, show up/down steppers that commit value ± step (clamped to min). */
   step?: number;
+  /** A box as wide as UnitNumberField's, to line up among unit fields. */
+  narrow?: boolean;
   /** Accept a decimal point. Integer-only by default. */
   float?: boolean;
   /** Show the value but refuse edits — for a value derived from other fields. */
@@ -228,7 +231,11 @@ export function NumberField({
       // control's own onChange stays the simpler one every call site already has.
       allowBlank={false}
       onChange={(next) => onChange(next as number)}
-      className={step !== undefined ? styles.stepInput : undefined}
+      className={
+        [step !== undefined && styles.stepInput, narrow && styles.narrowInput]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
     />
   );
 

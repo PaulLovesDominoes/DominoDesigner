@@ -1,21 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
-import { useShallow } from "zustand/shallow";
 import { EdgesGeometry, PlaneGeometry, type Object3D, type Scene, type Raycaster } from "three";
 
 import { useStore } from "../../store";
 import { isAddModifier } from "../../utils/platform";
 import {
-  getDDObjectBounds,
+  getArrowKeysFollowAxes,
   getDominoFormFactor,
+  getDominoOrientation,
+  getDominoSize,
+  getDominoSurface,
   getSnapShapePoint,
 } from "../object-types/registry";
 import { colorableInventoryEntries } from "../../domino-inventory/object-model";
-import type { DDObjectId } from "../object-types/base";
+import type { DDObjectId, DominoSurface } from "../object-types/base";
 import type { Bounds } from "../../types";
 import { useDominoDataStore } from "../dominoes/store";
+import { surfaceTransform, worldToSurface } from "../dominoes/surfaceTransform";
 import { resolveDominoHalfExtents } from "../dominoes/expansion";
-import type { DominoHalfExtents } from "../dominoes/footprint";
+import { halfExtentsOf, type DominoHalfExtents } from "../dominoes/footprint";
 import {
   HIDE_SWATCH_ID,
   UNASSIGNED_SWATCH_ID,
@@ -53,9 +56,11 @@ import {
 import { getDominoBrush } from "./paint-brush/registry";
 import { indicesUnderBrush } from "./paint-brush/coverage";
 
-// Z layering, lowest first — same convention as SelectionTool.tsx. The catch
-// plane sits at the same height as other pick planes ("just above the build
-// plane"). The drag preview's own layer lives in shape-select/preview.ts, since
+// Z layering, lowest first — same convention as SelectionTool.tsx. Every height
+// here is off the element's domino surface rather than the build plane, since
+// everything this tool draws sits inside a group carrying the surface's place
+// and turn (see the render below). The catch plane sits just in front of the
+// surface. The drag preview's own layer lives in shape-select/preview.ts, since
 // the rectangle band below and every shape variant have to agree on it.
 const CATCH_Z = 0.5;
 const OUTLINE_Z = 1;
@@ -140,8 +145,9 @@ function footprint(data: DominoData, i: number, half: DominoHalfExtents): Rect {
 
 /**
  * Where the mode outline is drawn: MODE_OUTLINE_MARGIN outside every domino's
- * drawn footprint, in world coordinates. Falls back to the element's own bounds
- * for an element with no dominoes.
+ * drawn footprint, in the surface's own coordinates (the ones DominoData
+ * positions are in). Falls back to the whole surface for an element with no
+ * dominoes.
  *
  * Measured off the dominoes rather than the element's `bounds()`, which keeps
  * the outline type-agnostic and is safe in a way substituting this for a type's
@@ -150,19 +156,19 @@ function footprint(data: DominoData, i: number, half: DominoHalfExtents): Rect {
  * turned and a turned one reaches out by a different amount on each axis.
  */
 function modeOutlineRect(
-  bounds: Bounds,
+  surface: DominoSurface,
   data: DominoData | undefined,
   half: DominoHalfExtents,
 ): Bounds {
   if (!data || data.count === 0) {
     return {
-      x: bounds.x - MODE_OUTLINE_MARGIN,
-      y: bounds.y - MODE_OUTLINE_MARGIN,
-      width: bounds.width + 2 * MODE_OUTLINE_MARGIN,
-      height: bounds.height + 2 * MODE_OUTLINE_MARGIN,
+      x: -MODE_OUTLINE_MARGIN,
+      y: -MODE_OUTLINE_MARGIN,
+      width: surface.width + 2 * MODE_OUTLINE_MARGIN,
+      height: surface.height + 2 * MODE_OUTLINE_MARGIN,
     };
   }
-  // The rectangle holding every domino's footprint, parent-relative.
+  // The rectangle holding every domino's footprint.
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -174,11 +180,9 @@ function modeOutlineRect(
     maxX = Math.max(maxX, f.maxX);
     maxY = Math.max(maxY, f.maxY);
   }
-  // DominoData positions are parent-relative, so bounds.x/y (the element's
-  // position) is what puts them back into world coordinates.
   return {
-    x: bounds.x + minX - MODE_OUTLINE_MARGIN,
-    y: bounds.y + minY - MODE_OUTLINE_MARGIN,
+    x: minX - MODE_OUTLINE_MARGIN,
+    y: minY - MODE_OUTLINE_MARGIN,
     width: maxX - minX + 2 * MODE_OUTLINE_MARGIN,
     height: maxY - minY + 2 * MODE_OUTLINE_MARGIN,
   };
@@ -312,7 +316,8 @@ function hitDominoIndex(
  * itself finished. The rectangle band always completes in one press-drag-release.
  */
 interface GestureSequenceState {
-  startWorld: { x: number; y: number };
+  /** Where the first press landed, in the edited element's surface coordinates. */
+  startOnSurface: { x: number; y: number };
   startIndex: number | undefined;
   /**
    * Whether this gesture replaces the selection, adds to it (Ctrl) or removes
@@ -368,18 +373,6 @@ const DIRECTION_KEYS: Record<string, Direction> = {
  */
 export default function DominoColoringTool() {
   const dominoColoringId = useStore((s) => s.dominoColoringId);
-  // useShallow: getDDObjectBounds allocates a fresh object per call (see
-  // CLAUDE.md's React #185 note — SelectionTool.tsx and CameraRig.tsx hit the
-  // same hazard for the same reason). undefined here also covers a dangling
-  // dominoColoringId (the DDObject no longer exists), same as SelectionTool's
-  // equivalent guard.
-  const fieldBounds = useStore(
-    useShallow((s) => {
-      const field = s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined;
-      return field ? getDDObjectBounds(field) : undefined;
-    }),
-  );
-  const rootBounds = useStore(useShallow((s) => getDDObjectBounds(s.ddObjects[s.rootId])));
   // The mode outline is measured off the dominoes, so unlike everything else in
   // this file it has to follow DominoData itself — a resize regenerates the
   // buffers without necessarily re-rendering this component otherwise. These
@@ -390,6 +383,29 @@ export default function DominoColoringTool() {
   const dominoExpanded = useStore((s) => s.dominoExpanded);
   const editedDDObject = useStore((s) =>
     s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined,
+  );
+
+  // The surface the edited element's dominoes lie on (the build plane for a
+  // field, the face of a heck wall), and the place and turn of the <group>
+  // everything below is drawn inside. Worked out from the element rather than in
+  // a store selector: getDominoSurface builds a fresh object with nested
+  // objects inside it, which a selector would hand back as "changed" on every
+  // store write, re-rendering forever (the React #185 trap). The element itself
+  // is the store's own stable reference, and is the only thing the answer
+  // depends on. undefined also covers a dangling dominoColoringId (the DDObject
+  // no longer exists), same as SelectionTool's equivalent guard.
+  //
+  // Everything this tool keeps — the gesture's start, the rubber band's corner,
+  // the brush's nib — is in the surface's own coordinates, the ones
+  // DominoData.positions are in. A pointer's world point is turned into them by
+  // worldToSurface the moment it arrives, in each handler, and nowhere else.
+  const surface = useMemo(
+    () => (editedDDObject ? getDominoSurface(editedDDObject) : undefined),
+    [editedDDObject],
+  );
+  const surfacePlacement = useMemo(
+    () => (surface ? surfaceTransform(surface) : undefined),
+    [surface],
   );
 
   // Which shape-select gesture is armed, if any — null means the default
@@ -458,7 +474,7 @@ export default function DominoColoringTool() {
   // setState per frame.
   const [shapeSequence, setShapeSequence] = useState<ShapeGestureSequence | null>(null);
 
-  // ── Paint brush. Where the nib currently sits, in world mm, or null for "not
+  // ── Paint brush. Where the nib currently sits, in surface mm, or null for "not
   // on the canvas / nothing to draw". `painting` rides along in the same object
   // rather than being its own useState so a pointermove still costs exactly one
   // setState, the same budget dragCurrent above keeps to.
@@ -491,18 +507,19 @@ export default function DominoColoringTool() {
   // domino.
   const outlineRect = useMemo(
     () =>
-      dominoColoringId && fieldBounds
+      dominoColoringId && surface
         ? modeOutlineRect(
-            fieldBounds,
+            surface,
             useDominoDataStore.getState().get(dominoColoringId),
             resolveDominoHalfExtents(dominoColoringId),
           )
         : null,
-    // dataVersion/dominoExpanded/editedDDObject are deliberate deps despite not
-    // appearing above: they are the reactive signals behind the two imperative
-    // reads, same pattern as DominoColorPanel's memos.
+    // dataVersion/dominoExpanded are deliberate deps despite not appearing
+    // above: they are the reactive signals behind the two imperative reads,
+    // same pattern as DominoColorPanel's memos. (surface changes whenever the
+    // edited element does.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dominoColoringId, fieldBounds, dataVersion, dominoExpanded, editedDDObject],
+    [dominoColoringId, surface, dataVersion, dominoExpanded],
   );
 
   // ── Clipboard: this component is the active cut/copy/paste context while the
@@ -650,6 +667,19 @@ export default function DominoColoringTool() {
       );
     };
 
+    // When the element keeps arrow steps on its rows and columns (a field, and
+    // a heck wall, whose staggered rows would otherwise send Left/Right
+    // diagonally), the span a step must land within: the domino's own
+    // half-extents, without Expand's room, so the toggle can't change where an
+    // arrow goes. Undefined for the nearest-ahead rule. Read at the keypress
+    // rather than subscribed, like the domino data below, so this effect
+    // needn't rerun when the element changes.
+    const arrowKeysFollowAxesWithin = () => {
+      const ddObject = useStore.getState().ddObjects[dominoColoringId];
+      if (!ddObject || !getArrowKeysFollowAxes(ddObject)) return undefined;
+      return halfExtentsOf(getDominoSize(ddObject), undefined, getDominoOrientation(ddObject));
+    };
+
     const runPlainArrow = (direction: Direction) => {
       const data = useDominoDataStore.getState().get(dominoColoringId);
       const entry = useDominoSelectionStore.getState().get(dominoColoringId);
@@ -680,7 +710,7 @@ export default function DominoColoringTool() {
       }
       if (refIndex === undefined) return;
 
-      const target = nearestInDirection(data, refIndex, direction);
+      const target = nearestInDirection(data, refIndex, direction, arrowKeysFollowAxesWithin());
       if (target === undefined) return; // already at the edge
 
       // A plain arrow deliberately ignores the stored corners — it steps from
@@ -701,7 +731,12 @@ export default function DominoColoringTool() {
       if (!data || !entry) return;
 
       const nextMovingCorner =
-        nearestInDirection(data, entry.selectionMovingCornerIndex, direction) ??
+        nearestInDirection(
+          data,
+          entry.selectionMovingCornerIndex,
+          direction,
+          arrowKeysFollowAxesWithin(),
+        ) ??
         entry.selectionMovingCornerIndex;
       const selected = recomputeFromRect(
         data,
@@ -882,7 +917,7 @@ export default function DominoColoringTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dominoColoringId, subModeOwnsCanvas]);
 
-  if (!dominoColoringId || !fieldBounds || !rootBounds) return null;
+  if (!dominoColoringId || !surface || !surfacePlacement) return null;
 
   // A sub-mode owns the canvas for as long as it is on, so this tool keeps only
   // the frame round the element being edited and gives up everything else — no
@@ -899,28 +934,28 @@ export default function DominoColoringTool() {
   if (subModeOwnsCanvas) {
     if (!outlineRect) return null;
     return (
-      <lineSegments
-        geometry={unitEdges}
-        position={[
-          outlineRect.x + outlineRect.width / 2,
-          outlineRect.y + outlineRect.height / 2,
-          OUTLINE_Z,
-        ]}
-        scale={[outlineRect.width, outlineRect.height, 1]}
-      >
-        {/* depthTest off is what keeps this visible through an opaque picture:
-            it draws over whatever is already there rather than losing the depth
-            comparison against a plane the user has put in front of it. */}
-        <lineBasicMaterial color={MODE_OUTLINE_COLOR} transparent depthTest={false} />
-      </lineSegments>
+      <group position={surfacePlacement.position} quaternion={surfacePlacement.turn}>
+        <lineSegments
+          geometry={unitEdges}
+          position={[
+            outlineRect.x + outlineRect.width / 2,
+            outlineRect.y + outlineRect.height / 2,
+            OUTLINE_Z,
+          ]}
+          scale={[outlineRect.width, outlineRect.height, 1]}
+        >
+          {/* depthTest off is what keeps this visible through an opaque picture:
+              it draws over whatever is already there rather than losing the depth
+              comparison against a plane the user has put in front of it. */}
+          <lineBasicMaterial color={MODE_OUTLINE_COLOR} transparent depthTest={false} />
+        </lineSegments>
+      </group>
     );
   }
 
-  /** World coordinates -> the parent-relative mm DominoData.positions lives in. */
-  const toLocal = (p: { x: number; y: number }) => ({
-    x: p.x - fieldBounds.x,
-    y: p.y - fieldBounds.y,
-  });
+  /** A pointer's world point, in the surface coordinates DominoData.positions are in. */
+  const toSurface = (worldPoint: { x: number; y: number; z: number }) =>
+    worldToSurface(surface, worldPoint);
 
   /**
    * One pointer position under an armed brush — the whole of what a brush does
@@ -931,19 +966,24 @@ export default function DominoColoringTool() {
    * The only difference is the paint call, which is also the only thing that
    * writes anything.
    */
-  const trackBrush = (worldPoint: { x: number; y: number }) => {
+  const trackBrush = (surfacePoint: { x: number; y: number }) => {
     if (!brushDefinition) return;
     // No selected swatch, no nib — the brush shows nothing at all rather than
     // hovering with nothing to lay down.
     if (useStore.getState().dominoSelectedSwatchId === null) return;
 
-    setBrushCursor({ x: worldPoint.x, y: worldPoint.y, painting: brushPaintingRef.current });
+    setBrushCursor({ x: surfacePoint.x, y: surfacePoint.y, painting: brushPaintingRef.current });
     invalidate();
 
     const data = useDominoDataStore.getState().get(dominoColoringId);
     if (!data) return;
-    const center = toLocal(worldPoint);
-    const indices = indicesUnderBrush(brushDefinition, brushSizeMm, center.x, center.y, data);
+    const indices = indicesUnderBrush(
+      brushDefinition,
+      brushSizeMm,
+      surfacePoint.x,
+      surfacePoint.y,
+      data,
+    );
 
     // Painted before the redraw guard below, never after. The first frame of a
     // stroke usually covers exactly what the last hovering frame covered, so a
@@ -1017,11 +1057,11 @@ export default function DominoColoringTool() {
   const runNextStep = (
     g: GestureSequenceState,
     kind: ShapeSelectEvent["kind"],
-    worldPoint: { x: number; y: number },
+    surfacePoint: { x: number; y: number },
   ): boolean => {
     if (!shapeDefinition) return false;
     const step = shapeDefinition.nextStep(
-      { kind, point: toLocal(worldPoint), origin: toLocal(g.startWorld), dragging: g.dragging },
+      { kind, point: surfacePoint, origin: g.startOnSurface, dragging: g.dragging },
       g.shape?.state,
       snapShapePoint,
     );
@@ -1080,7 +1120,7 @@ export default function DominoColoringTool() {
       useDominoSelectionStore.getState().clear(dominoColoringId);
       brushPaintingRef.current = true;
       useStore.getState().beginDominoStroke();
-      trackBrush(e.point);
+      trackBrush(toSurface(e.point));
       return;
     }
 
@@ -1091,7 +1131,7 @@ export default function DominoColoringTool() {
     // and Alt "remove this whole shape".
     const live = gestureSequenceRef.current;
     if (live?.shape) {
-      runNextStep(live, "press", e.point);
+      runNextStep(live, "press", toSurface(e.point));
       return;
     }
 
@@ -1112,7 +1152,7 @@ export default function DominoColoringTool() {
     if (live?.dragging) {
       const data = useDominoDataStore.getState().get(dominoColoringId);
       if (data) {
-        const entry = resolveDragToSelection(data, live, { x: e.point.x, y: e.point.y }, true);
+        const entry = resolveDragToSelection(data, live, toSurface(e.point), true);
         if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
       }
       gestureSequenceRef.current = null;
@@ -1122,7 +1162,7 @@ export default function DominoColoringTool() {
     }
 
     const g: GestureSequenceState = {
-      startWorld: { x: e.point.x, y: e.point.y },
+      startOnSurface: toSurface(e.point),
       // Needed whatever is armed: a press that never travels far enough to
       // become a shape ends up in onPointerUp's plain click branches, which
       // select this domino.
@@ -1150,7 +1190,7 @@ export default function DominoColoringTool() {
   };
 
   /**
-   * The selection a rubber-band drag ending at `endWorld` produces — run on
+   * The selection a rubber-band drag ending at `endOnSurface` produces — run on
    * every pointermove so the outlines preview live, and once more at pointerup.
    * It is therefore a pure function of the gesture and never of the stored
    * selection, which after the first frame holds this same drag's preview.
@@ -1162,16 +1202,17 @@ export default function DominoColoringTool() {
   const resolveDragToSelection = (
     data: DominoData,
     g: GestureSequenceState,
-    endWorld: { x: number; y: number },
+    endOnSurface: { x: number; y: number },
     force: boolean,
   ): DominoSelectionEntry | null => {
-    const startLocal = toLocal(g.startWorld);
-    const endLocal = toLocal(endWorld);
+    // Both corners are already in the surface coordinates DominoData.positions
+    // are in, so the box can be measured against the dominoes directly.
+    const startOnSurface = g.startOnSurface;
     const rect: Rect = {
-      minX: Math.min(startLocal.x, endLocal.x),
-      maxX: Math.max(startLocal.x, endLocal.x),
-      minY: Math.min(startLocal.y, endLocal.y),
-      maxY: Math.max(startLocal.y, endLocal.y),
+      minX: Math.min(startOnSurface.x, endOnSurface.x),
+      maxX: Math.max(startOnSurface.x, endOnSurface.x),
+      minY: Math.min(startOnSurface.y, endOnSurface.y),
+      maxY: Math.max(startOnSurface.y, endOnSurface.y),
     };
     const touched = touchedIndices(data, rect, resolveDominoHalfExtents(dominoColoringId));
     if (!force && g.lastIndices && sameIndices(touched, g.lastIndices)) return null;
@@ -1186,8 +1227,8 @@ export default function DominoColoringTool() {
     return selectionFrom(data, touched, {
       before: g.before,
       selectionGestureMode: g.selectionGestureMode,
-      selectionFixedCornerPoint: startLocal,
-      selectionMovingCornerPoint: endLocal,
+      selectionFixedCornerPoint: startOnSurface,
+      selectionMovingCornerPoint: endOnSurface,
     });
   };
 
@@ -1196,15 +1237,16 @@ export default function DominoColoringTool() {
     // in this file starts with a press, so a move with nothing in flight is a
     // no-op. A brush is the one tool that has to follow the pointer with the
     // button up, to show what it would paint.
+    const surfacePoint = toSurface(e.point);
     if (brushDefinition) {
-      trackBrush(e.point);
+      trackBrush(surfacePoint);
       return;
     }
 
     const g = gestureSequenceRef.current;
     if (!g) return;
-    const dx = e.point.x - g.startWorld.x;
-    const dy = e.point.y - g.startWorld.y;
+    const dx = surfacePoint.x - g.startOnSurface.x;
+    const dy = surfacePoint.y - g.startOnSurface.y;
     if (!g.dragging && Math.hypot(dx, dy) >= DRAG_THRESHOLD_MM) g.dragging = true;
 
     if (shapeDefinition) {
@@ -1220,20 +1262,20 @@ export default function DominoColoringTool() {
         // A variant that answered "ignore" has declined the gesture; leave it to
         // the click branches rather than pressing on with a move it never saw a
         // press for. Nothing declines today.
-        if (!runNextStep(g, "press", e.point)) return;
+        if (!runNextStep(g, "press", surfacePoint)) return;
       }
-      runNextStep(g, "move", e.point);
+      runNextStep(g, "move", surfacePoint);
       return;
     }
 
     if (!g.dragging) return;
-    setDragCurrent({ x: e.point.x, y: e.point.y });
+    setDragCurrent(surfacePoint);
 
     // Preview which dominoes the box has swept so far. Nothing here paints:
     // a selection gesture only ever changes which dominoes are selected.
     const data = useDominoDataStore.getState().get(dominoColoringId);
     if (!data) return;
-    const entry = resolveDragToSelection(data, g, { x: e.point.x, y: e.point.y }, false);
+    const entry = resolveDragToSelection(data, g, surfacePoint, false);
     if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
   };
 
@@ -1252,7 +1294,7 @@ export default function DominoColoringTool() {
     // g.shape is the load-bearing part: a press that never travelled far enough
     // to open a sequence falls straight through to the click branches below,
     // which is the whole of "a click behaves the same whatever is armed".
-    if (shapeDefinition && g.shape && runNextStep(g, "release", e.point)) {
+    if (shapeDefinition && g.shape && runNextStep(g, "release", toSurface(e.point))) {
       // "done" — runNextStep already committed the selection and ended the
       // sequence. "active" — a multi-click sequence still accumulating, so the
       // ref deliberately stays alive for the next press.
@@ -1272,7 +1314,7 @@ export default function DominoColoringTool() {
       if (g.dragging) {
         // Same resolve the live preview has been running; forced, so the final
         // state is committed even if this frame swept nothing new.
-        const entry = resolveDragToSelection(data, g, { x: e.point.x, y: e.point.y }, true);
+        const entry = resolveDragToSelection(data, g, toSurface(e.point), true);
         if (entry) selectionStore.replace(dominoColoringId, entry);
       } else if (g.selectionGestureMode === "remove") {
         // Alt was held, but this was a click rather than a drag. If the domino
@@ -1360,7 +1402,7 @@ export default function DominoColoringTool() {
     gestureSequenceRef.current?.selectionGestureMode ?? "replace",
   );
 
-  const dragStart = gestureSequenceRef.current?.startWorld;
+  const dragStart = gestureSequenceRef.current?.startOnSurface;
   const dragRect: Bounds | null =
     dragCurrent && dragStart && !shapeDefinition
       ? {
@@ -1372,7 +1414,13 @@ export default function DominoColoringTool() {
       : null;
 
   return (
-    <>
+    // Everything this tool draws is in the edited element's surface
+    // coordinates, the ones DominoData.positions are in, so it all sits inside
+    // one <group> carrying the surface's place and turn — the same place and
+    // turn dominoes/modeller.tsx draws the dominoes with. For a field the turn
+    // is none and the place is its corner; for a heck wall the group leans back
+    // with the wall's face, so the band, the shapes and the nib lie on it.
+    <group position={surfacePlacement.position} quaternion={surfacePlacement.turn}>
       {/* Light grey, no-fill context indicator — this DDObject's dominoes are
           being edited. No resize handles: nothing in this pass changes the
           field's own shape from inside the mode. Drawn a fixed margin off the
@@ -1395,16 +1443,12 @@ export default function DominoColoringTool() {
       {/* Catches every gesture in the mode — well beyond the build plane, not
           just the field's own footprint, so a selection can start and end
           anywhere (see CATCH_SIZE). Transparent, not invisible, so it still
-          raycasts. centered on the build plane so it stays symmetric about what
-          the user is looking at. One plane rather than a second mounted
+          raycasts. Lies on the element's surface, centered on it, which is what
+          the camera faces in this mode. One plane rather than a second mounted
           mid-gesture, so no two handler meshes ever compete for the same
           pointerdown. */}
       <mesh
-        position={[
-          rootBounds.x + rootBounds.width / 2,
-          rootBounds.y + rootBounds.height / 2,
-          CATCH_Z,
-        ]}
+        position={[surface.width / 2, surface.height / 2, CATCH_Z]}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -1440,22 +1484,16 @@ export default function DominoColoringTool() {
         </>
       )}
 
-      {/* The armed shape's own live preview. The <group> is a three.js node that
-          applies its transform to everything nested inside it — putting one at
-          the edited DDObject's origin is the whole of the world <-> parent-relative
-          conversion, done once here for every variant rather than each of them
-          subtracting fieldBounds itself and one eventually getting it wrong. */}
+      {/* The armed shape's own live preview, drawn in the surface coordinates
+          its state is in. The surface group round everything here is the whole
+          of the conversion to the world, done once for every variant rather
+          than each of them doing it and one eventually getting it wrong. */}
       {ShapePreview && shapeSequence && (
-        <group position={[fieldBounds.x, fieldBounds.y, 0]}>
-          <ShapePreview state={shapeSequence.state} previewStyle={previewStyle} />
-        </group>
+        <ShapePreview state={shapeSequence.state} previewStyle={previewStyle} />
       )}
 
-      {/* The armed brush's nib, sitting under the cursor. Note the <group> here
-          is placed in *world* coordinates, unlike the shape preview's above: a
-          shape variant works in parent-relative mm and gets converted by that
-          group, while a nib simply follows the pointer and is just as happy off
-          the edge of the field as on it.
+      {/* The armed brush's nib, sitting under the cursor. A nib simply follows
+          the pointer, and is just as happy off the edge of the field as on it.
 
           Outlined only while a stroke is open. Without the outline it reads as
           "this is what you would paint"; with it, as "you are painting". */}
@@ -1464,6 +1502,6 @@ export default function DominoColoringTool() {
           <BrushPreview sizeMm={brushSizeMm} outlined={brushCursor.painting} />
         </group>
       )}
-    </>
+    </group>
   );
 }

@@ -93,6 +93,26 @@ one today. Three things change:
 Its rows are called by the type's word (`rowName`, "Circle") everywhere a plan says "Row". Splitting
 a non-grid element across several sheets is not done.
 
+**A grid type whose rows aren't a plain field's declares `gridBuildPlan`** (`object-types/base.ts`),
+copied onto `PlanModel` as `rowsCountUp`, `staggeredColumns` and `numberingExplanation`. A heck
+wall is the one today, and both flags are true for it:
+
+- **`rowsCountUp`: plan row 1 is the bottom row**, because a wall is built upward from its trigger
+  board. Only the row *numbers* change. The bottom row still prints at the bottom of the page, so
+  the Layout's pages run bottom to top, a row rule sits along the bottom of the row it comes
+  before, and the CSV writes the top row first, so row 1 is its last grid line.
+- **`staggeredColumns`: the rows are offset like bricks**, so a column number is a place along its
+  row rather than a straight line, and a column rule would cut through every other row. The Layout
+  draws row rules only, pages may end after any column (`columnBreakStep`), and the options panel
+  hides the column settings and says why. A domino belongs to the page its column falls on, so page
+  edges show the stagger.
+
+**Pagination measures tracks as an advance plus an overhang** (`paginate.ts`'s `Tracks`), not as
+one cell size: n columns span `n * advance + overhang`. For a field the advance is the pitch and
+the overhang is zero. For a staggered wall the advance is one place along a row and the overhang is
+how far the offset rows stick out past it. A cell is still the domino's own footprint at the
+page's scale, which is what makes a wall's cells face-on length by width.
+
 **Any type, grid or not, may give distances to mark out** (`layoutMarkings`: a circle field's
 distance from its center to each circle, a field's from its top row to each row). The Layout always
 lists them under its legend, in English or Metric units at the user's choice, and a field's are
@@ -130,8 +150,10 @@ Pagination still measures rows and columns from the unturned rectangles, which o
 
 **Two flips happen in `model.ts` and nowhere else**, and getting either backwards mirrors both
 documents: `planRow = maxRow - row`, because `fieldElement`'s row 0 is its *bottom* row and plan row
-1 is the top one; and `planY = maxY - (posY + halfUp)`, because the build plane's Y grows up while a
-printed page's grows down — and with it the direction's y, which is negated.
+1 is the top one (skipped when the type's rows count up, the one place `rowsCountUp` changes a
+number); and `planY = maxY - (posY + halfUp)`, because the build plane's Y grows up while a
+printed page's grows down — and with it the direction's y, which is negated. The Y flip is never
+skipped.
 
 **Colour numbering is `compareColor`**, the inventory table's own Color-column comparator, reused
 rather than reimplemented. An id with no inventory entry resolves to Unassigned — deliberately
@@ -194,7 +216,7 @@ details hold it together:
 
 **Automatic is then two steps, and the second one is the fix for a real bug.** Settle the page
 count at the smallest legible cell — which is the fewest pages possible — then **grow the cell as
-far as that same page count allows**, capped at `MAX_CELL_WIDTH_MM`. Both halves are load-bearing
+far as that same page count allows**, capped at `MAX_CELL_SIZE_MM`. Both halves are load-bearing
 and each without the other was wrong:
 
 - **Without the growth step the grid stopped short of the right margin.** The scale stayed pinned at
@@ -208,8 +230,9 @@ and each without the other was wrong:
   whole division is right when asking how much fits; rounding *up* is right when the page count is
   already settled and the question is how few dominoes a page may hold without adding one. Rounding
   down in that second place lets an extra page appear.
-- **`MAX_CELL_WIDTH_MM = 8` applies in every mode.** Without it a 10 × 5 field on Letter printed
-  19.6mm dominoes — a handful of giant squares with nothing gained.
+- **`MAX_CELL_SIZE_MM` caps a cell's shorter side, in every mode.** Without it a 10 × 5 field on
+  Letter printed 19.6mm dominoes — a handful of giant squares with nothing gained. The shorter
+  side rather than the width, because a heck wall's face-on cells are wider than they are tall.
 - **`fitsAt`'s `FIT_EPS` is load-bearing and reads exactly like a fudge factor.** The growth step
   picks a scale at which *exactly* `neededCols` fill the width; `fitsAt` then divides the width back
   by that cell size, and floating point returns `59.999999999999996` rather than `60`. Flooring that
@@ -288,7 +311,8 @@ Four encoding decisions, all verified against the worked example in the original
 ## The CSV export
 
 `csv/encode.ts` is the whole document — the layout grid with its rows and columns numbered from 1
-at the upper left, the legend under it, then the totals. **There is no emit step beside it**,
+at the upper left (row 1 at the lower left when the rows count up), the legend under it, then the
+totals. **There is no emit step beside it**,
 unlike the other two: a CSV has no pages, so there is nothing to paginate and nothing to lay out.
 For the same reason there is nothing to set, which is why `CsvPlanOptions` is empty and the panel
 spends itself saying what the file will hold instead. Five decisions:

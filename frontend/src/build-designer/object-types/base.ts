@@ -7,6 +7,7 @@ import type {
   ReadonlyDominoColorsByCell,
 } from "../dominoes/colorMemory";
 import type { DominoSelectionEntry } from "../dominoes/selectionStore";
+import type { DominoOrientation } from "../dominoes/object-model";
 import type { Bounds, Position } from "../../types";
 import type { FormFactorId } from "../../form-factors/registry";
 import type { ElementOrigin } from "../build-model/elementOrigin";
@@ -74,6 +75,37 @@ export interface DominoExpansion {
   y1: number;
   z0: number;
   z1: number;
+}
+
+/** A point or a direction in the world, in mm: X and Y across the build plane, Z up. */
+export interface WorldVector {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * The flat surface an element lays its dominoes out on, and where it sits in
+ * the world. See `dominoSurface` on DDObjectTypeDefinition.
+ *
+ * The surface has 2D coordinates of its own, in mm, like the build plane's:
+ * x across it and y up it, from its lower-left corner. `DominoData.positions`
+ * are in these coordinates. `across` and `up` say which way those two run in
+ * the world; the way out of the surface, which a domino stands up into, is
+ * the third direction at right angles to both (across × up, which is +Z for
+ * the build plane).
+ */
+export interface DominoSurface {
+  /** Where the surface's lower-left corner is, in the world. */
+  origin: WorldVector;
+  /** The surface's x, as a unit vector in the world. */
+  across: WorldVector;
+  /** The surface's y, as a unit vector in the world, at right angles to `across`. */
+  up: WorldVector;
+  /** How far the surface reaches along `across`, mm. */
+  width: number;
+  /** How far the surface reaches along `up`, mm. */
+  height: number;
 }
 
 /**
@@ -174,6 +206,34 @@ export interface DDObjectNonGridBuildPlan<T extends DDObjectBase = DDObjectBase>
   layoutGuideLines?(ddObject: T): readonly LineSegment[];
 }
 
+/**
+ * What the build plans need from a type whose dominoes do stand in rows on the
+ * page, but not as squarely as a field's: a heck wall's, which count up from
+ * the bottom and are staggered like bricks. See `gridBuildPlan` on
+ * DDObjectTypeDefinition.
+ */
+export interface DDObjectGridBuildPlan {
+  /**
+   * True when its rows are numbered from the bottom, so plan row 1 is the
+   * bottom row: in the Layout's page headers and row rules, the Sort Plan's
+   * order and the CSV's row numbers. The bottom row still prints at the bottom
+   * of the page. Otherwise row 1 is the top row, as on a field.
+   */
+  rowsCountUp: boolean;
+  /**
+   * True when each row's dominoes sit between those of the rows beside it, as
+   * bricks do, so a column number is a place along its row rather than a
+   * straight line across the rows. The Layout then draws no column rules and
+   * hides its column options, and may cut a page between any two columns.
+   */
+  staggeredColumns: boolean;
+  /**
+   * One or two sentences saying how its rows and columns are numbered, for the
+   * CSV export, whose grid has nothing else to say which cell is which domino.
+   */
+  numberingExplanation: string;
+}
+
 /** Distances for a builder to mark out, listed on the Layout's legend page. */
 export interface LayoutMarkings {
   /** What they are, as a heading in sentence case ("Circle dimensions"). */
@@ -186,9 +246,10 @@ export interface LayoutMarkings {
   distancesMm: readonly number[];
   /**
    * Where a `||` is written, so a long list can be followed: between every this
-   * many, or, for a type whose distances are one per printed row with the top
-   * row first, `"layoutRowRules"` — wherever the Layout draws a rule between two
-   * rows, so the list lines up with the printed rules however the user sets them.
+   * many, or, for a type whose distances are one per printed row in the order
+   * the rows are numbered (row 1 first), `"layoutRowRules"` — wherever the
+   * Layout draws a rule between two rows, so the list lines up with the printed
+   * rules however the user sets them.
    */
   groupSize: number | "layoutRowRules";
 }
@@ -307,6 +368,43 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * omits it gets the default form factor.
    */
   dominoFormFactor?(ddObject: T): FormFactorId;
+  /**
+   * For domino-producing types only: how every domino of this instance sits on
+   * its surface — standing, sideways or flat (dominoes/object-model.ts's
+   * ORIENTATION). One answer per element: the footprint that hit tests, image
+   * sampling and the build plans measure is worked out from it once for the
+   * whole element. The type's modeller writes the same value into every
+   * domino's `orientations`, which is what the drawing reads. A type that omits
+   * it lays its dominoes standing.
+   */
+  dominoOrientation?(ddObject: T): DominoOrientation;
+  /**
+   * For domino-producing types only: the flat surface this instance lays its
+   * dominoes out on (see DominoSurface), which `DominoData.positions` are
+   * measured on. The drawing puts the dominoes there, and domino coloring
+   * looks straight at it.
+   *
+   * A type that omits it lays its dominoes on the build plane, from the
+   * lower-left corner of its bounds() — every field and circle field. A heck
+   * wall declares the face of its tilted board.
+   */
+  dominoSurface?(ddObject: T): DominoSurface;
+  /**
+   * For domino-producing types only: set to true to make domino coloring's
+   * arrow keys step only straight ahead, to the nearest domino whose center
+   * lies within the starting domino's own span across the direction of travel
+   * — so Left/Right stay in the row and Up/Down in the column. See
+   * dominoes/object-model.ts's nearestInDirection. A type declaring it must not
+   * turn its dominoes on the surface.
+   *
+   * Any type whose dominoes lie in straight rows and columns can declare it (a
+   * field does). A type whose rows are staggered needs it: a heck wall's
+   * nearest neighbor one row up is closer than the next domino along the row,
+   * so the default nearest-ahead rule would step diagonally. A type that omits
+   * it steps to the nearest domino roughly ahead, which a circle field relies
+   * on, since nothing on it lines up.
+   */
+  arrowKeysFollowAxes?: boolean;
   /**
    * For domino-producing types only: how far to grow each domino's *drawn*
    * footprint while domino coloring mode's Expand toggle is on, so tightly-spaced
@@ -467,6 +565,12 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   nonGridBuildPlan?: DDObjectNonGridBuildPlan<T>;
   /**
+   * Optional, for a type printed as a grid whose rows count from the bottom or
+   * whose columns are staggered (see DDObjectGridBuildPlan). A type with
+   * neither this nor `nonGridBuildPlan` is printed as a field is.
+   */
+  gridBuildPlan?: DDObjectGridBuildPlan;
+  /**
    * Optional distances a builder measures out on the floor with a ruler before
    * setting up, so the element doesn't drift as it is built (a circle field's
    * distance from its center to each circle, a field's from its top row to
@@ -511,8 +615,10 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * returns its anchor, which is the point that does not move.
    *
    * Declaring it is the whole of "this type has such a point". A type that omits
-   * it falls back to its bounds() corner, which is right for a type whose box
-   * and grid are the same thing.
+   * it falls back to the lower-left corner of its domino surface (its bounds()
+   * corner, for a type on the build plane), which is right for a type whose box
+   * and grid are the same thing. Only a type laying its dominoes on the build
+   * plane can declare one, since it is a point on the plane.
    */
   dominoLayoutAnchor?(ddObject: T): { x: number; y: number };
   /**
@@ -548,6 +654,14 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * is now, so the rectangle alone can't always say which edge moved.
    */
   setBounds?(ddObject: T, bounds: Bounds, handle?: ResizeHandleId): Partial<T> | undefined;
+  /**
+   * Optional: which of the eight resize handles round bounds() are drawn for
+   * this instance, for a type whose footprint can only change in some
+   * directions. A heck wall's depth on the plane follows from its height and
+   * tilt, so it offers only its east and west handles. A type that omits it
+   * gets all eight.
+   */
+  resizeHandles?(ddObject: T): readonly ResizeHandleId[];
   /**
    * Optional: how an element of this type is drawn onto the build plane with a
    * press and a drag. A type without it can't be placed from the New menu.

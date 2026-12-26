@@ -62,8 +62,8 @@ taped together and will line up.
 
 ## The Sort Plan
 
-Rows are numbered from **1 at the top**, and read left to right — the same
-numbering the Layout's page headers use.
+Rows are numbered from **1 at the top** (from the bottom for a heck wall), and
+read left to right — the same numbering the Layout's page headers use.
 
 Turn **Batching** on to break each row into template batches. The batch count
 starts again at the beginning of every row, since a template is loaded one row at
@@ -83,6 +83,18 @@ A circle field's plans work a little differently (see [Circle Fields](circle-fie
 -  The Layout prints the whole field on one page, so there are no dividers or page settings
 -  The Sort Plan's batches are one per quarter circle, starting at the bottom, instead of a
    template size
+
+## Heck walls
+
+A heck wall is built from the bottom up, so its plans count that way (see [Heck Walls](heck-walls)):
+
+-  **Row 1 is the bottom row**, standing on the trigger board, in the Layout, the Sort Plan and
+   the CSV. The Layout still prints the bottom row at the bottom of the page.
+-  The Layout draws each domino lying flat, as it sits on the board
+-  Its rows are staggered like bricks, so the Layout draws lines between rows only, and a page
+   may end after any domino. The column settings are hidden.
+-  There are no row dimensions to mark out
+-  The CSV lists the rows top to bottom, as they look on the wall, so row 1 is its last row
 
 ## Hidden dominoes
 

@@ -146,7 +146,14 @@ describe("loading a build", () => {
   });
 
   it("keeps the camera bridge, and shows the whole of the new build", () => {
-    const cameraApi = { zoomBy: vi.fn(), zoomTo: vi.fn(), resetZoom: vi.fn(), frameDDObject: vi.fn() };
+    const cameraApi = {
+      zoomBy: vi.fn(),
+      zoomTo: vi.fn(),
+      resetZoom: vi.fn(),
+      frameDominoSurface: vi.fn(),
+      rememberView: vi.fn(),
+      restoreViewIfTurned: vi.fn(),
+    };
     useStore.getState().setCameraApi(cameraApi);
 
     useStore.getState().loadBuildModel(makeBuild("First", []));

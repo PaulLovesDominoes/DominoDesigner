@@ -43,14 +43,32 @@ export interface CameraApi {
   zoomBy: (factor: number) => void;
   /** Set an absolute zoom level. */
   zoomTo: (zoom: number) => void;
-  /** Fit the whole build plane in view and recenter at the origin. */
+  /**
+   * Look straight down at the whole build plane, fitted to the canvas. This is
+   * also the way back from a turned view.
+   */
   resetZoom: () => void;
   /**
-   * Pan/zoom so a given DDObject fills the canvas, less a small margin. A no-op
-   * for types declaring no bounds(). Called on entering domino coloring mode
-   * (store.ts's enterDominoColoring) — not on ordinary selection.
+   * Look straight at a given DDObject's domino surface (the registry's
+   * getDominoSurface), panned and zoomed so it fills the canvas less a small
+   * margin: straight down for an element on the build plane, face-on for a heck
+   * wall. A no-op for a type with no footprint. Called on entering domino
+   * coloring mode (store.ts's enterDominoColoring) and by the toolbar's Fit
+   * button inside it — not on ordinary selection.
    */
-  frameDDObject: (id: string) => void;
+  frameDominoSurface: (id: string) => void;
+  /**
+   * Remember the view as it is now. Called on entering domino coloring mode,
+   * just before the element is framed, so leaving can put a turned view back.
+   */
+  rememberView: () => void;
+  /**
+   * Put back the view rememberView kept, but only if the camera now looks in a
+   * different direction from then — that is, if framing the element had to turn
+   * it. Otherwise the view is left where coloring left it, zoomed in on the
+   * element, as it always has been. Called on leaving domino coloring mode.
+   */
+  restoreViewIfTurned: () => void;
 }
 
 /**

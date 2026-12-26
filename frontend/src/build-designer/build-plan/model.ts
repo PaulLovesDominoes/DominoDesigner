@@ -3,7 +3,12 @@ import { DEFAULT_DOMINO_COLOR, isHiddenColorId } from "../dominoes/object-model"
 import { dominoFootprintHalfExtents } from "../dominoes/footprint";
 import { useDominoDataStore } from "../dominoes/store";
 import { compareColor, type InventoryEntry } from "../../domino-inventory/object-model";
-import { getDominoRowCol, getLayoutMarkings, getNonGridBuildPlan } from "../object-types/registry";
+import {
+  getDominoRowCol,
+  getGridBuildPlan,
+  getLayoutMarkings,
+  getNonGridBuildPlan,
+} from "../object-types/registry";
 import { footprintBounds } from "../../utils/orientedRect";
 import type { DDObject } from "../object-types/registry";
 import type { LayoutMarkings } from "../object-types/base";
@@ -58,7 +63,10 @@ export interface PlanColor {
 
 /** One domino, placed on the page and named. */
 export interface PlanDomino {
-  /** Plan coordinates: row 0 is the TOP row, column 0 the LEFT one. */
+  /**
+   * Plan coordinates: row 0 is the TOP row (the BOTTOM one when
+   * PlanModel.rowsCountUp), column 0 the LEFT one.
+   */
   row: number;
   col: number;
   /**
@@ -99,8 +107,6 @@ export interface PlanDomino {
  * rows, columns and millimetres.
  */
 export interface PlanNonGrid {
-  /** How the rows and columns are numbered, in a sentence or two. */
-  numberingExplanation: string;
   /** How a row is cut into batches, in a few lowercase words. */
   batchRule: string;
   /**
@@ -122,6 +128,23 @@ export interface PlanModel {
   rowNamePlural: string;
   /** Present only for an element that isn't a grid on the page. */
   nonGrid?: PlanNonGrid;
+  /**
+   * Whether plan row 0 is the bottom row rather than the top one (a heck wall,
+   * built from the bottom up). It still prints at the bottom of the page, so
+   * the Layout's pages, rules and edges must not assume row 0 is at the top.
+   */
+  rowsCountUp: boolean;
+  /**
+   * Whether a column is a place along its row rather than a straight line
+   * across the rows (a heck wall's bricklike rows), so the Layout draws no
+   * column rules and may cut a page between any two columns.
+   */
+  staggeredColumns: boolean;
+  /**
+   * How the rows and columns are numbered, in a sentence or two, for an element
+   * whose numbering isn't simply from the upper left. Absent for a field.
+   */
+  numberingExplanation?: string;
   /** Distances for the builder to mark out, when the element gives any. */
   markings?: LayoutMarkings;
   /** The whole element's printed size, in millimetres at 1:1. */
@@ -284,6 +307,11 @@ export function buildPlanModel(
   const indexByColorKey = new Map<number, number>();
   ordered.forEach(([key], index) => indexByColorKey.set(key, index));
 
+  // An element that counts its rows from the bottom, or staggers its columns,
+  // says so (a heck wall).
+  const gridSource = getGridBuildPlan(ddObject);
+  const rowsCountUp = gridSource?.rowsCountUp ?? false;
+
   // Second pass: place each domino on the page.
   //
   // Two flips happen here and nowhere else, and getting either backwards mirrors
@@ -294,16 +322,19 @@ export function buildPlanModel(
   //     user counts from when reading "Rows 1-10" off a page header. (A circle
   //     field numbers its rows downward from the innermost circle so that this
   //     same flip puts the innermost circle first, the order it is built in.)
+  //     An element whose rows count up skips this flip: a heck wall is built
+  //     from the bottom row up, so that is its row 1.
   //   - Y. The build plane's Y grows upwards; a printed page's grows downwards.
   //     That includes the direction's y: a domino facing up the build plane
-  //     faces up the page, which is towards smaller page y.
+  //     faces up the page, which is towards smaller page y. This one is never
+  //     skipped, so the bottom row always prints at the bottom of the page.
   //
   // The unturned rectangle keeps its "up" side towards the top of the page, and
   // turning it to the page direction about the domino's center carries that
   // side round to where the footprint's "up" side really is, so the flip needs
   // no special handling for a turned domino.
   const dominoes: PlanDomino[] = placed.map((p) => ({
-    row: maxRow - p.row,
+    row: rowsCountUp ? p.row - minRow : maxRow - p.row,
     col: p.col - minCol,
     colorIndex: p.hidden ? -1 : (indexByColorKey.get(p.colorKey) ?? -1),
     x: p.centerX - half.left - minX,
@@ -331,7 +362,6 @@ export function buildPlanModel(
       batchStartsByRow.push(nonGridSource.batchStartColumns(elementRow).map((col) => col - minCol));
     }
     nonGrid = {
-      numberingExplanation: nonGridSource.numberingExplanation,
       batchRule: nonGridSource.batchRule,
       batchStartsByRow,
       guideLines: nonGridSource.layoutGuideLines().map((line) => ({
@@ -351,6 +381,9 @@ export function buildPlanModel(
     rowName: nonGridSource?.rowName ?? "Row",
     rowNamePlural: nonGridSource?.rowNamePlural ?? "Rows",
     nonGrid,
+    rowsCountUp,
+    staggeredColumns: gridSource?.staggeredColumns ?? false,
+    numberingExplanation: nonGridSource?.numberingExplanation ?? gridSource?.numberingExplanation,
     markings: getLayoutMarkings(ddObject),
     widthMm: maxX - minX,
     heightMm: maxY - minY,

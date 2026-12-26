@@ -17,6 +17,8 @@ interface UnitNumberFieldProps {
   onChange: (value: number) => void;
   /** In the same unit as `value`. */
   min?: number;
+  /** The steppers' increment per unit: UNIT_STEP unless given (FINE_UNIT_STEP for short lengths). */
+  steps?: Record<LengthUnit, number>;
   disabled?: boolean;
 }
 
@@ -34,6 +36,7 @@ export function UnitNumberField({
   onUnitChange,
   onChange,
   min,
+  steps,
   disabled = false,
 }: UnitNumberFieldProps) {
   const [draft, setDraft] = useState(String(value));
@@ -55,7 +58,7 @@ export function UnitNumberField({
   };
 
   const step = (dir: 1 | -1) => {
-    const next = stepValue(value, unit, dir);
+    const next = stepValue(value, unit, dir, steps);
     const clamped = min === undefined ? next : Math.max(min, next);
     onChange(roundDisplay(clamped, unit));
   };

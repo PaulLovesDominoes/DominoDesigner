@@ -98,5 +98,7 @@ export default function FieldElementModeller({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [put, id, ddObject]);
 
-  return <DominoModeller ddObjectId={id} position={ddObject.position} />;
+  // DominoModeller places the dominoes at bounds()'s lower-left corner, which
+  // for a field is its `position`.
+  return <DominoModeller ddObjectId={id} />;
 }

@@ -161,23 +161,33 @@ function GridLayoutOptions({
         options={PAGE_BREAK_RULES}
         onChange={(rowBreak) => update({ rowBreak: rowBreak as PageBreakRule })}
       />
-      <NumberPairField
-        label="Major/minor columns"
-        first={options.majorCols}
-        second={options.minorCols}
-        firstLabel="Major column division"
-        secondLabel="Minor column division"
-        min={1}
-        unit="dom"
-        onChangeFirst={(majorCols) => update({ majorCols })}
-        onChangeSecond={(minorCols) => update({ minorCols })}
-      />
-      <SelectField
-        label="Break columns on"
-        value={options.colBreak}
-        options={PAGE_BREAK_RULES}
-        onChange={(colBreak) => update({ colBreak: colBreak as PageBreakRule })}
-      />
+      {/* Staggered columns (a heck wall's) have no divisions: a column rule
+          would cut through every other row. */}
+      {model.staggeredColumns ? (
+        <div className={styles.hint}>
+          The rows are staggered, so only rows are divided, and pages may end after any domino.
+        </div>
+      ) : (
+        <>
+          <NumberPairField
+            label="Major/minor columns"
+            first={options.majorCols}
+            second={options.minorCols}
+            firstLabel="Major column division"
+            secondLabel="Minor column division"
+            min={1}
+            unit="dom"
+            onChangeFirst={(majorCols) => update({ majorCols })}
+            onChangeSecond={(minorCols) => update({ minorCols })}
+          />
+          <SelectField
+            label="Break columns on"
+            value={options.colBreak}
+            options={PAGE_BREAK_RULES}
+            onChange={(colBreak) => update({ colBreak: colBreak as PageBreakRule })}
+          />
+        </>
+      )}
 
       <Separator />
 

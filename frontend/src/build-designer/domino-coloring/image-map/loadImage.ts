@@ -1,5 +1,5 @@
 import { useStore } from "../../../store";
-import { getDDObjectBounds } from "../../object-types/registry";
+import { getDominoSurface } from "../../object-types/registry";
 import type { DDObjectId } from "../../object-types/base";
 import { pickAndLoadImage } from "./assetStore";
 import { coverPlacement, imageOriginFor } from "./object-model";
@@ -38,14 +38,14 @@ export async function loadImageForElement(ddObjectId: DDObjectId): Promise<void>
     // element could have been resized or moved meanwhile.
     const store = useStore.getState();
     const ddObject = store.ddObjects[ddObjectId];
-    const bounds = ddObject && getDDObjectBounds(ddObject);
+    const surface = ddObject && getDominoSurface(ddObject);
     const origin = ddObject && imageOriginFor(ddObject);
-    if (!bounds || !origin) return;
+    if (!surface || !origin) return;
 
     const before = store.imageMaps[ddObjectId] ?? null;
     const after = {
       ...loaded,
-      ...coverPlacement(bounds, origin, loaded.naturalWidth, loaded.naturalHeight),
+      ...coverPlacement(surface, origin, loaded.naturalWidth, loaded.naturalHeight),
       opacity: DEFAULT_IMAGE_OPACITY,
       visible: true,
       // Under the painted dominoes by default, which suits both jobs a picture

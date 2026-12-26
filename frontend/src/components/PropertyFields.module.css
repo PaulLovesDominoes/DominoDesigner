@@ -69,6 +69,15 @@
 }
 
 /*
+ * NumberField's `narrow`: the same width as UnitNumberField's box
+ * (UnitNumberField.module.css's .input), so a plain number among unit fields
+ * lines up with them. Change the two together.
+ */
+.control input.narrowInput {
+  width: 70px;
+}
+
+/*
  * Two numbers on one row (NumberPairField). Narrower than a lone box so the
  * pair plus its separator and unit still fits the control column.
  */

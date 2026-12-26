@@ -22,7 +22,10 @@ export interface SortRun {
 }
 
 export interface SortRow {
-  /** Counted from 1 at the top, the same way the layout's page headers count. */
+  /**
+   * Counted from 1 at the top (at the bottom for an element whose rows count
+   * up, such as a heck wall), the same way the layout's page headers count.
+   */
   number: number;
   /**
    * One entry per template-load (or, for an element that isn't a grid, per

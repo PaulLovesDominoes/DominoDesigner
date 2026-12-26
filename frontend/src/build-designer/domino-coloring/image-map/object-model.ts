@@ -1,6 +1,14 @@
-import { getDDObjectBounds, getDominoLayoutAnchor } from "../../object-types/registry";
+import {
+  getDominoLayoutAnchor,
+  getDominoOrientation,
+  getDominoSize,
+  getDominoSurface,
+} from "../../object-types/registry";
 import type { DDObject } from "../../object-types/registry";
+import type { DominoSurface } from "../../object-types/base";
 import type { Bounds } from "../../../types";
+import { orientedDominoSize } from "../../dominoes/object-model";
+import { worldToSurface } from "../../dominoes/surfaceTransform";
 
 /**
  * A picture laid over a domino element's grid, so its colors can be mapped onto
@@ -30,8 +38,9 @@ export interface DominoImageMap {
   naturalHeight: number;
 
   /**
-   * The picture's rectangle in mm, relative to the element's domino layout
-   * anchor — NOT to its position or its boundary box. See
+   * The picture's rectangle in mm, on the element's domino surface (the build
+   * plane for a field, the face of a heck wall), relative to the element's
+   * domino layout anchor — NOT to its position or its boundary box. See
    * `dominoLayoutAnchor` in object-types/base.ts for why; the short version is
    * that resizing a field from its west or south edge moves the box while the
    * dominoes stay put, and the picture has to stay with the dominoes.
@@ -91,44 +100,53 @@ export function imageMapRecordsEqual(
 
 // ── Z layering ────────────────────────────────────────────────────────────────
 //
-// A standing domino's base sits at z = 0 and its top at its length. The
-// camera looks straight down, so where the picture sits in z decides nothing
-// about how big it looks — only what hides what.
+// Every z here is a height off the element's domino surface. A domino's base
+// sits at z = 0 and its top at its height: its length when it stands, its
+// thickness when it lies flat, as a heck wall's do. The camera looks straight
+// at the surface, so where the picture sits in z decides nothing about how big
+// it looks — only what hides what.
 //
 // "above" is easy: put it over the tallest thing there is.
 //
 // "below" is the interesting one. It has to sit under painted dominoes and over
 // unpainted ones, and every domino is exactly the same height, so there is no
 // height that does both. The answer is to squash the unpainted ones (see
-// underlay.ts): they draw at the same size from directly above, since the camera
-// is orthographic and top-down, so the only thing that changes is which of them
-// the picture covers.
+// underlay.ts): they draw at the same size seen face-on, since the camera is
+// orthographic and looks straight at the surface, so the only thing that
+// changes is which of them the picture covers.
 //
-// Every height here is worked out from the edited element's own domino length,
+// Every height here is worked out from the edited element's own domino height,
 // since a picture is only ever laid over one element and a K-Plank stands many
-// times taller than a Micro. The gaps are a fixed fraction of that length for the
+// times taller than a Micro. The gaps are a fixed fraction of that height for the
 // same reason: a fixed number of millimetres would be lost against the one and
 // swallow the other whole.
 
 /** How far a picture "above" clears the tops, and how far under a "below" picture an unpainted top sits. */
 const IMAGE_Z_GAP_FRACTION = 1 / 24;
 
+/**
+ * How far the edited element's dominoes reach out of their surface: the height
+ * every z below is worked out from.
+ */
+export const dominoHeightOffSurface = (ddObject: DDObject) =>
+  orientedDominoSize(getDominoSize(ddObject), getDominoOrientation(ddObject)).up;
+
 /** Where the picture sits with layer "above" — clear of every domino. */
-const imageAboveZ = (dominoLength: number) => dominoLength * (1 + IMAGE_Z_GAP_FRACTION);
+const imageAboveZ = (dominoHeight: number) => dominoHeight * (1 + IMAGE_Z_GAP_FRACTION);
 
 /** Where the picture sits with layer "below" — under a full-height domino's top. */
-const imageBelowZ = (dominoLength: number) => dominoLength / 2;
+const imageBelowZ = (dominoHeight: number) => dominoHeight / 2;
 
 /**
  * The top an unpainted domino is squashed to while a "below" picture is showing.
  * A little under the picture, so the picture is unambiguously in front of it.
  */
-export const unpaintedTopZ = (dominoLength: number) =>
-  imageBelowZ(dominoLength) - dominoLength * IMAGE_Z_GAP_FRACTION;
+export const unpaintedTopZ = (dominoHeight: number) =>
+  imageBelowZ(dominoHeight) - dominoHeight * IMAGE_Z_GAP_FRACTION;
 
-/** The z a picture draws at for a given layer, over dominoes of this length. */
-export const imageLayerZ = (layer: ImageMapLayer, dominoLength: number) =>
-  layer === "above" ? imageAboveZ(dominoLength) : imageBelowZ(dominoLength);
+/** The z a picture draws at for a given layer, over dominoes of this height. */
+export const imageLayerZ = (layer: ImageMapLayer, dominoHeight: number) =>
+  layer === "above" ? imageAboveZ(dominoHeight) : imageBelowZ(dominoHeight);
 
 // ── Placement ─────────────────────────────────────────────────────────────────
 
@@ -136,27 +154,30 @@ export const imageLayerZ = (layer: ImageMapLayer, dominoLength: number) =>
 export const MIN_IMAGE_MM = 1;
 
 /**
- * The build-plane point `ddObject`'s image coordinates are measured from.
+ * The point `ddObject`'s image coordinates are measured from, in its domino
+ * surface's own coordinates — the ones DominoData.positions are in, measured
+ * from the surface's lower-left corner.
  *
  * The one answer every consumer reads — the modeller that draws the picture, the
  * tool that drags it and the mapping run that samples it. If those three
  * disagreed about the origin, the picture the user lines up would not be the
  * picture that gets sampled.
  *
- * Falls back to the boundary corner for a type that declares no layout anchor,
- * which is the right answer for a type whose box and grid are the same thing.
- * Returns undefined only when the type has no footprint at all, in which case
- * there is nowhere to put a picture.
+ * Falls back to the surface's own corner, (0, 0), for a type that declares no
+ * layout anchor, which is the right answer for a type whose box and grid are the
+ * same thing. Returns undefined only when the type has no footprint at all, in
+ * which case there is nowhere to put a picture.
  */
 export function imageOriginFor(ddObject: DDObject): { x: number; y: number } | undefined {
+  const surface = getDominoSurface(ddObject);
+  if (!surface) return undefined;
   const anchor = getDominoLayoutAnchor(ddObject);
-  if (anchor) return anchor;
-  const bounds = getDDObjectBounds(ddObject);
-  return bounds ? { x: bounds.x, y: bounds.y } : undefined;
+  // An anchor is a point on the build plane (see dominoLayoutAnchor in base.ts).
+  return anchor ? worldToSurface(surface, { x: anchor.x, y: anchor.y, z: 0 }) : { x: 0, y: 0 };
 }
 
-/** The picture's rectangle in build-plane mm. */
-export function imageWorldRect(
+/** The picture's rectangle in the surface's own coordinates. */
+export function imageSurfaceRect(
   image: DominoImageMap,
   origin: { x: number; y: number },
 ): Bounds {
@@ -169,24 +190,27 @@ export function imageWorldRect(
 }
 
 /**
- * Where a newly loaded picture goes: scaled to *cover* the element's boundary
- * box — big enough to reach both edges, so every domino has picture over it —
- * and centered, which leaves it overhanging on whichever axis is the looser fit.
+ * Where a newly loaded picture goes: scaled to *cover* the element's domino
+ * surface — big enough to reach both edges, so every domino has picture over
+ * it — and centered, which leaves it overhanging on whichever axis is the looser
+ * fit. For an element on the build plane the surface is its boundary box.
  *
  * Returned in anchor-relative mm, ready to store.
  */
 export function coverPlacement(
-  bounds: Bounds,
+  surface: Pick<DominoSurface, "width" | "height">,
   origin: { x: number; y: number },
   naturalWidth: number,
   naturalHeight: number,
 ): { x: number; y: number; width: number; height: number } {
-  const scale = Math.max(bounds.width / naturalWidth, bounds.height / naturalHeight);
+  const scale = Math.max(surface.width / naturalWidth, surface.height / naturalHeight);
   const width = naturalWidth * scale;
   const height = naturalHeight * scale;
+  // The surface runs from (0, 0) to (width, height) in its own coordinates, so
+  // centering on it and then measuring from the origin is one subtraction.
   return {
-    x: bounds.x - origin.x + (bounds.width - width) / 2,
-    y: bounds.y - origin.y + (bounds.height - height) / 2,
+    x: -origin.x + (surface.width - width) / 2,
+    y: -origin.y + (surface.height - height) / 2,
     width,
     height,
   };

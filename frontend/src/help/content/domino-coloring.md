@@ -15,6 +15,10 @@ In this mode you can color dominoes and hide them from the build. This includes:
 -  [Mapping an image](image-mapping) onto the dominoes to set their colors automatically
 -  Resizing the field
 
+While coloring, you always look straight at the dominoes. If you had rotated the view, it turns
+flat on entering; a [heck wall](heck-walls) is turned to face you, with its bottom row at the
+bottom. Leaving turns the view back to where it was.
+
 To leave domino coloring mode:
 
 -  Click the [Done] button at the top of the build plane window
@@ -127,6 +131,9 @@ Once a domino is selected, you can use the arrow keys:
 -  **{{shift}}-arrow** extends or shrinks the selection in the specified direction
     -  Note:  This only works reliably for single dominoes or a simple rectangular selection
     -  On a [circle field](circle-fields) it selects the box between the two corner dominoes
+
+On a field or a [heck wall](heck-walls), the arrow keys follow the rows: left and right stay in
+the row, and up and down move straight up or down.
 
 ### Selecting dominoes by region or shape
 
@@ -286,7 +293,7 @@ There is a toolbar button (it looks like two arrows facing away from each other)
 -  This makes it easier to select and color dominoes in domino coloring mode
 -  It does not actually change the size of the dominoes in the build
 -  Click it again to return to normal domino size
--  It is not available for circle fields
+-  It is not available for circle fields or heck walls
 
 ### Undo / Redo
 
@@ -316,6 +323,7 @@ Two notes:
 To make the field bigger or smaller while coloring it, click the **Resize field** button in the
 toolbar. Handles appear around the field; drag one to add or remove rows or dominoes.
 -  Changed your mind? Undo takes back one resize at a time.
+-  A heck wall can't be resized here; change its board's size in its properties instead.
 
 ---
 

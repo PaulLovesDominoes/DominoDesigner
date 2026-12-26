@@ -5,6 +5,8 @@ import { EdgesGeometry, PlaneGeometry } from "three";
 import { useStore } from "../../../store";
 import { cursorFor, isCornerHandle, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
 import ResizeHandleMeshes from "@/build-designer/canvas/ResizeHandleMeshes";
+import { getDominoSurface } from "@/build-designer/object-types/registry";
+import { surfaceTransform, worldToSurface } from "@/build-designer/dominoes/surfaceTransform";
 import type { Bounds } from "../../../types";
 import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-model";
 
@@ -44,10 +46,11 @@ import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-mode
  * click-to-enter would put a permanent plane back and undo the whole split.
  *
  * Everything here works in mm relative to the element's domino layout anchor,
- * the space the record stores, and the whole lot is wrapped in one <group> at
- * that anchor. So the rectangle dragged and the rectangle drawn by modeller.tsx
- * are literally the same numbers rather than two calculations that have to
- * agree.
+ * on its domino surface, the space the record stores. The whole lot is wrapped
+ * in a <group> carrying the surface's place and turn and another at the anchor,
+ * exactly as modeller.tsx draws the picture. So the rectangle dragged and the
+ * rectangle drawn are literally the same numbers rather than two calculations
+ * that have to agree.
  */
 
 // Z layering for the chrome. Everything here draws with depthTest off and a
@@ -72,6 +75,7 @@ const BORDER_COLOR = "#3246f9";
 const HANDLE_COLOR = "#4283fb";
 
 interface DragState {
+  /** Where the press landed, in the element's surface coordinates. */
   pointerStart: { x: number; y: number };
   /** The picture's rectangle when the drag began, in anchor-relative mm. */
   original: Bounds;
@@ -157,6 +161,15 @@ export default function ImageTransformTool() {
   // a fresh geometry on every pointermove.
   const unitEdges = useMemo(() => new EdgesGeometry(new PlaneGeometry(1, 1)), []);
   useEffect(() => () => unitEdges.dispose(), [unitEdges]);
+
+  // The element's domino surface and the place and turn of the group drawn on
+  // it. Worked out from the element, the store's own stable reference, rather
+  // than in a selector: see DominoColoringTool's surface for why.
+  const surface = useMemo(() => (ddObject ? getDominoSurface(ddObject) : undefined), [ddObject]);
+  const surfacePlacement = useMemo(
+    () => (surface ? surfaceTransform(surface) : undefined),
+    [surface],
+  );
 
   // One gate for the whole tool, where there used to be two. The inner one
   // existed because this was mounted before the picture had been selected, so
@@ -275,7 +288,7 @@ export default function ImageTransformTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [armed]);
 
-  if (!armed || !image || !ddObject) return null;
+  if (!armed || !image || !ddObject || !surface || !surfacePlacement) return null;
   const origin = imageOriginFor(ddObject);
   if (!origin) return null;
 
@@ -300,10 +313,11 @@ export default function ImageTransformTool() {
     // leave the mode on the very click that started a drag.
     e.stopPropagation();
     dragRef.current = {
-      // The pointer arrives in world coordinates; everything else here is
-      // anchor-relative, and a *difference* between two points is the same
-      // either way, so the origin never has to be subtracted.
-      pointerStart: { x: e.point.x, y: e.point.y },
+      // The pointer arrives in world coordinates, so it is put on the surface
+      // first. Everything else here is also measured from the anchor, but a
+      // *difference* between two points on the surface is the same either way,
+      // so the anchor never has to be subtracted.
+      pointerStart: worldToSurface(surface, e.point),
       original: rect,
       originalImage: image,
       handle,
@@ -315,8 +329,9 @@ export default function ImageTransformTool() {
   const onCatchMove = (e: ThreeEvent<PointerEvent>) => {
     const d = dragRef.current;
     if (!d || !dominoColoringId) return;
-    const dx = e.point.x - d.pointerStart.x;
-    const dy = e.point.y - d.pointerStart.y;
+    const pointer = worldToSurface(surface, e.point);
+    const dx = pointer.x - d.pointerStart.x;
+    const dy = pointer.y - d.pointerStart.y;
     const target =
       d.handle === "move"
         ? moveImageRect(d.original, dx, dy)
@@ -328,94 +343,98 @@ export default function ImageTransformTool() {
   const centerY = rect.y + rect.height / 2;
 
   return (
-    <group position={[origin.x, origin.y, 0]}>
-      {/* Clicking away from the picture finishes the mode. Lowest of everything
-          here in z, so the ray reaches it only after the grips and the move
-          plane have declined the press — which they do by stopping propagation
-          in beginDrag, so this never fires on a press that started a drag.
+    // The surface's place and turn, then the anchor on it: see the top of this
+    // file.
+    <group position={surfacePlacement.position} quaternion={surfacePlacement.turn}>
+      <group position={[origin.x, origin.y, 0]}>
+        {/* Clicking away from the picture finishes the mode. Lowest of everything
+            here in z, so the ray reaches it only after the grips and the move
+            plane have declined the press — which they do by stopping propagation
+            in beginDrag, so this never fires on a press that started a drag.
 
-          A plane this size is normally the thing that makes two canvas tools
-          impossible to mount together, since whichever sits nearer the camera
-          swallows every press for both. It is safe here because DominoColoringTool
-          mounts no plane of its own while either image sub-mode is on: the two
-          tools take turns, and this one is mounted only for as long as Resize
-          and Move is. */}
-      <mesh
-        position={[centerX, centerY, DISMISS_Z]}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          useStore.getState().setImageTransformActive(false);
-        }}
-      >
-        <planeGeometry args={[CATCH_SIZE, CATCH_SIZE]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-
-      {/* The picture's move target. Fully invisible rather than tinted — this
-          sits over the picture, and any wash of colour here would bias exactly
-          the judgement the user is placing it to make. Note `transparent` with
-          zero opacity and NOT visible={false}, which would take the mesh out of
-          ray casting altogether and leave nothing to grab.
-
-          No visibility test: entering this mode shows the picture, so there is
-          no such thing as being in here with a hidden one. */}
-      <mesh
-        position={[centerX, centerY, MOVE_Z]}
-        scale={[rect.width, rect.height, 1]}
-        renderOrder={MOVE_ORDER}
-        onPointerDown={(e) => beginDrag("move", e)}
-        onPointerOver={() => {
-          if (!dragRef.current) setCursor("move", "move");
-        }}
-        onPointerOut={() => {
-          if (!dragRef.current) releaseHoverCursor("move");
-        }}
-      >
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
-      </mesh>
-
-      {/* Border around the picture. */}
-      <lineSegments
-        geometry={unitEdges}
-        position={[centerX, centerY, BORDER_Z]}
-        scale={[rect.width, rect.height, 1]}
-        renderOrder={BORDER_ORDER}
-      >
-        <lineBasicMaterial color={BORDER_COLOR} transparent depthTest={false} />
-      </lineSegments>
-
-      {/* Corner and edge grips, the same fixed size on screen as every other
-          resize handle. Corners hold the aspect ratio, edges do not — see
-          resizeImageRect. */}
-      <ResizeHandleMeshes
-        bounds={rect}
-        z={HANDLE_Z}
-        renderOrder={HANDLE_ORDER}
-        color={HANDLE_COLOR}
-        onBeginDrag={beginDrag}
-        onHoverCursor={(cursor) => {
-          if (dragRef.current) return;
-          if (cursor === "") releaseHoverCursor("grip");
-          else setCursor(cursor, "grip");
-        }}
-      />
-
-      {/* Mounted only mid-drag, and huge, so move and up never fall through a
-          gap once the cursor has left the grip. Nothing competes with it for a
-          press: DominoColoringTool's own canvas-wide plane is not mounted at all while
-          this mode is on. */}
-      {dragging && (
+            A plane this size is normally the thing that makes two canvas tools
+            impossible to mount together, since whichever sits nearer the camera
+            swallows every press for both. It is safe here because DominoColoringTool
+            mounts no plane of its own while either image sub-mode is on: the two
+            tools take turns, and this one is mounted only for as long as Resize
+            and Move is. */}
         <mesh
-          position={[centerX, centerY, CATCH_Z]}
-          onPointerMove={onCatchMove}
-          onPointerUp={() => endDrag(false)}
-          onPointerLeave={() => endDrag(false)}
+          position={[centerX, centerY, DISMISS_Z]}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            useStore.getState().setImageTransformActive(false);
+          }}
         >
           <planeGeometry args={[CATCH_SIZE, CATCH_SIZE]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
-      )}
+
+        {/* The picture's move target. Fully invisible rather than tinted — this
+            sits over the picture, and any wash of colour here would bias exactly
+            the judgement the user is placing it to make. Note `transparent` with
+            zero opacity and NOT visible={false}, which would take the mesh out of
+            ray casting altogether and leave nothing to grab.
+
+            No visibility test: entering this mode shows the picture, so there is
+            no such thing as being in here with a hidden one. */}
+        <mesh
+          position={[centerX, centerY, MOVE_Z]}
+          scale={[rect.width, rect.height, 1]}
+          renderOrder={MOVE_ORDER}
+          onPointerDown={(e) => beginDrag("move", e)}
+          onPointerOver={() => {
+            if (!dragRef.current) setCursor("move", "move");
+          }}
+          onPointerOut={() => {
+            if (!dragRef.current) releaseHoverCursor("move");
+          }}
+        >
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
+        </mesh>
+
+        {/* Border around the picture. */}
+        <lineSegments
+          geometry={unitEdges}
+          position={[centerX, centerY, BORDER_Z]}
+          scale={[rect.width, rect.height, 1]}
+          renderOrder={BORDER_ORDER}
+        >
+          <lineBasicMaterial color={BORDER_COLOR} transparent depthTest={false} />
+        </lineSegments>
+
+        {/* Corner and edge grips, the same fixed size on screen as every other
+            resize handle. Corners hold the aspect ratio, edges do not — see
+            resizeImageRect. */}
+        <ResizeHandleMeshes
+          bounds={rect}
+          z={HANDLE_Z}
+          renderOrder={HANDLE_ORDER}
+          color={HANDLE_COLOR}
+          onBeginDrag={beginDrag}
+          onHoverCursor={(cursor) => {
+            if (dragRef.current) return;
+            if (cursor === "") releaseHoverCursor("grip");
+            else setCursor(cursor, "grip");
+          }}
+        />
+
+        {/* Mounted only mid-drag, and huge, so move and up never fall through a
+            gap once the cursor has left the grip. Nothing competes with it for a
+            press: DominoColoringTool's own canvas-wide plane is not mounted at all while
+            this mode is on. */}
+        {dragging && (
+          <mesh
+            position={[centerX, centerY, CATCH_Z]}
+            onPointerMove={onCatchMove}
+            onPointerUp={() => endDrag(false)}
+            onPointerLeave={() => endDrag(false)}
+          >
+            <planeGeometry args={[CATCH_SIZE, CATCH_SIZE]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+        )}
+      </group>
     </group>
   );
 }

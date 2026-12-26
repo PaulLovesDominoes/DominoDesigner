@@ -9,7 +9,11 @@ import {
 
 import { useStore } from "../../store";
 import { keyLabel } from "../../utils/platform";
-import { getDDObjectBounds, getDominoExpansion } from "../object-types/registry";
+import {
+  dominoesLieOnBuildPlane,
+  getDDObjectBounds,
+  getDominoExpansion,
+} from "../object-types/registry";
 import { SHAPE_SELECT_LIST, type ShapeSelectId } from "./shape-select/registry";
 import { DOMINO_BRUSH_LIST } from "./paint-brush/registry";
 import ImageOverlayButton from "./image-map/ImageOverlayButton";
@@ -51,9 +55,11 @@ export default function DominoColoringButtons() {
   // to expand into.
   const canExpand = !!ddObject && !!getDominoExpansion(ddObject);
   // A picture is placed against the element's footprint, so a type reporting
-  // none can't have one at all. The same footprint is what Resize Field puts
-  // its handles round.
+  // none can't have one at all.
   const hasFootprint = !!ddObject && !!getDDObjectBounds(ddObject);
+  // Resize Field puts its handles round that footprint, which is the dominoes'
+  // own rectangle only for an element whose dominoes lie on the build plane.
+  const canResizeField = !!ddObject && hasFootprint && dominoesLieOnBuildPlane(ddObject);
 
   // Everything except Expand and the image control is disabled while colours
   // are being mapped — disabled rather than hidden, so the user can see what the
@@ -132,7 +138,7 @@ export default function DominoColoringButtons() {
           outside the element). Not available while colours are being mapped, which takes the
           toolbar too. A fixed control, so it sits with the others in front of
           the groups that grow. */}
-      {hasFootprint && (
+      {canResizeField && (
         <ToolButton
           label="Resize field"
           Icon={RiAspectRatioLine}

@@ -37,7 +37,7 @@ and `clipboard/` reach in.
 
 ## three.js / R3F boundary
 
-`canvas/BuildDesignerCanvas.tsx` is the R3F `<Canvas>`: orthographic, top-down,
+`canvas/BuildDesignerCanvas.tsx` is the R3F `<Canvas>`: orthographic, starting top-down,
 `frameloop="demand"` (so changes made outside the render loop need `invalidate()` to repaint), and
 `flat` (`NoToneMapping`) — the scene is unlit and colours must match their hex values exactly, so
 R3F's default film-style tone mapping would only shift them. Note drei's `<OrbitControls>` calls
@@ -50,6 +50,17 @@ declare none.
 
 `canvas/CameraRig.tsx` is the **single bridge** between DOM UI and the three.js camera.
 
+**The view can be turned, so "top-down" is only where it starts.** The camera's up is +Z (set in
+`CameraRig`, as in the Structure Designer), Shift+right-drag turns it (`RightDragGesture`), and
+`MAX_POLAR_ANGLE` stops short of the horizon so the plane is never seen edge-on or from below.
+Every fit (`resetZoom`, `frameDDObject`) puts the camera straight above again. Nothing else needs
+the view to be top-down: every pick is a ray hitting a mesh, so selecting, moving and creating work
+at any tilt. **Domino coloring is always looked at straight on**: the view can't be turned in the
+mode, entering it calls `frameDominoSurface` (straight down for a field, face-on for a heck wall),
+and leaving it calls `restoreViewIfTurned`, which puts back the view from before only if entering
+had to turn it. The scene is unlit by design, so in a tilted view a box's faces are one flat color
+and only the outlines give it shape.
+
 ## Selection and direct manipulation
 
 The store holds a single `selectedDDObjectId` (distinct from `activeTool`, the drawing tool).
@@ -57,6 +68,15 @@ The store holds a single `selectedDDObjectId` (distinct from `activeTool`, the d
 generic** — it manipulates any DDObject the registry reports as selectable-with-a-footprint and
 names no concrete type. It arms only for the Select tool with no dialog open, so it and
 `CreateByRegionTool` are mutually exclusive.
+
+**An element is clicked on its footprint, and also on its domino surface where that stands off
+the plane** (a heck wall's face, which in a tilted view is most of what is seen of it). So a
+drag can start well up off the floor, and every drag therefore measures from where the press's
+ray crosses the catch plane's height (`pointAtCatchHeight`), never from where the press landed.
+The face's pick plane lets rays through while a drag is under way, or it would block the catch
+plane behind it. It does that through its `raycast` method, checked against the drag refs rather
+than React state and never by unmounting it, so that a double-click on the face still enters
+domino coloring; `PickPlane` says why each alternative failed.
 
 **Every element lies wholly on the build plane.** Creating (`CreateByRegionTool`), moving and
 resizing (`SelectionTool`, and domino coloring's `FieldResizeTool`) each check the `bounds()` the

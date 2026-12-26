@@ -1,12 +1,12 @@
 import { nearestColor } from "../color-distance/registry";
 import type { AnyColorDistanceDefinition, PreparedColor } from "../color-distance/base";
 import { scanRunsForward, type AnyDitherDefinition, type Rgb } from "../dither/base";
-import { getDDObjectBounds, getDominoRowCol } from "../../object-types/registry";
+import { getDominoRowCol } from "../../object-types/registry";
 import type { DDObject } from "../../object-types/registry";
 import type { DominoData } from "../../dominoes/object-model";
 import type { ImageAsset } from "./assetStore";
 import { dominoFootprintHalfExtents } from "../../dominoes/footprint";
-import { imageOriginFor, imageWorldRect, type DominoImageMap } from "./object-model";
+import { imageOriginFor, imageSurfaceRect, type DominoImageMap } from "./object-model";
 import type { AnyPatchSampleDefinition } from "./patch-sample/base";
 import {
   resolvePatchBounds,
@@ -88,11 +88,10 @@ export function createColorMappingJob(
   targets: Uint32Array,
   settings: ColorMappingSettings,
 ): ColorMappingJob | undefined {
-  const bounds = getDDObjectBounds(ddObject);
   const origin = imageOriginFor(ddObject);
-  if (!bounds || !origin || targets.length === 0) return undefined;
+  if (!origin || targets.length === 0) return undefined;
 
-  const rect = imageWorldRect(image, origin);
+  const rect = imageSurfaceRect(image, origin);
   if (rect.width <= 0 || rect.height <= 0) return undefined;
 
   // How much build plane each domino owns — see coverage.ts, which is shared
@@ -193,10 +192,10 @@ export function createColorMappingJob(
         // regenerate one, so a stale index is worth a cheap guard.
         if (i >= data.count) continue;
 
-        // DominoData positions are relative to the element's position, which
-        // bounds.x/y is, so this puts the domino's center on the build plane.
-        const centerX = bounds.x + data.positions[3 * i];
-        const centerY = bounds.y + data.positions[3 * i + 1];
+        // DominoData positions are in the element's surface coordinates, the
+        // same space the picture's rectangle is in, so they compare directly.
+        const centerX = data.positions[3 * i];
+        const centerY = data.positions[3 * i + 1];
         const directionX = data.directions[2 * i];
         const directionY = data.directions[2 * i + 1];
 

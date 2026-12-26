@@ -509,6 +509,11 @@ export const fieldElementDefinition: DDObjectTypeDefinition<FieldElementDDObject
   modeller: FieldElementModeller,
   dominoColorable: true,
   dominoFormFactor: (field) => field.formFactor,
+  // A field's rows and columns lie on straight lines, so arrow keys step
+  // along them. The nearest-ahead default would give the same steps today;
+  // saying so means a future gap in a row is skipped over rather than sending
+  // a step diagonally into the next row.
+  arrowKeysFollowAxes: true,
 
   // Half the clear space on each side, so an expanded domino spans exactly one
   // pitch in each axis and the field tiles edge to edge with no gaps — which is

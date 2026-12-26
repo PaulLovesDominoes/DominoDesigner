@@ -56,6 +56,13 @@ export function readString(propertyFields: PropertyFields, key: string, where: s
   return value as string;
 }
 
+/** True or false, written as JSON's own true and false. */
+export function readBoolean(propertyFields: PropertyFields, key: string, where: string): boolean {
+  const value = propertyFields[key];
+  if (typeof value !== "boolean") fail(where, key, "true or false");
+  return value as boolean;
+}
+
 /** One of a fixed list of values, such as a form factor id or a length unit. */
 export function readOneOf<T extends string>(
   propertyFields: PropertyFields,

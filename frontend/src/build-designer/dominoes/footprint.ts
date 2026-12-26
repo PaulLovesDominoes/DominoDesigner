@@ -1,7 +1,8 @@
 import type { DominoSize } from "../../form-factors/base";
 import type { DominoExpansion } from "../object-types/base";
-import { getDominoExpansion, getDominoSize } from "../object-types/registry";
+import { getDominoExpansion, getDominoOrientation, getDominoSize } from "../object-types/registry";
 import type { DDObject } from "../object-types/registry";
+import { ORIENTATION, orientedDominoSize, type DominoOrientation } from "./object-model";
 
 /**
  * How far a domino's footprint reaches from its center on each side, in mm. Per
@@ -16,19 +17,26 @@ export interface DominoHalfExtents {
 }
 
 /**
- * Half a domino's own footprint, plus `room` on each side. The pairing is easy
- * to get backwards: a domino's `thickness` runs along X and its `width` along Y,
- * matching the field's pitchX/pitchY.
+ * Half a domino's own footprint on its surface, plus `room` on each side.
+ * Left and right run along the domino's direction, down and up across it. Which
+ * of the domino's measurements those are depends on how it sits
+ * (orientedDominoSize): a standing domino — every field's — has its thickness
+ * along and its width across, matching the field's pitchX/pitchY; a flat one
+ * has its length along and its width across.
  */
 export const halfExtentsOf = (
   size: DominoSize,
   room: DominoExpansion | undefined,
-): DominoHalfExtents => ({
-  left: size.thickness / 2 + (room?.x0 ?? 0),
-  right: size.thickness / 2 + (room?.x1 ?? 0),
-  down: size.width / 2 + (room?.y0 ?? 0),
-  up: size.width / 2 + (room?.y1 ?? 0),
-});
+  orientation: DominoOrientation = ORIENTATION.STANDING,
+): DominoHalfExtents => {
+  const { along, across } = orientedDominoSize(size, orientation);
+  return {
+    left: along / 2 + (room?.x0 ?? 0),
+    right: along / 2 + (room?.x1 ?? 0),
+    down: across / 2 + (room?.y0 ?? 0),
+    up: across / 2 + (room?.y1 ?? 0),
+  };
+};
 
 /**
  * How much build plane a domino owns, as a half-extent on each side of its
@@ -46,5 +54,9 @@ export const halfExtentsOf = (
  * may depend on a view toggle.
  */
 export function dominoFootprintHalfExtents(ddObject: DDObject): DominoHalfExtents {
-  return halfExtentsOf(getDominoSize(ddObject), getDominoExpansion(ddObject));
+  return halfExtentsOf(
+    getDominoSize(ddObject),
+    getDominoExpansion(ddObject),
+    getDominoOrientation(ddObject),
+  );
 }

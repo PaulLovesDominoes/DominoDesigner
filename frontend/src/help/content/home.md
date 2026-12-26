@@ -7,6 +7,7 @@ The main pages available are:
 - [My Builds](my-builds)
 - [The Main Build Designer](designer)
 - [Circle Fields](circle-fields)
+- [Heck Walls](heck-walls)
 - [Your Domino Inventory](domino-inventory)
 - [Coloring Dominoes](domino-coloring)
 - [Printing a Build Plan](build-plans)
@@ -24,7 +25,9 @@ This tool is still under construction.
 
 Completed:
 -  Basic User Interface structure and wiring
--  Adding, sizing, deleting, and moving field elements and [circle fields](circle-fields)
+-  Adding, sizing, deleting, and moving field elements, [circle fields](circle-fields) and
+   [heck walls](heck-walls)
+-  Rotating the view to see the build in 3D
 -  Editing of domino colors, including
     -  Setting colors
     -  Many selection options (rectangles, circle, oval, triangle, all, none)
@@ -41,6 +44,6 @@ Completed:
 
 Upcoming:
 -  Structure editor
--  Three-dimensional rendering of the build plane and all of its elements
+-  Fall walls, and other elements that stand up off the floor
 -  Additional flat elements, such as spirals, lines, offset fields, and others.
 -  Online sharing of domino builds

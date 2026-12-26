@@ -11,20 +11,87 @@
  */
 
 import { footprintBounds, type SideHalfExtents } from "../../utils/orientedRect";
+import type { DominoSize } from "../../form-factors/base";
 
 /**
- * How a domino sits. 0 = standing (upright, length runs +Z), 1 = sideways,
- * 2 = flat (lying on a broad face). Sideways and flat are unused this version —
- * every generated domino is STANDING — but the column exists so parent elements
- * can set them later without a data migration.
+ * How a domino sits on the surface its element lays it out on — the build
+ * plane for a field, the board's face for a heck wall (see `dominoSurface` in
+ * object-types/base.ts). Always measured against that surface, never the
+ * world:
+ *
+ * - **STANDING** on an end, a thickness-by-width face down, as tall as a domino
+ *   is long. Every field and circle field domino.
+ * - **SIDEWAYS** on a long narrow edge, a thickness-by-length face down, as tall
+ *   as a domino is wide. Kept for sideways dominoes in fields, which no element
+ *   lays yet.
+ * - **FLAT** on a broad face, a width-by-length face down, as tall as a domino
+ *   is thick. A heck wall's dominoes. Builders call those "sideways", because
+ *   the board they lie on stands up: in the world they are 24 mm high and 48 mm
+ *   wide (for pro). Against their own surface they are flat, and that is the
+ *   word the code uses.
  */
 export const ORIENTATION = { STANDING: 0, SIDEWAYS: 1, FLAT: 2 } as const;
+
+/** One of the ORIENTATION values. */
+export type DominoOrientation = (typeof ORIENTATION)[keyof typeof ORIENTATION];
+
+/**
+ * A domino's three measurements as it sits on its surface, in mm: how far it
+ * reaches along its direction (`DominoData.directions`), across it, and up off
+ * the surface.
+ *
+ * A standing or sideways domino's direction runs along its thickness, the way
+ * it falls. A flat domino doesn't fall, so its direction is the way its length
+ * runs instead: an unturned flat domino, direction (1, 0), lies with its length
+ * along the surface's x and its width along its y, which is how a heck wall's
+ * dominoes lie.
+ *
+ * Everything that needs a domino's footprint or height reads it from here — the
+ * drawing (dominoes/modeller.tsx) and the footprint (dominoes/footprint.ts) — so
+ * the three orientations are defined once.
+ */
+export function orientedDominoSize(
+  size: DominoSize,
+  orientation: DominoOrientation,
+): { along: number; across: number; up: number } {
+  switch (orientation) {
+    case ORIENTATION.SIDEWAYS:
+      return { along: size.thickness, across: size.length, up: size.width };
+    case ORIENTATION.FLAT:
+      return { along: size.length, across: size.width, up: size.thickness };
+    default:
+      return { along: size.thickness, across: size.width, up: size.length };
+  }
+}
 
 /**
  * Per-domino columns for one parent element. Buffers are mutated in place; the
  * store bumps a version counter to signal consumers. Domino indices are stable
  * for the element's life — nothing ever compacts or swap-removes a buffer — which
  * is what the operation/undo stack leans on when it names "domino 4812".
+ *
+ * ## What this can describe
+ *
+ * - **One element's dominoes.** Each element has its own DominoData, stored
+ *   under its id.
+ * - **On one flat surface per element.** The surface is the element's to say
+ *   (`dominoSurface` in object-types/base.ts): the build plane for a field, the
+ *   face of the board for a heck wall. It can sit anywhere in the world at any
+ *   angle, tilted or standing up, but it is always a flat plane, and there is
+ *   only one. Something curved, or something made of several faces each
+ *   colored on its own (a cube), would need more than this.
+ * - **Anywhere on that surface**, with each domino's base raised off it by its
+ *   z, which is 0 for everything this version.
+ * - **Turned to any angle about the surface's perpendicular** — on the build
+ *   plane that is the vertical — through `directions`.
+ * - **Standing, sideways or flat against the surface**, through
+ *   `orientations`. The column is per domino and the drawing reads it per
+ *   domino, but **an element lays every domino the same way**: the footprint
+ *   that hit tests, image sampling and printed plans measure is worked out
+ *   once per element, from its `dominoOrientation`. An element mixing
+ *   orientations would need no change here, only that footprint code reading
+ *   this column instead.
+ * - **A color, or hidden**, through `colorIds`.
  */
 export interface DominoData {
   /** allocated domino slots */
@@ -32,18 +99,26 @@ export interface DominoData {
   /** dominoes in use */
   count: number;
   /**
-   * stride 3: x,y,z per domino, parent-relative mm. z is unused this version
-   * (always 0); it is kept for later element types that stack into +Z.
+   * stride 3: x,y,z per domino, in mm on the element's domino surface, measured
+   * from its lower-left corner (`dominoSurface` in object-types/base.ts; for
+   * most elements that is the corner of bounds() on the build plane). z is
+   * how far the domino's base sits off the surface, always 0 this version; it
+   * is kept for later element types that stack.
    */
   positions: Float32Array;
-  /** ORIENTATION per domino */
+  /**
+   * ORIENTATION per domino. The drawing reads this; the footprint reads the
+   * element's `dominoOrientation` (see above), and the element's modeller
+   * writes that same value into every domino.
+   */
   orientations: Uint8Array;
   /**
-   * stride 2: the direction each domino faces on the build plane, as a unit
-   * vector (x, y) along its thickness, which is the way a standing domino
-   * falls. (1, 0) is a domino that hasn't been turned: thickness along X, width
-   * along Y. Kept as a vector rather than an angle so drawing and hit-testing
-   * need no cos or sin per domino; utils/orientedRect.ts does the geometry.
+   * stride 2: the direction each domino faces on its surface, as a unit vector
+   * (x, y) — along its thickness for a standing or sideways domino, which is
+   * the way it falls, and along its length for a flat one (see
+   * orientedDominoSize). (1, 0) is a domino that hasn't been turned. Kept as a
+   * vector rather than an angle so drawing and hit-testing need no cos or sin
+   * per domino; utils/orientedRect.ts does the geometry.
    */
   directions: Float32Array;
   /**
@@ -101,12 +176,15 @@ export const withoutHiddenColorId = (colorId: number) =>
   isHiddenColorId(colorId) ? colorId - HIDDEN_COLOR_FLAG : colorId;
 
 /**
- * Allocate space for `count` dominoes: origin position, STANDING (0), not
- * turned (direction (1, 0)), unpainted (colorId 0). Deliberately imposes NO
- * layout — the parent element writes the positions afterward, and the
- * directions too if its dominoes turn.
+ * Allocate space for `count` dominoes: origin position, `orientation` (STANDING
+ * unless told otherwise), not turned (direction (1, 0)), unpainted (colorId 0).
+ * Deliberately imposes NO layout — the parent element writes the positions
+ * afterward, and the directions too if its dominoes turn.
  */
-export function generateDominoes(count: number): DominoData {
+export function generateDominoes(
+  count: number,
+  orientation: DominoOrientation = ORIENTATION.STANDING,
+): DominoData {
   const directions = new Float32Array(count * 2);
   // Every direction's x starts at 1; its y is already 0.
   for (let i = 0; i < count; i++) directions[2 * i] = 1;
@@ -114,7 +192,7 @@ export function generateDominoes(count: number): DominoData {
     capacity: count,
     count,
     positions: new Float32Array(count * 3),
-    orientations: new Uint8Array(count),
+    orientations: new Uint8Array(count).fill(orientation),
     directions,
     colorIds: new Uint32Array(count), // zero-initialized = unpainted
   };
@@ -154,11 +232,31 @@ const ON_DIAGONAL_TOLERANCE_MM = 1e-3;
  * further ahead but far off to the side win; counting the sideways distance
  * extra made a step on a circle passed over the circle whose dominoes sit
  * either side of an axis, for the one beyond with a domino on it.
+ *
+ * `followAxesWithin`, the starting domino's own half-extents, replaces the cone
+ * with a narrower test: a domino counts only if its center lies within the
+ * starting domino's own span across the direction of travel — straight ahead,
+ * as the domino itself sees it. The element type asks for this
+ * (`arrowKeysFollowAxes` in object-types/base.ts) when its dominoes lie in rows
+ * and columns, and its dominoes are then never turned, so left/right are taken
+ * along x and down/up along y.
+ *
+ * A heck wall's staggered rows are why it is a span rather than an exact line.
+ * There the nearest domino in the next row up sits closer than the next one
+ * along the row, at an angle that depends on the domino's size, so no fixed
+ * cone keeps Left/Right in the row; but the next row is a whole domino width
+ * away, outside the span. Up/Down from the middle of a row finds the staggered
+ * neighbors half a pitch off, outside the span too, and goes to the domino
+ * directly below, two rows away. At the wall's ends, though, a row's end domino
+ * is off from the one below by only the overlap, well inside the span, so Down
+ * walks straight down the edge rather than skipping a row (an exact-line test
+ * did skip it).
  */
 export function nearestInDirection(
   data: DominoData,
   fromIndex: number,
   direction: Direction,
+  followAxesWithin?: SideHalfExtents,
 ): number | undefined {
   const axis = direction === "+x" || direction === "-x" ? 0 : 1;
   const sign = direction === "+x" || direction === "+y" ? 1 : -1;
@@ -171,17 +269,36 @@ export function nearestInDirection(
   let bestDistance = Infinity;
   let bestSidewaysDistance = Infinity;
 
-  // Measure every domino ahead and inside the 45° cone, keeping the closest.
+  // With followAxesWithin, how far the starting domino reaches to either side
+  // of the direction of travel: across x for Up/Down, across y for Left/Right.
+  const spanBelow = followAxesWithin
+    ? sidewaysAxis === 0 ? followAxesWithin.left : followAxesWithin.down
+    : 0;
+  const spanAbove = followAxesWithin
+    ? sidewaysAxis === 0 ? followAxesWithin.right : followAxesWithin.up
+    : 0;
+
+  // Measure every domino ahead and inside the cone (or the span), keeping the
+  // closest.
   for (let i = 0; i < data.count; i++) {
     if (i === fromIndex) continue;
     const aheadDistance = (data.positions[3 * i + axis] - fromAlong) * sign;
     if (aheadDistance <= DIRECTION_EPSILON) continue;
-    const sidewaysDistance = Math.abs(data.positions[3 * i + sidewaysAxis] - fromSideways);
-    // Outside the cone: that domino belongs to one of the other arrows. One
-    // exactly on its edge, at 45°, is left out too, so it can never be picked
-    // by rounding alone (a circle of 8 has its dominoes at exactly 45° to each
-    // other).
-    if (sidewaysDistance >= aheadDistance - ON_DIAGONAL_TOLERANCE_MM) continue;
+    const sidewaysOffset = data.positions[3 * i + sidewaysAxis] - fromSideways;
+    const sidewaysDistance = Math.abs(sidewaysOffset);
+    if (followAxesWithin) {
+      // Outside the starting domino's span: not straight ahead. One exactly on
+      // the span's edge is left out, so a neighbor a whole domino off to the
+      // side, with no gap between, never counts.
+      const span = sidewaysOffset < 0 ? spanBelow : spanAbove;
+      if (sidewaysDistance >= span - CENTER_COMPARE_TOLERANCE_MM) continue;
+    } else {
+      // Outside the cone: that domino belongs to one of the other arrows. One
+      // exactly on its edge, at 45°, is left out too, so it can never be picked
+      // by rounding alone (a circle of 8 has its dominoes at exactly 45° to each
+      // other).
+      if (sidewaysDistance >= aheadDistance - ON_DIAGONAL_TOLERANCE_MM) continue;
+    }
 
     const distance = Math.hypot(aheadDistance, sidewaysDistance);
     // An equal distance goes to the one more nearly straight ahead.

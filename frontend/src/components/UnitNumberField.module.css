@@ -5,6 +5,7 @@
   min-width: 0;
 }
 
+/* NumberField's `narrow` box (PropertyFields.module.css's .narrowInput) matches this width. */
 .input {
   width: 70px;
   padding: 8px 20px 8px 10px;

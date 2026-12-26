@@ -14,15 +14,16 @@ import type { CsvPlanOptions } from "./object-model";
 export default function CsvPlanEditor({ model }: BuildPlanOptionsProps<CsvPlanOptions>) {
   return (
     <div className={styles.summary}>
-      {/* A grid reads like the element seen from above. An element that isn't
-          a grid (a circle field) says how its own rows and columns run. */}
-      {model.nonGrid ? (
+      {/* A grid reads like the element seen from above. An element numbered
+          some other way (a circle field, a heck wall) says how its own rows and
+          columns run. */}
+      {model.numberingExplanation ? (
         <>
           <div>
             A grid of <strong>{model.rows}</strong> {model.rowNamePlural.toLowerCase()} &times;{" "}
             <strong>{model.cols}</strong> columns
           </div>
-          <div>{model.nonGrid.numberingExplanation}</div>
+          <div>{model.numberingExplanation}</div>
         </>
       ) : (
         <div>

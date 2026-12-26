@@ -2,20 +2,24 @@ import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
-import type { Position } from "../../types";
 import type { DominoSize } from "../../form-factors/base";
 import { DEFAULT_FORM_FACTOR_ID, getFormFactorSize } from "../../form-factors/registry";
 import type { DDObjectId } from "../object-types/base";
-import { getDominoSize } from "../object-types/registry";
+import { getDominoSize, getDominoSurface } from "../object-types/registry";
 import { useDominoDataStore } from "./store";
 import { useDominoSelectionStore } from "./selectionStore";
 import { useColorLookupStore } from "../../domino-inventory/colorLookupStore";
 import {
   DEFAULT_DOMINO_COLOR,
+  ORIENTATION,
   isHiddenColorId,
+  orientedDominoSize,
   withoutHiddenColorId,
+  type DominoOrientation,
 } from "./object-model";
 import { resolveDominoExpansion } from "./expansion";
+import { surfaceTransform } from "./surfaceTransform";
+import { addFillDepthPush } from "./fillDepthPush";
 import { resolveUnpaintedTopZ } from "../domino-coloring/image-map/underlay";
 import { useStore } from "../../store";
 
@@ -83,8 +87,8 @@ const OUTLINE_COLOR = new THREE.Color().setHex(0x606060, THREE.SRGBColorSpace);
 const SELECTED_OUTLINE_COLOR = new THREE.Color().setHex(0xffffff, THREE.SRGBColorSpace);
 
 // A single line material shared by every field's outline, patched to place each
-// instance from its aOffset/aScale/aDirection attributes (three has no
-// instanced-line transform of its own) and to color it per-instance via
+// instance from its aOffset/aScale/aOrientation/aDirection attributes (three has
+// no instanced-line transform of its own) and to color it per-instance via
 // aOutlineColor —
 // domino coloring mode outlines a selected domino in SELECTED_OUTLINE_COLOR,
 // everything else stays OUTLINE_COLOR (see DominoModeller's copy effect).
@@ -101,20 +105,30 @@ outlineMaterial.onBeforeCompile = (shader) => {
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nattribute vec3 aOffset;\nattribute vec3 aScale;\nattribute vec2 aDirection;\nattribute vec3 aOutlineColor;\nvarying vec3 vOutlineColor;",
+      "#include <common>\nattribute vec3 aOffset;\nattribute vec3 aScale;\nattribute float aOrientation;\nattribute vec2 aDirection;\nattribute vec3 aOutlineColor;\nvarying vec3 vOutlineColor;",
     )
     // Replaces the stock `vec3 transformed = vec3( position );`. Each corner of
-    // the one-domino outline is scaled, then turned about the vertical axis to
-    // face the domino's direction (a unit vector, so its x and y are the cosine
-    // and sine of the turn), then moved to the domino's place.
+    // the one-domino outline is scaled, then laid the way the domino sits, then
+    // turned about the surface's perpendicular to face the domino's direction (a
+    // unit vector, so its x and y are the cosine and sine of the turn), then
+    // moved to the domino's place.
+    //
+    // "Laid the way it sits" swaps the box's axes round. The box is built
+    // thickness by width by length along its x, y and z, which is a standing
+    // domino: thickness along its direction, width across, length up. GLSL's
+    // `.xzy` reads a vector's parts in that order, so `scaled.xzy` puts the
+    // length across and the width up, which is SIDEWAYS; `scaled.zyx` puts the
+    // length along and the thickness up, which is FLAT. These must match
+    // BOX_AXIS_ROLES below.
     .replace(
       "#include <begin_vertex>",
       [
         "vec3 scaled = position * aScale;",
+        "vec3 laid = aOrientation < 0.5 ? scaled : (aOrientation < 1.5 ? scaled.xzy : scaled.zyx);",
         "vec3 transformed = vec3(",
-        "  aDirection.x * scaled.x - aDirection.y * scaled.y,",
-        "  aDirection.y * scaled.x + aDirection.x * scaled.y,",
-        "  scaled.z) + aOffset;",
+        "  aDirection.x * laid.x - aDirection.y * laid.y,",
+        "  aDirection.y * laid.x + aDirection.x * laid.y,",
+        "  laid.z) + aOffset;",
         "vOutlineColor = aOutlineColor;",
       ].join("\n"),
     );
@@ -148,14 +162,13 @@ outlineMaterial.onBeforeCompile = (shader) => {
 //     blending and render-order sorting for nothing, visibility here being
 //     all-or-nothing. That is the route a partly see-through ghost would need.
 //
-// polygonOffset pushes the fill away from the camera so the outline wins every
-// depth tie against it — see the outline's own note about coincident edges.
-const dominoFillMaterial = new THREE.MeshBasicMaterial({
-  polygonOffset: true,
-  polygonOffsetFactor: 1,
-  polygonOffsetUnits: 1,
-});
+// The fill is also pushed a little away from the camera before the depth test,
+// so the outline wins every tie against the faces it lies on, at any angle,
+// without the push ever carrying a face behind something really in front of
+// it — see fillDepthPush.ts, and dominoes/CLAUDE.md on coincident edges.
+const dominoFillMaterial = new THREE.MeshBasicMaterial();
 dominoFillMaterial.onBeforeCompile = (shader) => {
+  addFillDepthPush(shader);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -180,6 +193,97 @@ const scratchColor = new THREE.Color();
 // its outline segments to zero length, i.e. draws nothing.
 const NO_OUTLINE_SCALE = { x: 0, y: 0, z: 0 };
 
+// The three directions a domino is measured in as it sits on its surface:
+// along its direction, across it, and up off the surface (see
+// dominoes/object-model.ts's orientedDominoSize).
+const ALONG = 0;
+const ACROSS = 1;
+const UP = 2;
+type DominoAxis = typeof ALONG | typeof ACROSS | typeof UP;
+
+/**
+ * For each orientation, which of those three directions each axis of the box
+ * geometry ends up pointing in. The box is built thickness by width by length
+ * along its own x, y and z (buildFillGeometry and dominoEdgesFor), which is a
+ * standing domino. Must match the outline shader's `.xzy` and `.zyx` above.
+ */
+const BOX_AXIS_ROLES: Record<DominoOrientation, readonly [DominoAxis, DominoAxis, DominoAxis]> = {
+  [ORIENTATION.STANDING]: [ALONG, ACROSS, UP],
+  // Thickness along, width up, length across.
+  [ORIENTATION.SIDEWAYS]: [ALONG, UP, ACROSS],
+  // Thickness up, width across, length along.
+  [ORIENTATION.FLAT]: [UP, ACROSS, ALONG],
+};
+
+/**
+ * Which way along its direction each box axis points: 1, or −1 for backwards.
+ *
+ * Swapping two of a box's axes, as SIDEWAYS and FLAT do, doesn't turn the box:
+ * it mirrors it, as a reflection would. A mirrored box is inside out. Each of
+ * its triangles has a front side, the one its corners go round
+ * counter-clockwise on, and three.js skips drawing the back side of a triangle
+ * (it can't be seen on a closed box, so drawing it is wasted work). Inside out,
+ * the front sides face inward, so the box shows its far faces through its near
+ * ones. Pointing one swapped axis backwards mirrors the box a second time,
+ * which puts it right side out. The box is the same either way round about its
+ * center, so its shape doesn't change. Only the filled box needs this: a line
+ * has no front or back.
+ */
+const BOX_AXIS_SIGNS: Record<DominoOrientation, readonly [1 | -1, 1 | -1, 1 | -1]> = {
+  [ORIENTATION.STANDING]: [1, 1, 1],
+  [ORIENTATION.SIDEWAYS]: [1, 1, -1],
+  [ORIENTATION.FLAT]: [1, 1, -1],
+};
+
+/**
+ * The three orientations, in the order of their values, so a list built by
+ * mapping over this one can be indexed by a domino's orientation.
+ */
+const ORIENTATIONS: readonly DominoOrientation[] = [
+  ORIENTATION.STANDING,
+  ORIENTATION.SIDEWAYS,
+  ORIENTATION.FLAT,
+];
+
+// The instance matrix's three columns, three numbers each, written by
+// writeRoleColumn and copied into scratchMatrix straight away. Like
+// scratchMatrix, it is scratch paper reused for every domino, so the copy loop
+// makes no new objects for the garbage collector to clear up.
+const scratchColumns = new Float64Array(9);
+// How much each of the box's three axes is stretched, for the outline's aScale.
+const boxAxisScales = new Float64Array(3);
+
+/**
+ * Writes one column of a domino's instance matrix into scratchColumns. Each of
+ * the first three columns of a 4×4 matrix says where one of the box's own axes
+ * ends up: this one is box axis `boxAxis`, pointing in direction `role` once
+ * laid, stretched by `scale`. Along is the domino's direction, across is a
+ * quarter-turn counter-clockwise from it, and up is straight out of the
+ * surface.
+ */
+function writeRoleColumn(
+  role: DominoAxis,
+  scale: number,
+  directionX: number,
+  directionY: number,
+  boxAxis: number,
+) {
+  const start = boxAxis * 3;
+  if (role === ALONG) {
+    scratchColumns[start] = directionX * scale;
+    scratchColumns[start + 1] = directionY * scale;
+    scratchColumns[start + 2] = 0;
+  } else if (role === ACROSS) {
+    scratchColumns[start] = -directionY * scale;
+    scratchColumns[start + 1] = directionX * scale;
+    scratchColumns[start + 2] = 0;
+  } else {
+    scratchColumns[start] = 0;
+    scratchColumns[start + 1] = 0;
+    scratchColumns[start + 2] = scale;
+  }
+}
+
 /**
  * An instanced copy of the domino outline sized for `capacity` dominoes. Clones
  * the base edge positions (cheap; avoids sharing a GPU buffer that one field's
@@ -200,6 +304,10 @@ function buildOutlineGeometry(capacity: number, size: DominoSize) {
   g.setAttribute("position", dominoEdgesFor(size).getAttribute("position").clone());
   g.setAttribute("aOffset", new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
   g.setAttribute("aScale", new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
+  g.setAttribute(
+    "aOrientation",
+    new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1),
+  );
   g.setAttribute(
     "aDirection",
     new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2),
@@ -227,18 +335,14 @@ function buildFillGeometry(capacity: number, size: DominoSize) {
 }
 
 /**
- * Draws the dominoes stored under `ddObjectId`, positioned at the parent
- * element's `position`. Subscribes to the store's version counter (the buffers
- * mutate in place, so the version — not the buffer reference — is the change
- * signal) and re-copies the columns across whenever it bumps.
+ * Draws the dominoes stored under `ddObjectId`, on the parent element's domino
+ * surface (the registry's getDominoSurface: the build plane at the corner of
+ * its bounds() for a field, the tilted face of the board for a heck wall).
+ * Subscribes to the store's version counter (the buffers mutate in place, so
+ * the version — not the buffer reference — is the change signal) and re-copies
+ * the columns across whenever it bumps.
  */
-export function DominoModeller({
-  ddObjectId,
-  position,
-}: {
-  ddObjectId: DDObjectId;
-  position: Position;
-}) {
+export function DominoModeller({ ddObjectId }: { ddObjectId: DDObjectId }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const invalidate = useThree((s) => s.invalidate);
 
@@ -281,6 +385,14 @@ export function DominoModeller({
   const fillGeometry = useMemo(() => buildFillGeometry(capacity, size), [capacity, size]);
   useEffect(() => () => fillGeometry.dispose(), [fillGeometry]);
 
+  // Where the surface the dominoes lie on is, and which way it faces, as the
+  // position and turn of the <group> every domino is drawn inside, so each
+  // domino is placed in the surface's own coordinates (see surfaceTransform).
+  const surfacePlacement = useMemo(() => {
+    const surface = ddObject ? getDominoSurface(ddObject) : undefined;
+    return surface ? surfaceTransform(surface) : null;
+  }, [ddObject]);
+
   // Copy the SoA columns into the filled mesh's instance buffers and the
   // outline's per-instance attributes. Neither reads DominoData at draw time:
   // the InstancedMesh owns instanceMatrix/instanceColor and the outline owns
@@ -298,32 +410,60 @@ export function DominoModeller({
     const aOffset = outlineGeometry.getAttribute("aOffset") as THREE.InstancedBufferAttribute;
     const aScale = outlineGeometry.getAttribute("aScale") as THREE.InstancedBufferAttribute;
     const aDirection = outlineGeometry.getAttribute("aDirection") as THREE.InstancedBufferAttribute;
+    const aOrientation = outlineGeometry.getAttribute(
+      "aOrientation",
+    ) as THREE.InstancedBufferAttribute;
     const aOutlineColor = outlineGeometry.getAttribute(
       "aOutlineColor",
     ) as THREE.InstancedBufferAttribute;
     const aVisible = fillGeometry.getAttribute("aVisible") as THREE.InstancedBufferAttribute;
 
     // Uniform across the whole element, so resolved once rather than per domino.
+    // Its x, y and z are along, across and up off the surface, whatever way
+    // the dominoes lie (see dominoes/expansion.ts).
     const e = resolveDominoExpansion(ddObjectId);
-    const sx = (size.thickness + e.x0 + e.x1) / size.thickness;
-    const sy = (size.width + e.y0 + e.y1) / size.width;
-    const sz = (size.length + e.z0 + e.z1) / size.length;
     // Both geometries are centered on their origin, so growing by different
     // amounts on opposite faces is a scale plus a shift of the center. The
-    // shift is in the domino's own terms (along its thickness, across its
-    // width), so it is turned with each domino below.
+    // shift is in the domino's own terms (along its direction, across it), so
+    // it is turned with each domino below.
     const shiftAlong = (e.x1 - e.x0) / 2;
     const shiftAcross = (e.y1 - e.y0) / 2;
 
     // Non-null while a picture is being shown *behind* the dominoes, in which
     // case the ones with no colour yet are drawn short enough to disappear
     // behind it — see image-map/underlay.ts, which is the only thing about
-    // images this shared drawing half knows.
+    // images this shared drawing half knows. It is a height off the surface.
     const unpaintedTopZ = resolveUnpaintedTopZ(ddObjectId);
-    const unpaintedScaleZ = unpaintedTopZ === null ? 0 : unpaintedTopZ / size.length;
+
+    // What each orientation needs, worked out once for the whole element
+    // rather than per domino, and kept in a list indexed by the orientation's
+    // value (ORIENTATIONS is in that order).
+    const drawingByOrientation = ORIENTATIONS.map((orientation) => {
+      const orientedSize = orientedDominoSize(size, orientation);
+      // How much Expand stretches the box in each of the three directions,
+      // indexed by ALONG, ACROSS and UP.
+      const scaleByDirection: [number, number, number] = [
+        (orientedSize.along + e.x0 + e.x1) / orientedSize.along,
+        (orientedSize.across + e.y0 + e.y1) / orientedSize.across,
+        (orientedSize.up + e.z0 + e.z1) / orientedSize.up,
+      ];
+      return {
+        boxAxisRoles: BOX_AXIS_ROLES[orientation],
+        boxAxisSigns: BOX_AXIS_SIGNS[orientation],
+        scaleByDirection,
+        // The center lifted so the domino's underside sits on the surface:
+        // half the *grown* height, less whatever the element grew downward, or
+        // an expanded domino sinks into the surface.
+        centerLift: (orientedSize.up + e.z1 - e.z0) / 2,
+        // The up-scale that brings an unpainted domino's top down to
+        // unpaintedTopZ.
+        unpaintedScaleUp: unpaintedTopZ === null ? 0 : unpaintedTopZ / orientedSize.up,
+      };
+    });
 
     for (let i = 0; i < d.count; i++) {
-      // Which way the domino faces: a unit vector along its thickness, so it
+      const drawing = drawingByOrientation[d.orientations[i]] ?? drawingByOrientation[0];
+      // Which way the domino faces: a unit vector along its direction, so it
       // is the cosine and sine of its turn. (1, 0) for a domino not turned.
       const directionX = d.directions[2 * i];
       const directionY = d.directions[2 * i + 1];
@@ -331,11 +471,7 @@ export function DominoModeller({
       // (a quarter-turn counter-clockwise from it, (-directionY, directionX)).
       const x = d.positions[3 * i] + directionX * shiftAlong - directionY * shiftAcross;
       const y = d.positions[3 * i + 1] + directionY * shiftAlong + directionX * shiftAcross;
-      // STANDING this version, so turned only about the vertical axis — and the
-      // center lifted so the base sits on the build plane at z = 0. Half the
-      // *grown* length, less whatever the element grew downward, or an expanded
-      // domino sinks through the plane.
-      const z = d.positions[3 * i + 2] + (size.length + e.z1 - e.z0) / 2;
+      const z = d.positions[3 * i + 2] + drawing.centerLift;
 
       // White outline for a domino the user selected *or* one under a paint
       // brush's nib right now. The two are separate sets and mean different
@@ -350,24 +486,33 @@ export function DominoModeller({
       // masking: a hidden domino's value is at least HIDDEN_COLOR_FLAG, so it
       // can never equal 0 (see CLAUDE.md on the flag).
       const squashed = unpaintedTopZ !== null && colorId === 0;
-      // Only the height changes. The camera is orthographic and top-down, so a
-      // squashed domino covers exactly the same pixels — all that moves is where
-      // it sits relative to the picture.
-      const dominoScaleZ = squashed ? unpaintedScaleZ : sz;
-      const dominocenterZ = squashed ? unpaintedTopZ! / 2 : z;
+      // Only the height off the surface changes. Seen face-on, a squashed
+      // domino covers exactly the same pixels — all that moves is where it
+      // sits relative to the picture.
+      const scaleUp = squashed ? drawing.unpaintedScaleUp : drawing.scaleByDirection[UP];
+      const centerUp = squashed ? unpaintedTopZ! / 2 : z;
 
-      // The instance's matrix scales the one-domino box, turns it about the
-      // vertical axis to face its direction, and moves it into place, all in
-      // one. Written out directly (Matrix4.set takes it row by row) rather
-      // than built from three make* calls, each of which would reset the
-      // matrix; the turn's cosine and sine are just the direction's x and y.
-      // Note the matrix is written at full size even when hidden: it's what
-      // the raycaster reads, so collapsing it would make the domino
+      // The instance's matrix scales the one-domino box, lays it the way the
+      // domino sits, turns it about the surface's perpendicular to face its
+      // direction, and moves it into place, all in one. Each of the box's three
+      // axes becomes one column of the matrix: the direction that axis now
+      // points in (BOX_AXIS_ROLES), times how much it is stretched. Written
+      // into scratchColumns, then out row by row (Matrix4.set takes it that
+      // way). Note the matrix is written at full size even when hidden: it's
+      // what the raycaster reads, so collapsing it would make the domino
       // unclickable (see dominoFillMaterial).
+      for (let boxAxis = 0; boxAxis < 3; boxAxis++) {
+        const role = drawing.boxAxisRoles[boxAxis];
+        const scale = role === UP ? scaleUp : drawing.scaleByDirection[role];
+        // Backwards where BOX_AXIS_SIGNS says, so the box isn't inside out.
+        writeRoleColumn(role, scale * drawing.boxAxisSigns[boxAxis], directionX, directionY, boxAxis);
+        // The outline is lines, which have no inside, so its scale stays as is.
+        boxAxisScales[boxAxis] = scale;
+      }
       scratchMatrix.set(
-        directionX * sx, -directionY * sy, 0, x,
-        directionY * sx, directionX * sy, 0, y,
-        0, 0, dominoScaleZ, dominocenterZ,
+        scratchColumns[0], scratchColumns[3], scratchColumns[6], x,
+        scratchColumns[1], scratchColumns[4], scratchColumns[7], y,
+        scratchColumns[2], scratchColumns[5], scratchColumns[8], centerUp,
         0, 0, 0, 1,
       );
       mesh.setMatrixAt(i, scratchMatrix);
@@ -376,10 +521,14 @@ export function DominoModeller({
       // A hidden domino keeps its outline only while highlighted — that white box
       // over nothing is the sole way to see what you're about to unhide, and it
       // is equally the warning that a brush passing over is about to unhide and
-      // paint it.
-      const outlineScale =
-        isHidden && !isHighlighted ? NO_OUTLINE_SCALE : { x: sx, y: sy, z: dominoScaleZ };
-      aScale.setXYZ(i, outlineScale.x, outlineScale.y, outlineScale.z);
+      // paint it. The outline's scale is per axis of the box, before the shader
+      // lays it by aOrientation.
+      if (isHidden && !isHighlighted) {
+        aScale.setXYZ(i, NO_OUTLINE_SCALE.x, NO_OUTLINE_SCALE.y, NO_OUTLINE_SCALE.z);
+      } else {
+        aScale.setXYZ(i, boxAxisScales[0], boxAxisScales[1], boxAxisScales[2]);
+      }
+      aOrientation.setX(i, d.orientations[i]);
       aDirection.setXY(i, directionX, directionY);
       // The outline alone takes the bias; the fill stays put, so a highlighted
       // domino is never drawn at a different height than its neighbours. A hover
@@ -389,7 +538,7 @@ export function DominoModeller({
         i,
         x,
         y,
-        isHighlighted ? dominocenterZ + SELECTED_OUTLINE_Z_BIAS : dominocenterZ,
+        isHighlighted ? centerUp + SELECTED_OUTLINE_Z_BIAS : centerUp,
       );
       // colorIds[i] is a live reference into the inventory (0 = unpainted);
       // rgbById[...] is undefined for both the sentinel and a since-deleted
@@ -425,6 +574,7 @@ export function DominoModeller({
     aOffset.needsUpdate = true;
     aScale.needsUpdate = true;
     aDirection.needsUpdate = true;
+    aOrientation.needsUpdate = true;
     aOutlineColor.needsUpdate = true;
     aVisible.needsUpdate = true;
     outlineGeometry.instanceCount = d.count;
@@ -453,10 +603,10 @@ export function DominoModeller({
     imageMap,
   ]);
 
-  if (capacity === 0) return null;
+  if (capacity === 0 || !surfacePlacement) return null;
 
   return (
-    <group position={[position.x, position.y, 0]}>
+    <group position={surfacePlacement.position} quaternion={surfacePlacement.turn}>
       {/* An InstancedMesh's count is fixed at construction, so a resized field
           needs a fresh one — hence keying on capacity. */}
       <instancedMesh

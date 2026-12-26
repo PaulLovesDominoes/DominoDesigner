@@ -1,8 +1,7 @@
-import { getDDObjectBounds } from "../../object-types/registry";
 import type { DDObject } from "../../object-types/registry";
 import type { DominoData } from "../../dominoes/object-model";
 import { dominoFootprintHalfExtents } from "../../dominoes/footprint";
-import { imageOriginFor, imageWorldRect, type DominoImageMap } from "./object-model";
+import { imageOriginFor, imageSurfaceRect, type DominoImageMap } from "./object-model";
 import { footprintBounds, footprintTouchesRect } from "../../../utils/orientedRect";
 
 /**
@@ -51,11 +50,10 @@ export function makeDominoUnderImageTest(
   image: DominoImageMap,
   data: DominoData,
 ): ((flatIndex: number) => boolean) | undefined {
-  const bounds = getDDObjectBounds(ddObject);
   const origin = imageOriginFor(ddObject);
-  if (!bounds || !origin) return undefined;
+  if (!origin) return undefined;
 
-  const rect = imageWorldRect(image, origin);
+  const rect = imageSurfaceRect(image, origin);
   if (rect.width <= 0 || rect.height <= 0) return undefined;
 
   const half = dominoFootprintHalfExtents(ddObject);
@@ -68,11 +66,10 @@ export function makeDominoUnderImageTest(
 
   return (flatIndex: number) => {
     if (flatIndex >= data.count) return false;
-    // DominoData positions are relative to the element's position, which
-    // bounds.x/y is — so this puts the domino's center on the build plane, the
-    // same space the picture's rectangle is in.
-    const centerX = bounds.x + data.positions[3 * flatIndex];
-    const centerY = bounds.y + data.positions[3 * flatIndex + 1];
+    // DominoData positions are in the element's surface coordinates, the same
+    // space the picture's rectangle is in, so they compare directly.
+    const centerX = data.positions[3 * flatIndex];
+    const centerY = data.positions[3 * flatIndex + 1];
     const directionX = data.directions[2 * flatIndex];
     const directionY = data.directions[2 * flatIndex + 1];
 

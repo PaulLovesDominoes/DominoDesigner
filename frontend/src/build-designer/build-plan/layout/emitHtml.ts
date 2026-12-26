@@ -51,7 +51,7 @@ function pageSvg(
   cells: Array<PlanDomino | undefined>,
 ): string {
   const { scale, numberFontMm } = plan.capacity;
-  const { colStartMm, rowStartMm } = plan.tracks;
+  const { colStartMm, rowStartMm, rowEndMm } = plan.tracks;
   const widthMm = page.windowWidthMm * scale;
   const heightMm = page.windowHeightMm * scale;
 
@@ -130,8 +130,12 @@ function pageSvg(
 
   // Division rules *inside* this page. Counted from the whole plan's origin, so
   // the thick rules land on the same numbers the page header prints.
+  //
+  // Staggered columns get none: a rule at a column's start would run through
+  // the middle of a domino in every other row.
+  const { staggeredColumns, rowsCountUp } = plan.model;
   const rules: string[] = [];
-  for (let col = page.colStart + 1; col < page.colEnd; col++) {
+  for (let col = page.colStart + 1; col < page.colEnd && !staggeredColumns; col++) {
     const width = ruleWidth(col, plan.options.majorCols, plan.options.minorCols);
     if (!width) continue;
     const x = (colStartMm[col] - page.originXMm) * scale;
@@ -142,7 +146,11 @@ function pageSvg(
   for (let row = page.rowStart + 1; row < page.rowEnd; row++) {
     const width = ruleWidth(row, plan.options.majorRows, plan.options.minorRows);
     if (!width) continue;
-    const y = (rowStartMm[row] - page.originYMm) * scale;
+    // The rule goes between this row and the one numbered before it: along this
+    // row's top edge when the rows run down the page, and along its bottom
+    // edge when they count up from the bottom.
+    const boundaryMm = rowsCountUp ? rowEndMm[row] : rowStartMm[row];
+    const y = (boundaryMm - page.originYMm) * scale;
     rules.push(
       `<line x1="0" y1="${mm(y)}" x2="${mm(widthMm)}" y2="${mm(y)}" stroke-width="${width}"/>`,
     );
@@ -159,11 +167,14 @@ function pageSvg(
   const edge = (index: number, major: number, minor: number) =>
     Math.max(BORDER_RULE_MM, ruleWidth(index, major, minor));
 
+  // Staggered columns have no divisions, so their side edges are only the
+  // grid's outline. Rows that count up have their first row at the bottom of
+  // the page, so the bottom edge is the one before it.
   const { majorCols, minorCols, majorRows, minorRows } = plan.options;
-  const left = edge(page.colStart, majorCols, minorCols);
-  const right = edge(page.colEnd, majorCols, minorCols);
-  const top = edge(page.rowStart, majorRows, minorRows);
-  const bottom = edge(page.rowEnd, majorRows, minorRows);
+  const left = staggeredColumns ? BORDER_RULE_MM : edge(page.colStart, majorCols, minorCols);
+  const right = staggeredColumns ? BORDER_RULE_MM : edge(page.colEnd, majorCols, minorCols);
+  const top = edge(rowsCountUp ? page.rowEnd : page.rowStart, majorRows, minorRows);
+  const bottom = edge(rowsCountUp ? page.rowStart : page.rowEnd, majorRows, minorRows);
 
   rules.push(
     `<line x1="0" y1="0" x2="0" y2="${mm(heightMm)}" stroke-width="${left}"/>`,

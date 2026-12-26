@@ -24,12 +24,18 @@ export function encodeLayoutCsv(model: PlanModel): string {
   // say. PlanDomino.row/col are already 0-based with row 0 the top row and
   // col 0 the left one — model.ts does both flips — so this is just plus one.
   //
+  // An element whose rows count up (a heck wall) has row 0 at the bottom. Its
+  // grid is still written top row first, so it reads as a picture the right
+  // way up, and its row numbers count down the file to 1 on the last line.
+  //
   // The corner cell is empty: it heads the row numbers, and they have no name.
   const columnNumbers: string[] = [""];
   for (let col = 0; col < model.cols; col++) columnNumbers.push(String(col + 1));
   lines.push(csvRow(columnNumbers));
 
-  for (let row = 0; row < model.rows; row++) {
+  // Each line of the grid, top of the picture first.
+  for (let line = 0; line < model.rows; line++) {
+    const row = model.rowsCountUp ? model.rows - 1 - line : line;
     const base = row * model.cols;
     const cellsInRow: string[] = [String(row + 1)];
     for (let col = 0; col < model.cols; col++) {
@@ -66,8 +72,9 @@ export function encodeLayoutCsv(model: PlanModel): string {
   }
   // A circle field's rows are its circles, so they are counted in its own word.
   lines.push(csvRow([`${model.rows} ${model.rowNamePlural.toLowerCase()} × ${model.cols} columns`]));
-  // And since its grid isn't a picture of it, the file says how to read it.
-  if (model.nonGrid) lines.push(csvRow([model.nonGrid.numberingExplanation]));
+  // And where its grid isn't simply numbered from the upper left (a circle
+  // field's isn't even a picture of it), the file says how to read it.
+  if (model.numberingExplanation) lines.push(csvRow([model.numberingExplanation]));
 
   return UTF8_BOM + lines.join(LINE_END) + LINE_END;
 }

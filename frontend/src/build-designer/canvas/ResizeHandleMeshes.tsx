@@ -11,6 +11,8 @@ export const HANDLE_SCREEN_PIXELS = 10;
 interface ResizeHandleMeshesProps {
   /** The rectangle whose corners and edges get a handle, in the coordinates of the enclosing scene node. */
   bounds: Bounds;
+  /** Which handles to draw; all eight when left out. */
+  handles?: readonly ResizeHandleId[];
   /** Height above the build plane; only orders these against the caller's other overlay pieces. */
   z: number;
   /**
@@ -53,6 +55,7 @@ interface ResizeHandleMeshesProps {
  */
 export default function ResizeHandleMeshes({
   bounds,
+  handles = RESIZE_HANDLES,
   z,
   renderOrder,
   color,
@@ -60,7 +63,7 @@ export default function ResizeHandleMeshes({
   onHoverCursor,
 }: ResizeHandleMeshesProps) {
   const camera = useThree((s) => s.camera);
-  // One mesh per handle, in RESIZE_HANDLES order, so the frame callback can
+  // One mesh per handle drawn, in `handles` order, so the frame callback can
   // resize them without a React render.
   const handleMeshes = useRef<(Mesh | null)[]>([]);
 
@@ -68,7 +71,9 @@ export default function ResizeHandleMeshes({
 
   useFrame(() => {
     const size = handleWorldSize();
-    // Rescale every handle to the current zoom.
+    // Rescale every handle drawn to the current zoom. The list can be longer
+    // than `handles` after a switch to an element with fewer; those slots
+    // hold null, since React calls a removed mesh's ref with null.
     for (const mesh of handleMeshes.current) mesh?.scale.set(size, size, 1);
   });
 
@@ -77,8 +82,8 @@ export default function ResizeHandleMeshes({
 
   return (
     <>
-      {/* One square per corner and edge. */}
-      {RESIZE_HANDLES.map((handleId, handleIndex) => {
+      {/* One square per corner and edge asked for. */}
+      {handles.map((handleId, handleIndex) => {
         const [handleX, handleY] = handlePos(bounds, handleId);
         return (
           <mesh

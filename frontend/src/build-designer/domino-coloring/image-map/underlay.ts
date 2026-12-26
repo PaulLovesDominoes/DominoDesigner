@@ -1,7 +1,6 @@
 import { useStore } from "../../../store";
 import type { DDObjectId } from "../../object-types/base";
-import { getDominoSize } from "../../object-types/registry";
-import { unpaintedTopZ } from "./object-model";
+import { dominoHeightOffSurface, unpaintedTopZ } from "./object-model";
 
 /**
  * How tall an unpainted domino should currently be drawn.
@@ -11,9 +10,11 @@ import { unpaintedTopZ } from "./object-model";
  * every domino is exactly the same height, so no single height for the picture
  * does both. Squashing the unpainted ones makes room.
  *
- * It costs nothing visually: the camera is orthographic and looks straight down,
- * so a shorter domino covers exactly the same pixels. All that changes is which
- * of them ends up in front of the picture.
+ * It costs nothing visually: the camera is orthographic and looks straight at
+ * the dominoes' surface, so a shorter domino covers exactly the same pixels. All
+ * that changes is which of them ends up in front of the picture. "Tall" here is
+ * how far a domino reaches out of its surface, which is its thickness for a
+ * heck wall's flat dominoes.
  *
  * Read by dominoes/modeller.tsx, which is the shared drawing half for every
  * element type — hence a plain id in and a number out, with nothing about images
@@ -38,5 +39,5 @@ export function resolveUnpaintedTopZ(ddObjectId: DDObjectId): number | null {
   if (!image || !image.visible || image.layer !== "below") return null;
   const ddObject = s.ddObjects[ddObjectId];
   if (!ddObject) return null;
-  return unpaintedTopZ(getDominoSize(ddObject).length);
+  return unpaintedTopZ(dominoHeightOffSurface(ddObject));
 }

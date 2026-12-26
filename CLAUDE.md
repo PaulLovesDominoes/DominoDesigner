@@ -130,13 +130,15 @@ These are load-bearing for correctness and are easy to get backwards:
 - The build plane lies in **XY** at **z = 0**; its origin (0,0) is the **lower-left corner**,
   extending in +X/+Y.
 - Vertical objects (e.g. towers) grow **up into +Z**.
-- A `FieldElement`'s `position.y` is the build-plane Y coordinate; note it correlates to
-  **-Z in three.js** screen terms, per the original design brief.
 - A `FieldElement`'s `position`/`width`/`height` is its **boundary rectangle**, not the
   bounding box of its dominoes. The dominoes are laid out from `anchorX`/`anchorY` instead, so
   the two can legitimately differ by up to one pitch — see *The field's anchor model*.
 - Dominoes are set up **standing**, so a domino's length runs vertically (+Z) and it presents
   only its narrow footprint when viewed from above.
+- **An element's dominoes are laid out on its domino surface**, which is the build plane unless
+  the type says otherwise (a heck wall's is its tilted board). Positions, orientation (standing,
+  sideways or flat) and coloring all work in that surface's own coordinates, so a type that stands
+  off the plane needs no special case downstream. See `build-designer/dominoes/CLAUDE.md`.
 - A domino can be **turned on the plane** (a circle field's are), so its footprint is not
   necessarily square to the axes. Its turn is a direction, not an angle; see
   `build-designer/dominoes/CLAUDE.md`, and measure footprints through `utils/orientedRect.ts`.

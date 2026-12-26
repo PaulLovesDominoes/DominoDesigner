@@ -25,6 +25,19 @@ export const UNIT_STEP: Record<LengthUnit, number> = {
   in: 6,
 };
 
+/**
+ * A finer stepper increment for short lengths, such as a heck wall's gap to the
+ * floor or its trigger board height, where UNIT_STEP jumps too far. Each must
+ * be a whole number of UNIT_PRECISION's decimal places, or stepping would
+ * round off the grid; that is why the feet step can't be exactly an inch.
+ */
+export const FINE_UNIT_STEP: Record<LengthUnit, number> = {
+  mm: 10,
+  ft: 0.1,
+  m: 0.01,
+  in: 1,
+};
+
 /** Decimal places a display value is rounded to, per unit. */
 const UNIT_PRECISION: Record<LengthUnit, number> = {
   mm: 0,
@@ -42,9 +55,13 @@ export const fromMm = (mm: number, unit: LengthUnit) => mm / MM_PER_UNIT[unit];
  * ever applied when reformatting for the user (e.g. after a unit switch or an
  * arrow-key step) — never applied to the canonical stored millimetre value,
  * and never to freely-typed input.
+ *
+ * `minDecimals` asks for more places than the unit's usual precision where a
+ * caller needs them (a heck wall's lengths, measured to the quarter inch); a
+ * unit already showing that many or more is unchanged.
  */
-export const roundDisplay = (value: number, unit: LengthUnit) => {
-  const factor = 10 ** UNIT_PRECISION[unit];
+export const roundDisplay = (value: number, unit: LengthUnit, minDecimals = 0) => {
+  const factor = 10 ** Math.max(UNIT_PRECISION[unit], minDecimals);
   return Math.round(value * factor) / factor;
 };
 
@@ -125,7 +142,8 @@ export const roundMmToDisplayToMm =(value: number, unit: LengthUnit) => {
 }
 
 /**
- * Snap to the next/previous multiple of UNIT_STEP[unit] from `value`,
+ * Snap to the next/previous multiple of `steps[unit]` (UNIT_STEP unless the
+ * caller passes FINE_UNIT_STEP) from `value`,
  * matching native <input type=number step> semantics: floor-then-+1 going
  * up, ceil-then--1 going down. That means an off-grid value (e.g. 1.52 with a
  * 0.1 step) always lands on the nearest grid line in the direction of travel
@@ -135,8 +153,13 @@ export const roundMmToDisplayToMm =(value: number, unit: LengthUnit) => {
  */
 const STEP_EPSILON = 1e-9;
 
-export const stepValue = (value: number, unit: LengthUnit, direction: 1 | -1) => {
-  const step = UNIT_STEP[unit];
+export const stepValue = (
+  value: number,
+  unit: LengthUnit,
+  direction: 1 | -1,
+  steps: Record<LengthUnit, number> = UNIT_STEP,
+) => {
+  const step = steps[unit];
   const ratio = value / step;
   const index =
     direction === 1

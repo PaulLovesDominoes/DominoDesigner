@@ -3,6 +3,7 @@ import { create } from "zustand";
 import type { CameraApi, CameraShift, ScreenId, ToolId } from "./types";
 import { DEFAULT_FORM_FACTOR_ID, type FormFactorId } from "./form-factors/registry";
 import {
+  dominoesLieOnBuildPlane,
   getDDObjectBounds,
   isDominoColorable,
   type DDObject,
@@ -320,12 +321,16 @@ export const useStore = create<AppState>()((set, get, api) => ({
       // redo stack anyway; this only brings that forward.
       redoStack: [],
     });
-    // Fit the field to the canvas: a mode whose whole purpose is per-domino
-    // work is unusable at build-plane zoom. Imperative, so it sits outside the
-    // set() rather than in an updater. Optional-chained because CameraRig
-    // registers the api from inside the <Canvas> — a call before that mounts is
-    // a harmless no-op.
-    s.cameraApi?.frameDDObject(id);
+    // Fit the element's dominoes to the canvas, looking straight at the surface
+    // they lie on: a mode whose whole purpose is per-domino work is unusable at
+    // build-plane zoom. Imperative, so it sits outside the set() rather than in
+    // an updater. Optional-chained because CameraRig registers the api from
+    // inside the <Canvas> — a call before that mounts is a harmless no-op. The
+    // view is remembered first, so that leaving can put it back if framing had
+    // to turn the camera (coloring is always done looking straight at the
+    // dominoes, which for a heck wall means facing it).
+    s.cameraApi?.rememberView();
+    s.cameraApi?.frameDominoSurface(id);
   },
   exitDominoColoring: () => {
     // Before the set, because it has to see dominoColoringId still set: a mapping
@@ -413,6 +418,9 @@ export const useStore = create<AppState>()((set, get, api) => ({
         fieldResizeSession: null,
       };
     });
+    // Back to a view the user had turned before coming in. Imperative, so
+    // outside the set(), like the framing in enterDominoColoring.
+    get().cameraApi?.restoreViewIfTurned();
   },
 
   fieldResizeSession: null,
@@ -421,8 +429,10 @@ export const useStore = create<AppState>()((set, get, api) => ({
     const id = s.dominoColoringId;
     if (!id || s.fieldResizeSession) return;
     const ddObject = s.ddObjects[id];
-    // Handles go round the element's footprint, so a type with none can't be resized.
-    if (!ddObject || !getDDObjectBounds(ddObject)) return;
+    // Handles go round the element's footprint, so a type with none can't be
+    // resized, and neither can one whose dominoes stand off the build plane
+    // (see dominoesLieOnBuildPlane).
+    if (!ddObject || !getDDObjectBounds(ddObject) || !dominoesLieOnBuildPlane(ddObject)) return;
 
     // A mapping run left going would go on writing into dominoes a resize is
     // about to renumber.

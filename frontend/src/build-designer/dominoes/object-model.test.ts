@@ -4,6 +4,7 @@ import { createDDObject } from "../object-types/registry";
 import { normalizeCircleField, type CircleFieldDDObject } from "../object-types/circleField/object-model";
 import { placeCircleFieldDominoes } from "../object-types/circleField/modeller";
 import { footprintBounds } from "../../utils/orientedRect";
+import { layoutHeckWall, type HeckWallLayout } from "../object-types/heckWall/layout";
 import { dominoFootprintHalfExtents } from "./footprint";
 import {
   generateDominoes,
@@ -37,10 +38,16 @@ describe("an arrow key on a field", () => {
         const i = row * columns + column;
         const at = (r: number, c: number) =>
           r >= 0 && r < rows && c >= 0 && c < columns ? r * columns + c : undefined;
-        expect(nearestInDirection(data, i, "+x")).toBe(at(row, column + 1));
-        expect(nearestInDirection(data, i, "-x")).toBe(at(row, column - 1));
-        expect(nearestInDirection(data, i, "+y")).toBe(at(row + 1, column));
-        expect(nearestInDirection(data, i, "-y")).toBe(at(row - 1, column));
+        // Both rules, since a field declares arrowKeysFollowAxes and the
+        // default must agree with it on a grid. The span is a standing pro
+        // domino's: its thickness along x, its width along y.
+        const standingProSpan = { left: 3.75, right: 3.75, down: 12, up: 12 };
+        for (const followAxesWithin of [undefined, standingProSpan]) {
+          expect(nearestInDirection(data, i, "+x", followAxesWithin)).toBe(at(row, column + 1));
+          expect(nearestInDirection(data, i, "-x", followAxesWithin)).toBe(at(row, column - 1));
+          expect(nearestInDirection(data, i, "+y", followAxesWithin)).toBe(at(row + 1, column));
+          expect(nearestInDirection(data, i, "-y", followAxesWithin)).toBe(at(row - 1, column));
+        }
       }
     }
   });
@@ -76,6 +83,115 @@ describe("an arrow key on a field", () => {
       }
     }
   });
+});
+
+describe("an arrow key on a heck wall", () => {
+  // Small walls in two sizes, with both row endings: the angle to the nearest
+  // domino in the next row depends on the domino's size, which is why a fixed
+  // cone can't keep a step in its row.
+  const walls = [
+    { name: "pro", length: 48, width: 24, thickness: 7.5 },
+    { name: "mini", length: 24, width: 12, thickness: 4 },
+  ].flatMap((size) =>
+    [false, true].map((oddRowEndSupport) => ({
+      name: `${size.name}, ${oddRowEndSupport ? "end support" : "no end support"}`,
+      // A flat domino's span: its length across the face, its width up it.
+      span: {
+        left: size.length / 2,
+        right: size.length / 2,
+        down: size.width / 2,
+        up: size.width / 2,
+      },
+      layout: layoutHeckWall({
+        dominoLength: size.length,
+        dominoWidth: size.width,
+        overlap: size.thickness,
+        boardWidth: 500,
+        boardHeight: 200,
+        floorGap: 0,
+        triggerBoardHeight: 30,
+        fitToBoard: true,
+        rowCount: 0,
+        regularDominoesPerOddRow: 0,
+        oddRowEndSupport,
+      }),
+    })),
+  );
+
+  /** The wall's dominoes as the heck wall's modeller writes them: centers on the face. */
+  function dominoesOf(layout: HeckWallLayout) {
+    const data = generateDominoes(layout.dominoCount);
+    layout.dominoes.forEach((domino, i) => {
+      data.positions[3 * i] = domino.u;
+      data.positions[3 * i + 1] = domino.v;
+    });
+    return data;
+  }
+
+  for (const { name, span, layout } of walls) {
+    const data = dominoesOf(layout);
+    /** The flat index of the domino at this row and place, or -1 if there is none. */
+    const at = (row: number, place: number) =>
+      layout.dominoes.findIndex((domino) => domino.row === row && domino.place === place);
+
+    it(`goes diagonally under the default rule, which is why the wall opts out (${name})`, () => {
+      // From the first domino in the bottom row, Right finds the domino up and
+      // to the right in the staggered row above.
+      const target = nearestInDirection(data, at(0, 0), "+x");
+      expect(target).toBeDefined();
+      expect(layout.dominoes[target!].row).toBe(1);
+    });
+
+    it(`keeps Left/Right in the row, along the axes (${name})`, () => {
+      // Every domino, both directions: the next place along the row, or
+      // nowhere at the row's end.
+      layout.dominoes.forEach((from, fromIndex) => {
+        expect(nearestInDirection(data, fromIndex, "+x", span) ?? -1).toBe(
+          at(from.row, from.place + 1),
+        );
+        expect(nearestInDirection(data, fromIndex, "-x", span) ?? -1).toBe(
+          at(from.row, from.place - 1),
+        );
+      });
+    });
+
+    it(`keeps Up/Down straight up and down the wall, along the axes (${name})`, () => {
+      // Every domino, both directions.
+      layout.dominoes.forEach((from, fromIndex) => {
+        for (const direction of ["+y", "-y"] as const) {
+          const rowStep = direction === "+y" ? 1 : -1;
+          const target = nearestInDirection(data, fromIndex, direction, span);
+          // Is there a domino in the very next row overlapping this one by
+          // more than half its length? Only at the wall's ends, where a row's
+          // end domino sits off from its neighbor by just the overlap.
+          const nextRowOverlapping = layout.dominoes.findIndex(
+            (domino) =>
+              domino.row === from.row + rowStep && Math.abs(domino.u - from.u) < span.left,
+          );
+          if (nextRowOverlapping >= 0) {
+            // Then that one, rather than skipping a row.
+            expect(target).toBe(nextRowOverlapping);
+          } else if (target !== undefined) {
+            // Otherwise the domino directly above or below, two rows away
+            // (or nowhere, past the top or bottom).
+            const to = layout.dominoes[target];
+            expect(Math.abs(to.u - from.u)).toBeLessThan(1e-3);
+            expect(to.row - from.row).toBe(2 * rowStep);
+          }
+        }
+      });
+    });
+
+    it(`walks straight down the wall's left edge (${name})`, () => {
+      // The reported case: row 1 starts with an end domino, one overlap left of
+      // row 0's first domino. Down from it takes row 0's, and Up comes back.
+      expect(nearestInDirection(data, at(1, 0), "-y", span)).toBe(at(0, 0));
+      expect(nearestInDirection(data, at(0, 0), "+y", span)).toBe(at(1, 0));
+      // Away from the edge, the staggered neighbors are half a pitch off, so Up
+      // goes to the domino directly above, two rows up.
+      expect(nearestInDirection(data, at(0, 1), "+y", span)).toBe(at(2, 1));
+    });
+  }
 });
 
 describe("Shift+Arrow on a circle field", () => {

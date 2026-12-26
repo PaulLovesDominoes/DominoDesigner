@@ -63,9 +63,7 @@ export default function CircleFieldModeller({ ddObject }: DDObjectModellerProps<
     put(ddObject.id, data);
   }, [put, ddObject]);
 
-  const corner = {
-    x: ddObject.center.x - ddObject.outerRadius,
-    y: ddObject.center.y - ddObject.outerRadius,
-  };
-  return <DominoModeller ddObjectId={ddObject.id} position={corner} />;
+  // DominoModeller puts the dominoes at the lower-left corner of bounds(), the
+  // default domino surface, which is the corner the positions are measured from.
+  return <DominoModeller ddObjectId={ddObject.id} />;
 }

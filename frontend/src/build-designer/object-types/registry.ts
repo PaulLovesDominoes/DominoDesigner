@@ -5,14 +5,17 @@ import type {
   DDObjectCreationByDrag,
   DDObjectEditorProps,
   DDObjectId,
+  DDObjectGridBuildPlan,
   DDObjectModellerProps,
   DDObjectNonGridBuildPlan,
   DDObjectTypeDefinition,
   DominoExpansion,
   DominoRowCol,
+  DominoSurface,
   LayoutMarkings,
   LineSegment,
 } from "./base";
+import { ORIENTATION, type DominoOrientation } from "../dominoes/object-model";
 import type {
   DominoColorsByCell,
   ReadonlyDominoColorsByCell,
@@ -29,7 +32,8 @@ import type { DominoSelectionEntry } from "../dominoes/selectionStore";
 import { buildPlaneDefinition, type BuildPlaneDDObject } from "./buildPlane/object-model";
 import { fieldElementDefinition, type FieldElementDDObject } from "./fieldElement/object-model";
 import { circleFieldDefinition, type CircleFieldDDObject } from "./circleField/object-model";
-import type { ResizeHandleId } from "../canvas/resizeHandles";
+import { heckWallDefinition, type HeckWallDDObject } from "./heckWall/object-model";
+import { RESIZE_HANDLES, type ResizeHandleId } from "../canvas/resizeHandles";
 
 // ── Register DDObject types here (name → definition module) ──
 // Adding a type: create an object-types/<name>.ts implementing
@@ -38,13 +42,14 @@ export const DD_OBJECT_TYPES = {
   buildPlane: buildPlaneDefinition,
   fieldElement: fieldElementDefinition,
   circleField: circleFieldDefinition,
+  heckWall: heckWallDefinition,
 } satisfies Record<string, AnyDDObjectTypeDefinition>;
 
 /** Union of all registered DDObject-type names. */
 export type DDObjectType = keyof typeof DD_OBJECT_TYPES;
 
 /** Union of all concrete DDObject shapes — one member per registered type. */
-export type DDObject = BuildPlaneDDObject | FieldElementDDObject | CircleFieldDDObject;
+export type DDObject = BuildPlaneDDObject | FieldElementDDObject | CircleFieldDDObject | HeckWallDDObject;
 
 // ── Registry-driven accessors — no per-type switch anywhere else ──
 
@@ -139,6 +144,61 @@ export const getDominoFormFactor = (ddObject: DDObject): FormFactorId => {
  */
 export const getDominoSize = (ddObject: DDObject): DominoSize =>
   getFormFactorSize(getDominoFormFactor(ddObject));
+
+/**
+ * How this DDObject's dominoes sit on their surface — standing unless its type
+ * says otherwise (see `dominoOrientation` in base.ts). Cast as per
+ * getDDObjectBounds.
+ */
+export const getDominoOrientation = (ddObject: DDObject): DominoOrientation => {
+  const fn = DD_OBJECT_TYPES[ddObject.type].dominoOrientation as
+    | ((ddObject: DDObject) => DominoOrientation)
+    | undefined;
+  return fn?.(ddObject) ?? ORIENTATION.STANDING;
+};
+
+/**
+ * The flat surface this DDObject's dominoes are laid out on (see
+ * `dominoSurface` in base.ts), or undefined for a type with no footprint at
+ * all. A type that declares none lays them on the build plane, from the
+ * lower-left corner of its bounds(), so every caller gets a real answer for any
+ * element with dominoes and none has to branch. Cast as per getDDObjectBounds.
+ */
+export const getDominoSurface = (ddObject: DDObject): DominoSurface | undefined => {
+  const fn = DD_OBJECT_TYPES[ddObject.type].dominoSurface as
+    | ((ddObject: DDObject) => DominoSurface)
+    | undefined;
+  if (fn) return fn(ddObject);
+  const bounds = getDDObjectBounds(ddObject);
+  if (!bounds) return undefined;
+  return {
+    origin: { x: bounds.x, y: bounds.y, z: 0 },
+    across: { x: 1, y: 0, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    width: bounds.width,
+    height: bounds.height,
+  };
+};
+
+/**
+ * Whether this DDObject's dominoes lie on the build plane, inside its bounds() —
+ * true for every type that declares no `dominoSurface` of its own.
+ *
+ * Domino coloring's Resize Field reads it: its handles go on the element's
+ * footprint, which is the dominoes' own rectangle only when they lie on the
+ * plane, and the camera only looks at that footprint face-on when it is
+ * looking straight down. A heck wall's dominoes stand on its face instead, and
+ * its size is set in its dialog.
+ */
+export const dominoesLieOnBuildPlane = (ddObject: DDObject): boolean =>
+  !DD_OBJECT_TYPES[ddObject.type].dominoSurface;
+
+/**
+ * Whether domino coloring's arrow keys keep to this DDObject's rows and
+ * columns (see `arrowKeysFollowAxes` in base.ts). False unless its type says so.
+ */
+export const getArrowKeysFollowAxes = (ddObject: DDObject): boolean =>
+  DD_OBJECT_TYPES[ddObject.type].arrowKeysFollowAxes ?? false;
 
 /**
  * How far this DDObject's dominoes grow while domino coloring mode's Expand
@@ -252,6 +312,14 @@ export const getNonGridBuildPlan = (
 };
 
 /**
+ * What the build plans need to know about this DDObject's grid when its rows
+ * count from the bottom or its columns are staggered, or undefined for a type
+ * printed as a field is (see `gridBuildPlan` in base.ts).
+ */
+export const getGridBuildPlan = (ddObject: DDObject): DDObjectGridBuildPlan | undefined =>
+  (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).gridBuildPlan;
+
+/**
  * The distances this DDObject gives a builder to mark out, or undefined for a
  * type that gives none (see `layoutMarkings` in base.ts). Cast as per
  * getDDObjectBounds.
@@ -348,6 +416,18 @@ export const applyDDObjectBounds = (
     | ((ddObject: DDObject, bounds: Bounds, handle?: ResizeHandleId) => Partial<DDObject> | undefined)
     | undefined;
   return setBounds?.(ddObject, bounds, handle);
+};
+
+/**
+ * Which resize handles to draw round this DDObject — all eight unless its type
+ * says otherwise (see `resizeHandles` in base.ts). Cast as per
+ * getDDObjectBounds.
+ */
+export const getResizeHandles = (ddObject: DDObject): readonly ResizeHandleId[] => {
+  const fn = DD_OBJECT_TYPES[ddObject.type].resizeHandles as
+    | ((ddObject: DDObject) => readonly ResizeHandleId[])
+    | undefined;
+  return fn?.(ddObject) ?? RESIZE_HANDLES;
 };
 
 /**

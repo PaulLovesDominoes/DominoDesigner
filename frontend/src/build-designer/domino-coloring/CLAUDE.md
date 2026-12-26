@@ -30,8 +30,17 @@ switches `activeTool` to `"colorDominoes"`, a `ToolId` with **no toolbar entry**
 the only way in. That one value is deliberately enough on its own to disarm
 `SelectionTool`/`CreateByRegionTool`/`onPointerMissed` (none of them match `"select"` or
 `"newElement"` any more) and to swap `Sidebar.tsx`'s child to `DominoColorPanel` — no scattered
-`dominoColoringId` checks in those files. It also calls `cameraApi.frameDDObject(id)`, the one
-imperative step and hence outside the `set`.
+`dominoColoringId` checks in those files. It also calls `cameraApi.frameDominoSurface(id)`, the one
+imperative step and hence outside the `set`: the camera looks straight at the element's domino
+surface, which is straight down for a field and face-on for a heck wall.
+
+**Everything the mode's canvas tools keep and draw is in the element's surface coordinates** — the
+ones `DominoData.positions` are in (`dominoes/surfaceTransform.ts`). `DominoColoringTool`, the image
+modeller and `ImageTransformTool` each turn a pointer's world `e.point` into them with
+`worldToSurface` the moment it arrives, and draw inside a `<group>` carrying the surface's place
+and turn. For the build plane that is only the element's corner, so fields behave as they always
+did. Resize Field is the exception: it works on the footprint, so it is offered only where
+`dominoesLieOnBuildPlane`.
 
 The mode is **fully modal**: the sidebar swaps, the toolbar's Select/New are *replaced* (not
 disabled) through that same `activeTool` check, and only `ModeHintBar`'s Done (`exitDominoColoring`)
@@ -110,10 +119,10 @@ hit. Four deliberate things:
 included, so the gap stays constant whether Expand is on or off. Drawing it on `bounds()` (as it
 originally was) both left it flush against the dominoes and let expanded ones overrun it. The trade
 is that after a handle-drag the outline no longer coincides with the field's box, which is correct:
-they are different rectangles (*The field's anchor model*). **`resolveDragToSelection` must keep
-using `fieldBounds.x/y`**, not this rect, to convert world coordinates into the parent-relative
-space `DominoData.positions` lives in — that origin is the element's `position`, and pointing it at
-the outline would offset every rubber-band selection by the margin.
+they are different rectangles (*The field's anchor model*). **The outline is never an origin**:
+pointer points go into the surface's coordinates through `worldToSurface`, whose origin is the
+surface's corner, and measuring from the outline instead would offset every rubber-band selection
+by the margin.
 
 **Three colours carry meaning in the mode, and they are assigned as a set.** White means *dominoes
 being taken into the selection* — a selected domino's outline, a region gesture that is adding, and
@@ -134,7 +143,12 @@ Shift+Arrow — is the only reader of either corner index in the app**; every ot
 initialises them for a Shift+Arrow that may follow, which is why they are named for that role
 rather than the generic `anchor`/`active`. A plain arrow doesn't read them either: it rescans the
 selection for its extreme domino in the direction of travel, then resets both corners onto where it
-landed. Delete hides the selection and Backspace clears it, both via `pickDominoSwatch`.
+landed. Which domino an arrow lands on is `nearestInDirection`'s to say: by default the nearest
+within a cone around the direction, which suits a circle field's turned dominoes, but on a type
+declaring `arrowKeysFollowAxes` only one overlapping the starting domino's span across the
+direction. A heck wall needs that: its staggered rows would otherwise send Left and Right
+diagonally into the next row. Delete hides the selection and Backspace clears it, both via
+`pickDominoSwatch`.
 
 **Selection commands producing a whole set at once — select all, invert, and the swatch menus' four
 modes — live in `dominoes/appStoreSlice.ts`, not here**, since a toolbar button and a menu item both
