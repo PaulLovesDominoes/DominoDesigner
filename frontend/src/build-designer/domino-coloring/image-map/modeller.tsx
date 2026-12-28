@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import { useStore } from "../../../store";
-import { getDominoSurface } from "../../object-types/registry";
+import { getColoringPlane } from "../../object-types/registry";
 import { surfaceTransform } from "../../dominoes/surfaceTransform";
 import { useImageAssetStore } from "./assetStore";
 import { dominoHeightOffSurface, imageLayerZ, imageOriginFor } from "./object-model";
@@ -19,8 +19,9 @@ import { dominoHeightOffSurface, imageLayerZ, imageOriginFor } from "./object-mo
  * A <group> is a three.js node that applies its position and turn to everything
  * nested inside it. Two of them here are the whole of the conversion between
  * the anchor-relative mm the record stores and the world the scene is drawn in:
- * the outer one carries the element's domino surface (so the picture lies on a
- * heck wall's face as its dominoes do), and the inner one moves to the layout
+ * the outer one carries the plane the element is colored on (so the picture
+ * lies on a heck wall's face as its dominoes do, and across the front of a fall
+ * wall, over the tiles its dominoes are drawn as), and the inner one moves to the layout
  * anchor on that surface. ImageTransformTool does the same, from the same
  * helpers, so the picture drawn and the picture dragged are the same rectangle.
  *
@@ -42,7 +43,7 @@ export default function ImageMapModeller() {
   // Worked out from the element, which is the store's own stable reference,
   // rather than in a selector: see DominoColoringTool's surface for why.
   const surfacePlacement = useMemo(() => {
-    const surface = ddObject ? getDominoSurface(ddObject) : undefined;
+    const surface = ddObject ? getColoringPlane(ddObject) : undefined;
     return surface ? surfaceTransform(surface) : undefined;
   }, [ddObject]);
 

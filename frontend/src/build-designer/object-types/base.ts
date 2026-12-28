@@ -209,10 +209,11 @@ export interface DDObjectNonGridBuildPlan<T extends DDObjectBase = DDObjectBase>
 /**
  * What the build plans need from a type whose dominoes do stand in rows on the
  * page, but not as squarely as a field's: a heck wall's, which count up from
- * the bottom and are staggered like bricks. See `gridBuildPlan` on
+ * the bottom and are staggered like bricks, or a fall wall's, which are built
+ * as several walls joined together. See `gridBuildPlan` on
  * DDObjectTypeDefinition.
  */
-export interface DDObjectGridBuildPlan {
+export interface DDObjectGridBuildPlan<T extends DDObjectBase = DDObjectBase> {
   /**
    * True when its rows are numbered from the bottom, so plan row 1 is the
    * bottom row: in the Layout's page headers and row rules, the Sort Plan's
@@ -232,6 +233,28 @@ export interface DDObjectGridBuildPlan {
    * CSV export, whose grid has nothing else to say which cell is which domino.
    */
   numberingExplanation: string;
+  /**
+   * Optional: the pieces the element is built as, when it is several joined
+   * together (a fall wall's walls). Declaring it puts the Layout's thick lines
+   * at the joins in place of every so many rows and columns, lets a page end
+   * only at a join (unless the user lets it end anywhere), and makes each piece
+   * of a row one batch in the Sort Plan.
+   */
+  sections?(ddObject: T): DDObjectGridSections;
+}
+
+/** Where the pieces of an element built as several joined together begin. */
+export interface DDObjectGridSections {
+  /** What one piece is called, in lowercase ("wall"), and the same word for several. */
+  name: string;
+  namePlural: string;
+  /**
+   * The first row of each piece up the element, in `dominoRowCol`'s numbering,
+   * in increasing order; the first is the element's own first row.
+   */
+  firstRows: readonly number[];
+  /** The same for the columns, left to right. */
+  firstColumns: readonly number[];
 }
 
 /** Distances for a builder to mark out, listed on the Layout's legend page. */
@@ -389,6 +412,17 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * wall declares the face of its tilted board.
    */
   dominoSurface?(ddObject: T): DominoSurface;
+  /**
+   * For domino-producing types only: the flat plane domino coloring looks
+   * straight at, for a type whose dominoes are colored from a different side
+   * than the one they are laid out on. A fall wall's dominoes stand on its
+   * stairs, laid out on the build plane, but are colored looking at the front
+   * of the wall, where each row hides the bottom of the row behind it.
+   *
+   * A type that omits it is colored looking straight at its domino surface,
+   * which is every type whose dominoes all face the camera whole.
+   */
+  dominoColoringPlane?(ddObject: T): DominoSurface;
   /**
    * For domino-producing types only: set to true to make domino coloring's
    * arrow keys step only straight ahead, to the nearest domino whose center
@@ -565,11 +599,12 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   nonGridBuildPlan?: DDObjectNonGridBuildPlan<T>;
   /**
-   * Optional, for a type printed as a grid whose rows count from the bottom or
-   * whose columns are staggered (see DDObjectGridBuildPlan). A type with
-   * neither this nor `nonGridBuildPlan` is printed as a field is.
+   * Optional, for a type printed as a grid whose rows count from the bottom,
+   * whose columns are staggered, or which is built in sections (see
+   * DDObjectGridBuildPlan). A type with neither this nor `nonGridBuildPlan` is
+   * printed as a field is.
    */
-  gridBuildPlan?: DDObjectGridBuildPlan;
+  gridBuildPlan?: DDObjectGridBuildPlan<T>;
   /**
    * Optional distances a builder measures out on the floor with a ruler before
    * setting up, so the element doesn't drift as it is built (a circle field's
@@ -578,8 +613,10 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   layoutMarkings?(ddObject: T): LayoutMarkings;
   /**
-   * Snap an arbitrary point in this instance's parent-relative mm — the space
-   * DominoData.positions lives in — onto its own grid.
+   * Snap an arbitrary point in mm on the plane this instance is colored on —
+   * the space its dominoes' faces are in (dominoes/faces.ts), which is the
+   * space DominoData.positions lives in for every type but one colored on a
+   * plane of its own — onto its own grid.
    *
    * Domino coloring mode's shape-select gestures use it so a shape can be placed
    * on the lattice rather than wherever the cursor happened to land. That is

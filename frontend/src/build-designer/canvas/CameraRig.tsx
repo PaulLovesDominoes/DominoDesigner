@@ -4,7 +4,7 @@ import { useShallow } from "zustand/shallow";
 import { Vector3, type OrthographicCamera } from "three";
 
 import { useStore } from "@/store";
-import { getDDObjectBounds, getDominoSurface } from "@/build-designer/object-types/registry";
+import { getColoringPlane, getDDObjectBounds } from "@/build-designer/object-types/registry";
 import { surfaceOutward } from "@/build-designer/dominoes/surfaceTransform";
 import type { Bounds } from "@/types";
 import type { CameraApi } from "@/types";
@@ -17,9 +17,9 @@ interface OrbitLike {
   update: () => void;
 }
 
-// Fraction of the viewport a framed domino surface fills, leaving breathing room
+// Fraction of the viewport a framed coloring plane fills, leaving breathing room
 // so its edges aren't flush with the canvas edge. Deliberately only
-// frameDominoSurface's: the initial build-plane fit and resetZoom stay edge-to-edge,
+// frameColoringPlane's: the initial build-plane fit and resetZoom stay edge-to-edge,
 // so "Reset Zoom" always lands on exactly the same view.
 const FRAME_FILL = 0.92;
 
@@ -177,9 +177,11 @@ export default function CameraRig() {
       zoomBy: (factor) => applyZoom(camera.zoom * factor),
       zoomTo: (zoom) => applyZoom(zoom),
       resetZoom: () => fitTo(bounds),
-      frameDominoSurface: (id) => {
+      frameColoringPlane: (id) => {
         const ddObject = useStore.getState().ddObjects[id];
-        const surface = ddObject && getDominoSurface(ddObject);
+        // The plane domino coloring looks straight at: the element's domino
+        // surface, or the front of a fall wall.
+        const surface = ddObject && getColoringPlane(ddObject);
         if (!surface) return; // a type with no footprint has nothing to frame
         // The middle of the surface, in the world: its corner, plus half its
         // width across and half its height up.

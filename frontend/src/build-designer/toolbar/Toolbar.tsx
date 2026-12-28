@@ -127,7 +127,7 @@ export default function Toolbar() {
             aria-label={dominoColoringId ? "Fit field" : "Reset zoom"}
             onClick={() =>
               dominoColoringId
-                ? cameraApi?.frameDominoSurface(dominoColoringId)
+                ? cameraApi?.frameColoringPlane(dominoColoringId)
                 : cameraApi?.resetZoom()
             }
           >

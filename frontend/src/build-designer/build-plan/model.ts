@@ -1,6 +1,7 @@
 import { readableTextColor, rgbBytesToHex } from "../../utils/color";
 import { DEFAULT_DOMINO_COLOR, isHiddenColorId } from "../dominoes/object-model";
-import { dominoFootprintHalfExtents } from "../dominoes/footprint";
+import { dominoFootprintFaces, newFaceHalfExtents, readFaceHalfExtents } from "../dominoes/faces";
+import type { DominoHalfExtents } from "../dominoes/footprint";
 import { useDominoDataStore } from "../dominoes/store";
 import { compareColor, type InventoryEntry } from "../../domino-inventory/object-model";
 import {
@@ -26,20 +27,20 @@ import type { LayoutMarkings } from "../object-types/base";
  * Nothing here reconstructs a grid. Two things the element type already
  * publishes answer two different questions, and keeping them apart is the point:
  *
- *   - `DominoData.positions` — where each domino actually is, in millimetres,
- *     written by the type's own modeller when it laid the element out. Together
- *     with dominoes/footprint.ts's `dominoFootprintHalfExtents` (how much room
- *     each domino owns) that gives the printed picture its shape, at the true
- *     proportions the canvas draws — a field's cell is about twice as tall as it
- *     is wide, and nothing here computes that ratio; it falls out of the real
- *     measurements.
+ *   - dominoes/faces.ts's `dominoFootprintFaces` — where each domino is seen
+ *     when it is colored, and how much room it owns there, in millimetres. For
+ *     every element today that is where the type's own modeller put it plus the
+ *     room the type gives it. That gives the printed picture its shape, at the
+ *     true proportions the canvas draws — a field's cell is about twice as tall
+ *     as it is wide, and nothing here computes that ratio; it falls out of the
+ *     real measurements.
  *
  *   - `dominoRowCol` — what a domino is *called*. Row and column numbers on the
  *     page, where the division rules fall, and the order the sort plan walks in.
  *
  * An element type that lays its dominoes out in rings or a spiral needs no new
  * code here for the first of those: its modeller has already written the
- * positions, and `DominoData.directions` says which way each domino faces.
+ * positions, and each face's direction says which way the domino faces.
  */
 
 /** One colour used somewhere in the element, as the legend lists it. */
@@ -118,6 +119,24 @@ export interface PlanNonGrid {
   guideLines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
 }
 
+/**
+ * Where the pieces of an element built as several joined together meet on the
+ * page (a fall wall's walls): its type's `gridBuildPlan.sections`, turned into
+ * plan rows and columns.
+ */
+export interface PlanSections {
+  /** What one piece is called, in lowercase ("wall"), and the same word for several. */
+  name: string;
+  namePlural: string;
+  /**
+   * The plan row where each piece starts, in increasing order, beginning with
+   * 0 and ending with `rows`. Every number between those two is a join.
+   */
+  rowBoundaries: number[];
+  /** The same for the plan columns, ending with `cols`. */
+  colBoundaries: number[];
+}
+
 export interface PlanModel {
   ddObjectName: string;
   dominoes: PlanDomino[];
@@ -145,6 +164,12 @@ export interface PlanModel {
    * whose numbering isn't simply from the upper left. Absent for a field.
    */
   numberingExplanation?: string;
+  /**
+   * Present only for an element built in sections. Its joins then take the
+   * place of the Layout's division settings, and split the Sort Plan's rows
+   * into batches.
+   */
+  sections?: PlanSections;
   /** Distances for the builder to mark out, when the element gives any. */
   markings?: LayoutMarkings;
   /** The whole element's printed size, in millimetres at 1:1. */
@@ -178,6 +203,15 @@ const legendName = (entry: InventoryEntry): string =>
   entry.inOtherDominoes ? `${entry.colorName} (Other)` : entry.colorName;
 
 /**
+ * The row (or column) number where each section starts, in increasing order,
+ * beginning with 0 and ending with `total`, the number of rows (or columns).
+ */
+function boundaryList(starts: readonly number[], total: number): number[] {
+  const joins = starts.filter((start) => start > 0 && start < total);
+  return [0, ...[...new Set(joins)].sort((a, b) => a - b), total];
+}
+
+/**
  * Builds the plan model, or returns null when this DDObject cannot produce one —
  * its type does not name its dominoes by row and column, or it has no dominoes.
  * The build plane is excluded by exactly that test, rather than by naming it.
@@ -192,7 +226,9 @@ export function buildPlanModel(
   const data = useDominoDataStore.getState().get(ddObject.id);
   if (!data || data.count === 0) return null;
 
-  const half = dominoFootprintHalfExtents(ddObject);
+  // Each domino's face plus the room its element gives it: the raw room, never
+  // the Expand toggle's, since a printed plan can't depend on a view aid.
+  const faces = dominoFootprintFaces(ddObject, data);
 
   // Look up by inventoryNumber across *every* entry, active or not: an inventory
   // colour can be deactivated while dominoes still carry it, and the canvas goes
@@ -217,6 +253,8 @@ export function buildPlanModel(
     centerY: number;
     directionX: number;
     directionY: number;
+    /** How far its face reaches on each side, in its own terms. */
+    half: DominoHalfExtents;
   }
 
   const placed: Placed[] = [];
@@ -255,12 +293,13 @@ export function buildPlanModel(
       }
     }
 
-    const centerX = data.positions[3 * i];
-    const centerY = data.positions[3 * i + 1];
-    const directionX = data.directions[2 * i];
-    const directionY = data.directions[2 * i + 1];
+    const centerX = faces.centers[2 * i];
+    const centerY = faces.centers[2 * i + 1];
+    const directionX = faces.directions[2 * i];
+    const directionY = faces.directions[2 * i + 1];
+    const half = readFaceHalfExtents(faces, i, newFaceHalfExtents());
 
-    placed.push({ row, col, colorKey, hidden, centerX, centerY, directionX, directionY });
+    placed.push({ row, col, colorKey, hidden, centerX, centerY, directionX, directionY, half });
 
     if (row < minRow) minRow = row;
     if (row > maxRow) maxRow = row;
@@ -337,10 +376,10 @@ export function buildPlanModel(
     row: rowsCountUp ? p.row - minRow : maxRow - p.row,
     col: p.col - minCol,
     colorIndex: p.hidden ? -1 : (indexByColorKey.get(p.colorKey) ?? -1),
-    x: p.centerX - half.left - minX,
-    y: maxY - (p.centerY + half.up),
-    w: half.left + half.right,
-    h: half.down + half.up,
+    x: p.centerX - p.half.left - minX,
+    y: maxY - (p.centerY + p.half.up),
+    w: p.half.left + p.half.right,
+    h: p.half.down + p.half.up,
     directionX: p.directionX,
     directionY: -p.directionY,
     pivotX: p.centerX - minX,
@@ -373,17 +412,40 @@ export function buildPlanModel(
     };
   }
 
+  const colCount = maxCol - minCol + 1;
+
+  // Where each section starts, in plan rows and columns. The element gives its
+  // own row numbers, counted up from the bottom, so when the plan's rows count
+  // down from the top they are turned over as the dominoes' were above. The +1
+  // is because a join lies between two rows: the row just below element row s's
+  // join is element row s - 1, which is plan row maxRow - s + 1.
+  const sectionSource = gridSource?.sections;
+  let sections: PlanSections | undefined;
+  if (sectionSource) {
+    const rowBoundaries = sectionSource.firstRows.map((firstRow) =>
+      rowsCountUp ? firstRow - minRow : maxRow - firstRow + 1,
+    );
+    const colBoundaries = sectionSource.firstColumns.map((firstColumn) => firstColumn - minCol);
+    sections = {
+      name: sectionSource.name,
+      namePlural: sectionSource.namePlural,
+      rowBoundaries: boundaryList(rowBoundaries, rowCount),
+      colBoundaries: boundaryList(colBoundaries, colCount),
+    };
+  }
+
   return {
     ddObjectName: ddObject.name,
     dominoes,
     rows: rowCount,
-    cols: maxCol - minCol + 1,
+    cols: colCount,
     rowName: nonGridSource?.rowName ?? "Row",
     rowNamePlural: nonGridSource?.rowNamePlural ?? "Rows",
     nonGrid,
     rowsCountUp,
     staggeredColumns: gridSource?.staggeredColumns ?? false,
     numberingExplanation: nonGridSource?.numberingExplanation ?? gridSource?.numberingExplanation,
+    sections,
     markings: getLayoutMarkings(ddObject),
     widthMm: maxX - minX,
     heightMm: maxY - minY,

@@ -12,7 +12,24 @@ factor, so the size is per element, never per domino. `modeller.tsx` builds its 
 geometry per size and caches the edges by the size object itself, which is safe because sizes are
 the form factor registry's own objects — every field of one form factor hands in the same one.
 `footprint.ts`'s `halfExtentsOf` is the one place a size and an element's room are combined into
-the half-extents that the image map, the build plans and domino coloring's hit tests all read.
+half-extents.
+
+**What coloring works on is each domino's face, not its position and footprint** (`faces.ts`):
+the part of the domino seen looking straight at the element's **coloring plane**, as a rectangle
+on that plane. Every consumer of what the user sees reads faces — clicking, the rubber band,
+shapes, brushes, the arrow keys, image mapping and the printed Layout — so none of them needs to
+know how the element is built. The coloring plane is the domino surface unless the type declares
+`dominoColoringPlane` (`getColoringPlane`). Where it is the surface, a face is the domino's
+footprint, so fields, circle fields and heck walls see what they always did. A fall wall's plane
+stands upright at its front, its rows hide the bottoms of the rows behind them, and its faces are
+only what is left in view (`visibleFaces.ts`, which works on any element so declared). Faces are
+cached per element against the domino data; `dominoFootprintFaces` adds the type's raw room (for
+plans and mapping), and `expansion.ts`'s `resolveDrawnDominoFaces` adds Expand's.
+
+**In coloring mode, an element with a coloring plane of its own is drawn as its faces**: each
+domino becomes a thin tile on the plane, as deep as `coloringTileDepth`, so a click raycasts the
+part that is seen and the selection outline traces it. Outside the mode the real dominoes are
+drawn.
 
 `object-model.ts` defines `DominoData`, a **Structure of Arrays**: one flat typed array per
 attribute (`positions` stride 3, `directions` stride 2, `orientations` and `colorIds` stride 1),
@@ -31,9 +48,9 @@ across it — so the room an element gives its dominoes turns with them. Anythin
 domino's footprint must go through those helpers; reading `positions` plus half-extents as an
 axis-aligned box is correct only for an unturned domino. Things that go by domino centers alone
 (shape selection, paint brushes) need nothing. Arrow keys go by centers too, except on a type
-declaring `arrowKeysFollowAxes` (a field, a heck wall), where `nearestInDirection` also takes the
-starting domino's half-extents, to stay within its own span across the direction of travel. That
-is why such a type must not turn its dominoes.
+declaring `arrowKeysFollowAxes` (a field, a heck wall, a fall wall), where `nearestInDirection`
+also takes the starting domino's face, to stay within its own span across the direction of
+travel. That is why such a type must not turn its dominoes.
 
 **A domino's color is a live reference, not a copy.** `colorIds[i]` holds the `inventoryNumber` of a
 domino-inventory `InventoryEntry` (`0` = unpainted). Nothing resolves that to actual RGB until
@@ -181,12 +198,14 @@ Load-bearing conventions:
   build plane at the corner of `bounds()` by default, a heck wall's tilted face for that type.
   The modeller puts them under a `<group>` carrying the surface's place and turn
   (`surfaceTransform.ts`), so moving a whole element is a transform, not a buffer rewrite.
+  Faces, by contrast, are on the coloring plane (above), which only a fall wall makes different.
 - **Orientation is measured against the surface, not the world**, and is drawn per domino
   (standing, sideways or flat), while the footprint (`footprint.ts`) reads the element's one
   `dominoOrientation`. A heck wall's dominoes are flat. No type uses sideways yet, but all three
   are drawn and measured already, so a sideways field needs only a property. Builders call a heck
   wall's dominoes "sideways" because the board stands up; in the code that is flat, and sideways
-  means on its long edge on the surface. `positions`' **z**, a lift off the surface, is unused.
+  means on its long edge on the surface. `positions`' **z** is a lift off the surface: 0 except on a fall wall, whose dominoes stand
+  on the build plane raised to the height of their stairs.
 - Buffers are **mutated in place**; `versions[parentId]` in the store is the change signal.
   Consumers subscribe to the version, not the buffer.
 - `initDominoData()` must be called once at startup (it is, from `main.tsx`). It frees an

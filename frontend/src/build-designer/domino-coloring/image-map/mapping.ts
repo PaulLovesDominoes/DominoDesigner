@@ -5,7 +5,11 @@ import { getDominoRowCol } from "../../object-types/registry";
 import type { DDObject } from "../../object-types/registry";
 import type { DominoData } from "../../dominoes/object-model";
 import type { ImageAsset } from "./assetStore";
-import { dominoFootprintHalfExtents } from "../../dominoes/footprint";
+import {
+  dominoFootprintFaces,
+  newFaceHalfExtents,
+  readFaceHalfExtents,
+} from "../../dominoes/faces";
 import { imageOriginFor, imageSurfaceRect, type DominoImageMap } from "./object-model";
 import type { AnyPatchSampleDefinition } from "./patch-sample/base";
 import {
@@ -94,10 +98,13 @@ export function createColorMappingJob(
   const rect = imageSurfaceRect(image, origin);
   if (rect.width <= 0 || rect.height <= 0) return undefined;
 
-  // How much build plane each domino owns — see coverage.ts, which is shared
-  // with the panel's count of how many dominoes the picture reaches so the two
+  // How much of the coloring plane each domino owns: its face plus the room its
+  // element gives it (dominoes/faces.ts). coverage.ts reads the same faces for
+  // the panel's count of how many dominoes the picture reaches, so the two
   // cannot disagree about it.
-  const half = dominoFootprintHalfExtents(ddObject);
+  const faces = dominoFootprintFaces(ddObject, data);
+  // Each domino's half-extents are read into this one object in turn.
+  const half = newFaceHalfExtents();
 
   const { candidates, metric, patchSample, dither, ditherAmplitude, ditherStrength, rgbById } =
     settings;
@@ -190,14 +197,15 @@ export function createColorMappingJob(
         // The target list was captured when the mode was entered, and a field
         // can be neither resized nor edited from inside it — but an undo can
         // regenerate one, so a stale index is worth a cheap guard.
-        if (i >= data.count) continue;
+        if (i >= faces.count) continue;
 
-        // DominoData positions are in the element's surface coordinates, the
-        // same space the picture's rectangle is in, so they compare directly.
-        const centerX = data.positions[3 * i];
-        const centerY = data.positions[3 * i + 1];
-        const directionX = data.directions[2 * i];
-        const directionY = data.directions[2 * i + 1];
+        // The faces are in the element's surface coordinates, the same space
+        // the picture's rectangle is in, so they compare directly.
+        const centerX = faces.centers[2 * i];
+        const centerY = faces.centers[2 * i + 1];
+        const directionX = faces.directions[2 * i];
+        const directionY = faces.directions[2 * i + 1];
+        readFaceHalfExtents(faces, i, half);
 
         let patch: PatchBounds | null;
         if (directionX === 0 || directionY === 0) {

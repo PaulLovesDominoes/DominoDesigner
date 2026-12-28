@@ -5,7 +5,7 @@ import { EdgesGeometry, PlaneGeometry } from "three";
 import { useStore } from "../../../store";
 import { cursorFor, isCornerHandle, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
 import ResizeHandleMeshes from "@/build-designer/canvas/ResizeHandleMeshes";
-import { getDominoSurface } from "@/build-designer/object-types/registry";
+import { getColoringPlane } from "@/build-designer/object-types/registry";
 import { surfaceTransform, worldToSurface } from "@/build-designer/dominoes/surfaceTransform";
 import type { Bounds } from "../../../types";
 import { MIN_IMAGE_MM, imageOriginFor, type DominoImageMap } from "./object-model";
@@ -162,10 +162,10 @@ export default function ImageTransformTool() {
   const unitEdges = useMemo(() => new EdgesGeometry(new PlaneGeometry(1, 1)), []);
   useEffect(() => () => unitEdges.dispose(), [unitEdges]);
 
-  // The element's domino surface and the place and turn of the group drawn on
-  // it. Worked out from the element, the store's own stable reference, rather
-  // than in a selector: see DominoColoringTool's surface for why.
-  const surface = useMemo(() => (ddObject ? getDominoSurface(ddObject) : undefined), [ddObject]);
+  // The plane the element is colored on and the place and turn of the group
+  // drawn on it. Worked out from the element, the store's own stable reference,
+  // rather than in a selector: see DominoColoringTool's surface for why.
+  const surface = useMemo(() => (ddObject ? getColoringPlane(ddObject) : undefined), [ddObject]);
   const surfacePlacement = useMemo(
     () => (surface ? surfaceTransform(surface) : undefined),
     [surface],

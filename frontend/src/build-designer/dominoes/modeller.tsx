@@ -5,19 +5,25 @@ import * as THREE from "three";
 import type { DominoSize } from "../../form-factors/base";
 import { DEFAULT_FORM_FACTOR_ID, getFormFactorSize } from "../../form-factors/registry";
 import type { DDObjectId } from "../object-types/base";
-import { getDominoSize, getDominoSurface } from "../object-types/registry";
+import {
+  getColoringPlane,
+  getDominoSize,
+  getDominoSurface,
+  hasColoringPlaneOfItsOwn,
+} from "../object-types/registry";
 import { useDominoDataStore } from "./store";
 import { useDominoSelectionStore } from "./selectionStore";
 import { useColorLookupStore } from "../../domino-inventory/colorLookupStore";
 import {
   DEFAULT_DOMINO_COLOR,
   ORIENTATION,
+  coloringTileDepth,
   isHiddenColorId,
   orientedDominoSize,
   withoutHiddenColorId,
   type DominoOrientation,
 } from "./object-model";
-import { resolveDominoExpansion } from "./expansion";
+import { resolveDominoExpansion, resolveDrawnDominoFaces } from "./expansion";
 import { surfaceTransform } from "./surfaceTransform";
 import { addFillDepthPush } from "./fillDepthPush";
 import { resolveUnpaintedTopZ } from "../domino-coloring/image-map/underlay";
@@ -337,7 +343,9 @@ function buildFillGeometry(capacity: number, size: DominoSize) {
 /**
  * Draws the dominoes stored under `ddObjectId`, on the parent element's domino
  * surface (the registry's getDominoSurface: the build plane at the corner of
- * its bounds() for a field, the tilted face of the board for a heck wall).
+ * its bounds() for a field, the tilted face of the board for a heck wall), or,
+ * for a fall wall in domino coloring, as tiles on its coloring plane (see
+ * drawsTiles).
  * Subscribes to the store's version counter (the buffers mutate in place, so
  * the version — not the buffer reference — is the change signal) and re-copies
  * the columns across whenever it bumps.
@@ -385,13 +393,26 @@ export function DominoModeller({ ddObjectId }: { ddObjectId: DDObjectId }) {
   const fillGeometry = useMemo(() => buildFillGeometry(capacity, size), [capacity, size]);
   useEffect(() => () => fillGeometry.dispose(), [fillGeometry]);
 
+  // Whether the dominoes are drawn as tiles on the coloring plane rather than
+  // as themselves: only for an element colored on a plane of its own (a fall
+  // wall), and only while it is in domino coloring. Its dominoes are seen from
+  // the side there, each partly hidden by the ones in front, so each is drawn
+  // as a thin tile the shape of the part of it that is seen (its face, see
+  // faces.ts). That makes it work like a heck wall: a click lands on the tile
+  // it looks like it lands on, a selected domino's white box goes round only
+  // what is seen, and a picture can be laid above or below the tiles.
+  const drawsTiles =
+    !!ddObject && dominoColoringId === ddObjectId && hasColoringPlaneOfItsOwn(ddObject);
+
   // Where the surface the dominoes lie on is, and which way it faces, as the
   // position and turn of the <group> every domino is drawn inside, so each
   // domino is placed in the surface's own coordinates (see surfaceTransform).
+  // The coloring plane instead, while drawing tiles.
   const surfacePlacement = useMemo(() => {
-    const surface = ddObject ? getDominoSurface(ddObject) : undefined;
+    if (!ddObject) return null;
+    const surface = drawsTiles ? getColoringPlane(ddObject) : getDominoSurface(ddObject);
     return surface ? surfaceTransform(surface) : null;
-  }, [ddObject]);
+  }, [ddObject, drawsTiles]);
 
   // Copy the SoA columns into the filled mesh's instance buffers and the
   // outline's per-instance attributes. Neither reads DominoData at draw time:
@@ -461,18 +482,12 @@ export function DominoModeller({ ddObjectId }: { ddObjectId: DDObjectId }) {
       };
     });
 
-    for (let i = 0; i < d.count; i++) {
-      const drawing = drawingByOrientation[d.orientations[i]] ?? drawingByOrientation[0];
-      // Which way the domino faces: a unit vector along its direction, so it
-      // is the cosine and sine of its turn. (1, 0) for a domino not turned.
-      const directionX = d.directions[2 * i];
-      const directionY = d.directions[2 * i + 1];
-      // The Expand shift, turned to match: along the direction, then across it
-      // (a quarter-turn counter-clockwise from it, (-directionY, directionX)).
-      const x = d.positions[3 * i] + directionX * shiftAlong - directionY * shiftAcross;
-      const y = d.positions[3 * i + 1] + directionY * shiftAlong + directionX * shiftAcross;
-      const z = d.positions[3 * i + 2] + drawing.centerLift;
+    // The tiles' faces, as drawn (grown by Expand's room, if the element has
+    // any), while drawing tiles; see drawsTiles.
+    const tileFaces = drawsTiles ? resolveDrawnDominoFaces(ddObjectId) : undefined;
+    const tileDepth = coloringTileDepth(size);
 
+    for (let i = 0; i < d.count; i++) {
       // White outline for a domino the user selected *or* one under a paint
       // brush's nib right now. The two are separate sets and mean different
       // things (see selectionStore), but they look identical on purpose: both
@@ -486,35 +501,101 @@ export function DominoModeller({ ddObjectId }: { ddObjectId: DDObjectId }) {
       // masking: a hidden domino's value is at least HIDDEN_COLOR_FLAG, so it
       // can never equal 0 (see CLAUDE.md on the flag).
       const squashed = unpaintedTopZ !== null && colorId === 0;
-      // Only the height off the surface changes. Seen face-on, a squashed
-      // domino covers exactly the same pixels — all that moves is where it
-      // sits relative to the picture.
-      const scaleUp = squashed ? drawing.unpaintedScaleUp : drawing.scaleByDirection[UP];
-      const centerUp = squashed ? unpaintedTopZ! / 2 : z;
 
-      // The instance's matrix scales the one-domino box, lays it the way the
-      // domino sits, turns it about the surface's perpendicular to face its
-      // direction, and moves it into place, all in one. Each of the box's three
-      // axes becomes one column of the matrix: the direction that axis now
-      // points in (BOX_AXIS_ROLES), times how much it is stretched. Written
-      // into scratchColumns, then out row by row (Matrix4.set takes it that
-      // way). Note the matrix is written at full size even when hidden: it's
-      // what the raycaster reads, so collapsing it would make the domino
-      // unclickable (see dominoFillMaterial).
-      for (let boxAxis = 0; boxAxis < 3; boxAxis++) {
-        const role = drawing.boxAxisRoles[boxAxis];
-        const scale = role === UP ? scaleUp : drawing.scaleByDirection[role];
-        // Backwards where BOX_AXIS_SIGNS says, so the box isn't inside out.
-        writeRoleColumn(role, scale * drawing.boxAxisSigns[boxAxis], directionX, directionY, boxAxis);
-        // The outline is lines, which have no inside, so its scale stays as is.
-        boxAxisScales[boxAxis] = scale;
+      // Where the box's middle goes, in the <group>'s coordinates; how far
+      // from the surface (or plane) it is is centerUp.
+      let x: number;
+      let y: number;
+      let centerUp: number;
+
+      if (tileFaces && i < tileFaces.count) {
+        // ── A tile on the coloring plane, the shape of the domino's face ──
+        // The face reaches left and right along its direction, down and up
+        // across it (a quarter-turn counter-clockwise from it), and need not be
+        // centered on its center.
+        const faceDirectionX = tileFaces.directions[2 * i];
+        const faceDirectionY = tileFaces.directions[2 * i + 1];
+        const left = tileFaces.halfExtents[4 * i];
+        const right = tileFaces.halfExtents[4 * i + 1];
+        const down = tileFaces.halfExtents[4 * i + 2];
+        const up = tileFaces.halfExtents[4 * i + 3];
+        const shiftAlongFace = (right - left) / 2;
+        const shiftAcrossFace = (up - down) / 2;
+        x = tileFaces.centers[2 * i] + faceDirectionX * shiftAlongFace - faceDirectionY * shiftAcrossFace;
+        y = tileFaces.centers[2 * i + 1] + faceDirectionY * shiftAlongFace + faceDirectionX * shiftAcrossFace;
+        // Like a heck wall's flat domino: a squashed one is only shallower.
+        const depth = squashed ? unpaintedTopZ! : tileDepth;
+        centerUp = depth / 2;
+        // How much each axis of the one-domino box (thickness, width, length)
+        // is stretched: its thickness to the tile's depth, its width to the
+        // face's span along its direction and its length to its span across.
+        boxAxisScales[0] = depth / size.thickness;
+        boxAxisScales[1] = (left + right) / size.width;
+        boxAxisScales[2] = (down + up) / size.length;
+        // Each of the box's three axes becomes one column of the matrix: the
+        // direction it now points in, times how much it is stretched. The
+        // thickness points out of the plane, the width along the face's
+        // direction and the length across it. That is a turn and not a mirror
+        // image (see BOX_AXIS_SIGNS), so nothing needs reversing.
+        scratchMatrix.set(
+          0, faceDirectionX * boxAxisScales[1], -faceDirectionY * boxAxisScales[2], x,
+          0, faceDirectionY * boxAxisScales[1], faceDirectionX * boxAxisScales[2], y,
+          boxAxisScales[0], 0, 0, centerUp,
+          0, 0, 0, 1,
+        );
+        // The outline shader lays its box by an orientation and then turns it
+        // to a direction, and FLAT turned to the quarter-turn from the face's
+        // direction puts the box's length across the face and its width along
+        // it (backwards along it, which makes no difference to lines).
+        aOrientation.setX(i, ORIENTATION.FLAT);
+        aDirection.setXY(i, -faceDirectionY, faceDirectionX);
+      } else {
+        // ── The domino itself, on its own surface ──
+        const drawing = drawingByOrientation[d.orientations[i]] ?? drawingByOrientation[0];
+        // Which way the domino faces: a unit vector along its direction, so it
+        // is the cosine and sine of its turn. (1, 0) for a domino not turned.
+        const directionX = d.directions[2 * i];
+        const directionY = d.directions[2 * i + 1];
+        // The Expand shift, turned to match: along the direction, then across it
+        // (a quarter-turn counter-clockwise from it, (-directionY, directionX)).
+        x = d.positions[3 * i] + directionX * shiftAlong - directionY * shiftAcross;
+        y = d.positions[3 * i + 1] + directionY * shiftAlong + directionX * shiftAcross;
+        const z = d.positions[3 * i + 2] + drawing.centerLift;
+
+        // Only the height off the surface changes. Seen face-on, a squashed
+        // domino covers exactly the same pixels — all that moves is where it
+        // sits relative to the picture.
+        const scaleUp = squashed ? drawing.unpaintedScaleUp : drawing.scaleByDirection[UP];
+        centerUp = squashed ? unpaintedTopZ! / 2 : z;
+
+        // The instance's matrix scales the one-domino box, lays it the way the
+        // domino sits, turns it about the surface's perpendicular to face its
+        // direction, and moves it into place, all in one. Each of the box's three
+        // axes becomes one column of the matrix: the direction that axis now
+        // points in (BOX_AXIS_ROLES), times how much it is stretched. Written
+        // into scratchColumns, then out row by row (Matrix4.set takes it that
+        // way).
+        for (let boxAxis = 0; boxAxis < 3; boxAxis++) {
+          const role = drawing.boxAxisRoles[boxAxis];
+          const scale = role === UP ? scaleUp : drawing.scaleByDirection[role];
+          // Backwards where BOX_AXIS_SIGNS says, so the box isn't inside out.
+          writeRoleColumn(role, scale * drawing.boxAxisSigns[boxAxis], directionX, directionY, boxAxis);
+          // The outline is lines, which have no inside, so its scale stays as is.
+          boxAxisScales[boxAxis] = scale;
+        }
+        scratchMatrix.set(
+          scratchColumns[0], scratchColumns[3], scratchColumns[6], x,
+          scratchColumns[1], scratchColumns[4], scratchColumns[7], y,
+          scratchColumns[2], scratchColumns[5], scratchColumns[8], centerUp,
+          0, 0, 0, 1,
+        );
+        aOrientation.setX(i, d.orientations[i]);
+        aDirection.setXY(i, directionX, directionY);
       }
-      scratchMatrix.set(
-        scratchColumns[0], scratchColumns[3], scratchColumns[6], x,
-        scratchColumns[1], scratchColumns[4], scratchColumns[7], y,
-        scratchColumns[2], scratchColumns[5], scratchColumns[8], centerUp,
-        0, 0, 0, 1,
-      );
+
+      // Note the matrix is written at full size even when hidden: it's what the
+      // raycaster reads, so collapsing it would make the domino unclickable
+      // (see dominoFillMaterial).
       mesh.setMatrixAt(i, scratchMatrix);
       aVisible.setX(i, isHidden ? 0 : 1);
 
@@ -528,8 +609,6 @@ export function DominoModeller({ ddObjectId }: { ddObjectId: DDObjectId }) {
       } else {
         aScale.setXYZ(i, boxAxisScales[0], boxAxisScales[1], boxAxisScales[2]);
       }
-      aOrientation.setX(i, d.orientations[i]);
-      aDirection.setXY(i, directionX, directionY);
       // The outline alone takes the bias; the fill stays put, so a highlighted
       // domino is never drawn at a different height than its neighbours. A hover
       // box needs it as much as a selection box does: without it the neighbours

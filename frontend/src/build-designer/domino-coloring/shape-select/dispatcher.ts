@@ -1,4 +1,4 @@
-import type { DominoData } from "../../dominoes/object-model";
+import type { DominoFaces } from "../../dominoes/faces";
 import type { DominoSelectionEntry } from "../../dominoes/selectionStore";
 import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from "./base";
 
@@ -13,7 +13,10 @@ import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from 
  */
 
 /**
- * Every domino whose MIDPOINT lies inside the shape, ascending.
+ * Every domino whose MIDPOINT lies inside the shape, ascending. The midpoint
+ * is its face's center (dominoes/faces.ts): the middle of the part that is
+ * seen, which for every element without a coloring plane of its own is the
+ * domino's own center.
  *
  * Midpoint, deliberately. The goal of shape selection is a set of dominoes that
  * approximates the shape as closely as possible, and testing each domino's
@@ -35,11 +38,11 @@ import type { AnyShapeSelectDefinition, SelectionGestureMode, ShapePoint } from 
 export function indicesInShape(
   definition: AnyShapeSelectDefinition,
   state: unknown,
-  data: DominoData,
+  faces: DominoFaces,
 ): number[] {
   const result: number[] = [];
-  for (let i = 0; i < data.count; i++) {
-    if (definition.contains(state, data.positions[3 * i], data.positions[3 * i + 1])) {
+  for (let i = 0; i < faces.count; i++) {
+    if (definition.contains(state, faces.centers[2 * i], faces.centers[2 * i + 1])) {
       result.push(i);
     }
   }
@@ -65,7 +68,7 @@ export function indicesInShape(
  * swept instead of leaping to a domino outside it.
  */
 export function nearestToPoint(
-  data: DominoData,
+  faces: DominoFaces,
   candidates: number[],
   cx: number,
   cy: number,
@@ -73,8 +76,8 @@ export function nearestToPoint(
   let best = candidates[0];
   let bestDist = Infinity;
   for (const i of candidates) {
-    const dx = data.positions[3 * i] - cx;
-    const dy = data.positions[3 * i + 1] - cy;
+    const dx = faces.centers[2 * i] - cx;
+    const dy = faces.centers[2 * i + 1] - cy;
     const dist = dx * dx + dy * dy;
     if (dist < bestDist) {
       bestDist = dist;
@@ -104,7 +107,7 @@ export function nearestToPoint(
  * function pure and out-param-free.
  */
 export function selectionFrom(
-  data: DominoData,
+  faces: DominoFaces,
   indices: number[],
   opts: {
     before: DominoSelectionEntry | undefined;
@@ -150,13 +153,13 @@ export function selectionFrom(
   // point at.
   if (opts.selectionGestureMode !== "remove" && indices.length > 0) {
     selectionFixedCornerIndex = nearestToPoint(
-      data,
+      faces,
       indices,
       opts.selectionFixedCornerPoint.x,
       opts.selectionFixedCornerPoint.y,
     );
     selectionMovingCornerIndex = nearestToPoint(
-      data,
+      faces,
       indices,
       opts.selectionMovingCornerPoint.x,
       opts.selectionMovingCornerPoint.y,

@@ -57,11 +57,14 @@ export function encodeSortRows(
   /**
    * Whether a new batch starts at `col` of `row`. A grid is cut every
    * `batchSize` positions; an element that isn't a grid says where its own
-   * batches start (a circle field's quarters), in place of the batch size.
+   * batches start (a circle field's quarters), and one built in sections is cut
+   * at its joins (a fall wall's, one batch per wall), in place of the batch
+   * size.
    */
   const batchStartsAt = (row: number, col: number): boolean => {
     if (!options.batching || col === 0) return false;
     if (model.nonGrid) return model.nonGrid.batchStartsByRow[row].includes(col);
+    if (model.sections) return model.sections.colBoundaries.includes(col);
     return batchSize > 0 && col % batchSize === 0;
   };
 

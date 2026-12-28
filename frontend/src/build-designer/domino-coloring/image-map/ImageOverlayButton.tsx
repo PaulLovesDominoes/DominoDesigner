@@ -17,7 +17,7 @@ import { useStore } from "../../../store";
 import { keyLabel } from "../../../utils/platform";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import toolbarStyles from "@/build-designer/toolbar/Toolbar.module.css";
-import { getDominoSurface } from "../../object-types/registry";
+import { getColoringPlane } from "../../object-types/registry";
 import { loadImageForElement } from "./loadImage";
 import { coverPlacement, imageOriginFor } from "./object-model";
 import { imageMadeOnScreen } from "./visibility";
@@ -148,7 +148,7 @@ export default function ImageOverlayButton({ disabled }: { disabled?: boolean })
    */
   const resetImageSize = () => {
     if (!image || !ddObject) return;
-    const surface = getDominoSurface(ddObject);
+    const surface = getColoringPlane(ddObject);
     const origin = imageOriginFor(ddObject);
     if (!surface || !origin) return;
     const { width, height } = coverPlacement(

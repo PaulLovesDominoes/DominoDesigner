@@ -56,7 +56,8 @@ declare none.
 Every fit (`resetZoom`, `frameDDObject`) puts the camera straight above again. Nothing else needs
 the view to be top-down: every pick is a ray hitting a mesh, so selecting, moving and creating work
 at any tilt. **Domino coloring is always looked at straight on**: the view can't be turned in the
-mode, entering it calls `frameDominoSurface` (straight down for a field, face-on for a heck wall),
+mode, entering it calls `frameColoringPlane` (straight down for a field, face-on for a heck wall,
+level at the front for a fall wall),
 and leaving it calls `restoreViewIfTurned`, which puts back the view from before only if entering
 had to turn it. The scene is unlit by design, so in a tilted view a box's faces are one flat color
 and only the outlines give it shape.
@@ -69,8 +70,9 @@ generic** — it manipulates any DDObject the registry reports as selectable-wit
 names no concrete type. It arms only for the Select tool with no dialog open, so it and
 `CreateByRegionTool` are mutually exclusive.
 
-**An element is clicked on its footprint, and also on its domino surface where that stands off
-the plane** (a heck wall's face, which in a tilted view is most of what is seen of it). So a
+**An element is clicked on its footprint, and also on its coloring plane where that stands off
+the plane** (a heck wall's face, a fall wall's front, which in a tilted view are most of what is
+seen of them). So a
 drag can start well up off the floor, and every drag therefore measures from where the press's
 ray crosses the catch plane's height (`pointAtCatchHeight`), never from where the press landed.
 The face's pick plane lets rays through while a drag is under way, or it would block the catch

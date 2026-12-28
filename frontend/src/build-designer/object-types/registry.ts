@@ -6,6 +6,7 @@ import type {
   DDObjectEditorProps,
   DDObjectId,
   DDObjectGridBuildPlan,
+  DDObjectGridSections,
   DDObjectModellerProps,
   DDObjectNonGridBuildPlan,
   DDObjectTypeDefinition,
@@ -33,6 +34,7 @@ import { buildPlaneDefinition, type BuildPlaneDDObject } from "./buildPlane/obje
 import { fieldElementDefinition, type FieldElementDDObject } from "./fieldElement/object-model";
 import { circleFieldDefinition, type CircleFieldDDObject } from "./circleField/object-model";
 import { heckWallDefinition, type HeckWallDDObject } from "./heckWall/object-model";
+import { fallWallDefinition, type FallWallDDObject } from "./fallWall/object-model";
 import { RESIZE_HANDLES, type ResizeHandleId } from "../canvas/resizeHandles";
 
 // ── Register DDObject types here (name → definition module) ──
@@ -43,13 +45,19 @@ export const DD_OBJECT_TYPES = {
   fieldElement: fieldElementDefinition,
   circleField: circleFieldDefinition,
   heckWall: heckWallDefinition,
+  fallWall: fallWallDefinition,
 } satisfies Record<string, AnyDDObjectTypeDefinition>;
 
 /** Union of all registered DDObject-type names. */
 export type DDObjectType = keyof typeof DD_OBJECT_TYPES;
 
 /** Union of all concrete DDObject shapes — one member per registered type. */
-export type DDObject = BuildPlaneDDObject | FieldElementDDObject | CircleFieldDDObject | HeckWallDDObject;
+export type DDObject =
+  | BuildPlaneDDObject
+  | FieldElementDDObject
+  | CircleFieldDDObject
+  | HeckWallDDObject
+  | FallWallDDObject;
 
 // ── Registry-driven accessors — no per-type switch anywhere else ──
 
@@ -188,10 +196,47 @@ export const getDominoSurface = (ddObject: DDObject): DominoSurface | undefined 
  * footprint, which is the dominoes' own rectangle only when they lie on the
  * plane, and the camera only looks at that footprint face-on when it is
  * looking straight down. A heck wall's dominoes stand on its face instead, and
- * its size is set in its dialog.
+ * its size is set in its dialog. A fall wall's do stand on the build plane, but
+ * are colored from the front, so its footprint is never what is being looked
+ * at, and it counts as not lying on it.
  */
-export const dominoesLieOnBuildPlane = (ddObject: DDObject): boolean =>
-  !DD_OBJECT_TYPES[ddObject.type].dominoSurface;
+export const dominoesLieOnBuildPlane = (ddObject: DDObject): boolean => {
+  const definition = DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition;
+  return !definition.dominoSurface && !definition.dominoColoringPlane;
+};
+
+/**
+ * The plane domino coloring looks straight at for this DDObject (see
+ * `dominoColoringPlane` in base.ts): its own, or else its domino surface. Cast
+ * as per getDDObjectBounds.
+ */
+export const getColoringPlane = (ddObject: DDObject): DominoSurface | undefined => {
+  const fn = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).dominoColoringPlane as
+    | ((ddObject: DDObject) => DominoSurface)
+    | undefined;
+  return fn ? fn(ddObject) : getDominoSurface(ddObject);
+};
+
+/**
+ * Whether the plane this DDObject is colored on stands up off the build plane
+ * rather than lying on it: a heck wall's tilted face, or the front of a fall
+ * wall. Such an element is mostly seen above its footprint in a tilted view, so
+ * the Select tool lets it be clicked on that plane as well.
+ */
+/**
+ * Whether this DDObject is colored on a plane of its own rather than on its
+ * domino surface (`dominoColoringPlane` in base.ts): true for a fall wall. Its
+ * dominoes are seen from the side, so in domino coloring they are measured by
+ * the part of each that is seen (dominoes/visibleFaces.ts) and drawn as tiles
+ * of that shape (dominoes/modeller.tsx).
+ */
+export const hasColoringPlaneOfItsOwn = (ddObject: DDObject): boolean =>
+  !!(DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).dominoColoringPlane;
+
+export const coloringPlaneStandsOffBuildPlane = (ddObject: DDObject): boolean => {
+  const definition = DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition;
+  return !!definition.dominoColoringPlane || !!definition.dominoSurface;
+};
 
 /**
  * Whether domino coloring's arrow keys keep to this DDObject's rows and
@@ -313,11 +358,32 @@ export const getNonGridBuildPlan = (
 
 /**
  * What the build plans need to know about this DDObject's grid when its rows
- * count from the bottom or its columns are staggered, or undefined for a type
- * printed as a field is (see `gridBuildPlan` in base.ts).
+ * count from the bottom, its columns are staggered or it is built in sections,
+ * or undefined for a type printed as a field is (see `gridBuildPlan` in
+ * base.ts). `sections` is bound to the instance and asked for at once, being
+ * undefined for a type built in one piece. Cast as per getDDObjectBounds.
  */
-export const getGridBuildPlan = (ddObject: DDObject): DDObjectGridBuildPlan | undefined =>
-  (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).gridBuildPlan;
+export const getGridBuildPlan = (
+  ddObject: DDObject,
+):
+  | {
+      rowsCountUp: boolean;
+      staggeredColumns: boolean;
+      numberingExplanation: string;
+      sections: DDObjectGridSections | undefined;
+    }
+  | undefined => {
+  const grid = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).gridBuildPlan as
+    | DDObjectGridBuildPlan<DDObject>
+    | undefined;
+  if (!grid) return undefined;
+  return {
+    rowsCountUp: grid.rowsCountUp,
+    staggeredColumns: grid.staggeredColumns,
+    numberingExplanation: grid.numberingExplanation,
+    sections: grid.sections?.(ddObject),
+  };
+};
 
 /**
  * The distances this DDObject gives a builder to mark out, or undefined for a

@@ -188,6 +188,13 @@ function measureTracks(model: PlanModel): Tracks {
   };
 }
 
+/**
+ * Where a page may end along one axis (rows, or columns): after every `step`
+ * rows or columns, or only at the row or column numbers in `boundaries`, which
+ * are the joins of an element built in sections (PlanSections).
+ */
+type PageBreaks = { step: number } | { boundaries: readonly number[] };
+
 /** How many dominoes a page boundary must be a multiple of. */
 function breakStep(rule: PageBreakRule, major: number, minor: number): number {
   if (rule === "Any") return 1;
@@ -196,25 +203,96 @@ function breakStep(rule: PageBreakRule, major: number, minor: number): number {
 }
 
 /**
- * How many dominoes a page holds, given how many fit and how many exist.
- *
- * Rounded **down** to a whole division so a page never cuts one in half, unless
- * the whole element fits, in which case it takes all of it.
+ * Where a page may end down the rows. An element built in sections ends its
+ * pages at the joins, unless the user lets them end anywhere; it has no minor
+ * divisions, so "Major or minor" means the joins too.
  */
-function perPageDown(fits: number, total: number, step: number): number {
-  if (fits >= total) return total;
-  return Math.max(step, Math.floor(fits / step) * step);
+function rowBreaks(model: PlanModel, options: LayoutPlanOptions): PageBreaks {
+  if (model.sections && options.rowBreak !== "Any") {
+    return { boundaries: model.sections.rowBoundaries };
+  }
+  return { step: breakStep(options.rowBreak, options.majorRows, options.minorRows) };
 }
 
 /**
- * The other direction: the smallest whole number of divisions that still covers
- * `needed`. Used when the page count is already decided and the question is how
- * few dominoes a page may hold without adding one — rounding down there would
- * let an extra page appear.
+ * Where a page may end across the columns. Staggered columns have no divisions
+ * (their rules would cut through every other row), so a page may end after any
+ * column. Otherwise as rowBreaks.
  */
-function perPageUp(needed: number, total: number, step: number): number {
+function columnBreaks(model: PlanModel, options: LayoutPlanOptions): PageBreaks {
+  if (model.staggeredColumns) return { step: 1 };
+  if (model.sections && options.colBreak !== "Any") {
+    return { boundaries: model.sections.colBoundaries };
+  }
+  return { step: breakStep(options.colBreak, options.majorCols, options.minorCols) };
+}
+
+/**
+ * The pages for an element whose pages end only at its joins: each page runs
+ * to the farthest join that leaves it no more than `perPage` long. A section
+ * longer than that gets a page to itself, oversized, so the loop always moves
+ * on.
+ */
+function cutsAtBoundaries(
+  total: number,
+  perPage: number,
+  boundaries: readonly number[],
+): Array<[number, number]> {
+  const cuts: Array<[number, number]> = [];
+  let start = 0;
+  // One page per pass, until the last one reaches the end.
+  while (start < total) {
+    // At least to the next join, so the page is never empty...
+    let end = boundaries.find((boundary) => boundary > start) ?? total;
+    // ...and on to the farthest join that still fits.
+    for (const boundary of boundaries) {
+      if (boundary > end && boundary - start <= perPage) end = boundary;
+    }
+    cuts.push([start, end]);
+    start = end;
+  }
+  return cuts;
+}
+
+/**
+ * How many dominoes a page holds, given how many fit and how many exist.
+ *
+ * Rounded **down** to a whole division so a page never cuts one in half, unless
+ * the whole element fits, in which case it takes all of it. With pages ending
+ * at joins, the pages differ in length, and this is the longest of them.
+ */
+function perPageDown(fits: number, total: number, breaks: PageBreaks): number {
+  if (fits >= total) return total;
+  if ("boundaries" in breaks) {
+    const cuts = cutsAtBoundaries(total, fits, breaks.boundaries);
+    return Math.max(...cuts.map(([start, end]) => end - start));
+  }
+  return Math.max(breaks.step, Math.floor(fits / breaks.step) * breaks.step);
+}
+
+/**
+ * The other direction: the fewest dominoes a page may hold and still cover
+ * `total` in `pageCount` pages, rounded up to a whole division. Used when the
+ * page count is already decided and the question is how small the pages may
+ * be — rounding down there would let an extra page appear.
+ */
+function perPageUp(pageCount: number, total: number, breaks: PageBreaks): number {
+  const needed = Math.ceil(total / Math.max(1, pageCount));
   if (needed >= total) return total;
-  return Math.max(step, Math.ceil(needed / step) * step);
+  if ("boundaries" in breaks) {
+    // The joins are uneven, so there is no division to round to: try each
+    // page length in turn, from the shortest that could possibly do.
+    for (let perPage = needed; perPage < total; perPage++) {
+      if (cutsAtBoundaries(total, perPage, breaks.boundaries).length <= pageCount) return perPage;
+    }
+    return total;
+  }
+  return Math.max(breaks.step, Math.ceil(needed / breaks.step) * breaks.step);
+}
+
+/** How many pages `total` dominoes take when each page holds as many of them as fit. */
+function pageCountAt(fits: number, total: number, breaks: PageBreaks): number {
+  return pageCuts(total, perPageDown(fits, total, breaks), breaks).length;
 }
 
 /**
@@ -225,12 +303,14 @@ function perPageUp(needed: number, total: number, step: number): number {
  * wider than a page will hold: such a page carries one oversized division rather
  * than the loop taking zero columns forever.
  */
-function pageCuts(total: number, perPage: number, step: number): Array<[number, number]> {
+function pageCuts(total: number, perPage: number, breaks: PageBreaks): Array<[number, number]> {
   // Never split what already fits. Without this, rounding down to a whole
   // division would cut a field of 55 columns into 40 + 15 even after the
   // capacity above worked out that all 55 fit on the sheet.
   if (perPage >= total) return [[0, total]];
+  if ("boundaries" in breaks) return cutsAtBoundaries(total, perPage, breaks.boundaries);
 
+  const { step } = breaks;
   const take = Math.max(step, Math.floor(perPage / step) * step);
   const cuts: Array<[number, number]> = [];
   for (let start = 0; start < total; start += take) {
@@ -245,15 +325,6 @@ function numberFontFor(cellWidthMm: number, cellHeightMm: number, digits: number
     cellHeightMm * NUMBER_HEIGHT_SHARE,
     Math.max(0, cellWidthMm - 2 * NUMBER_PADDING_MM) / (digits * DIGIT_ASPECT),
   );
-}
-
-/**
- * How many dominoes a page boundary across the columns must be a multiple of.
- * Staggered columns have no divisions (their rules would cut through every
- * other row), so a page may end after any column.
- */
-function columnBreakStep(model: PlanModel, options: LayoutPlanOptions): number {
-  return model.staggeredColumns ? 1 : breakStep(options.colBreak, options.majorCols, options.minorCols);
 }
 
 /**
@@ -375,8 +446,8 @@ export function resolveCapacity(
     return wholeElementCapacity(model, gridWidthMm, gridHeightMm, minCellWidthMm, digits);
   }
 
-  const colStep = columnBreakStep(model, options);
-  const rowStep = breakStep(options.rowBreak, options.majorRows, options.minorRows);
+  const colPageBreaks = columnBreaks(model, options);
+  const rowPageBreaks = rowBreaks(model, options);
   const { colAdvanceMm, colOverhangMm, rowAdvanceMm, rowOverhangMm, dominoWidthMm, dominoHeightMm } =
     tracks;
 
@@ -458,12 +529,8 @@ export function resolveCapacity(
     // smallest cell whose number still reads, which is the fewest pages
     // possible.
     const atMin = fitsAt(minScale);
-    const fewestPagesWide = Math.ceil(
-      model.cols / perPageDown(atMin.cols, model.cols, colStep),
-    );
-    const fewestPagesLong = Math.ceil(
-      model.rows / perPageDown(atMin.rows, model.rows, rowStep),
-    );
+    const fewestPagesWide = pageCountAt(atMin.cols, model.cols, colPageBreaks);
+    const fewestPagesLong = pageCountAt(atMin.rows, model.rows, rowPageBreaks);
 
     // Only "Fit to Pages" reads these, so Automatic asks for nothing and takes
     // both worked-out counts.
@@ -480,16 +547,8 @@ export function resolveCapacity(
     // The fewest dominoes a page may hold and still land on that page count,
     // rounded **up** to a whole division — rounding down would need one more
     // page than was asked for.
-    const neededCols = perPageUp(
-      Math.ceil(model.cols / (requestedWide ?? fewestPagesWide)),
-      model.cols,
-      colStep,
-    );
-    const neededRows = perPageUp(
-      Math.ceil(model.rows / (requestedLong ?? fewestPagesLong)),
-      model.rows,
-      rowStep,
-    );
+    const neededCols = perPageUp(requestedWide ?? fewestPagesWide, model.cols, colPageBreaks);
+    const neededRows = perPageUp(requestedLong ?? fewestPagesLong, model.rows, rowPageBreaks);
 
     scale = Math.min(scaleHolding(neededCols, neededRows), maxScale);
 
@@ -518,8 +577,8 @@ export function resolveCapacity(
     // going spare. Growing without settling the page count first would be the
     // opposite mistake, silently turning a one-sheet layout into two.
     const room = fitsAt(scale);
-    colsPerPage = perPageDown(room.cols, model.cols, colStep);
-    rowsPerPage = perPageDown(room.rows, model.rows, rowStep);
+    colsPerPage = perPageDown(room.cols, model.cols, colPageBreaks);
+    rowsPerPage = perPageDown(room.rows, model.rows, rowPageBreaks);
   }
 
   // The size each domino prints at, which is what its number has to fit in.
@@ -576,11 +635,8 @@ export function paginateLayout(
     return { model, options, geometry, capacity, tracks, pages: [wholePage] };
   }
 
-  const colStep = columnBreakStep(model, options);
-  const rowStep = breakStep(options.rowBreak, options.majorRows, options.minorRows);
-
-  const colRuns = pageCuts(model.cols, capacity.colsPerPage, colStep);
-  const rowRuns = pageCuts(model.rows, capacity.rowsPerPage, rowStep);
+  const colRuns = pageCuts(model.cols, capacity.colsPerPage, columnBreaks(model, options));
+  const rowRuns = pageCuts(model.rows, capacity.rowsPerPage, rowBreaks(model, options));
 
   // Every page: each run of rows (from row 1, which is at the bottom of the
   // drawing when the rows count up), crossed with each run of columns.

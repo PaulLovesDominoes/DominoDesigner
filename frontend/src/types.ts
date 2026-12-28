@@ -49,14 +49,15 @@ export interface CameraApi {
    */
   resetZoom: () => void;
   /**
-   * Look straight at a given DDObject's domino surface (the registry's
-   * getDominoSurface), panned and zoomed so it fills the canvas less a small
+   * Look straight at the plane a given DDObject is colored on (the registry's
+   * getColoringPlane), panned and zoomed so it fills the canvas less a small
    * margin: straight down for an element on the build plane, face-on for a heck
-   * wall. A no-op for a type with no footprint. Called on entering domino
-   * coloring mode (store.ts's enterDominoColoring) and by the toolbar's Fit
-   * button inside it — not on ordinary selection.
+   * wall, level at the front for a fall wall. A no-op for a type with no
+   * footprint. Called on entering domino coloring mode (store.ts's
+   * enterDominoColoring) and by the toolbar's Fit button inside it — not on
+   * ordinary selection.
    */
-  frameDominoSurface: (id: string) => void;
+  frameColoringPlane: (id: string) => void;
   /**
    * Remember the view as it is now. Called on entering domino coloring mode,
    * just before the element is framed, so leaving can put a turned view back.

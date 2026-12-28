@@ -68,9 +68,12 @@ export default function SortPlanEditor({
         onChange={(batching) => update({ batching })}
       />
       {/* An element that isn't a grid batches its rows by its own rule (a
-          circle field's quarters), so there is no batch size to set. */}
+          circle field's quarters), and one built in sections at its joins (a
+          fall wall's walls), so there is no batch size to set. */}
       {model.nonGrid ? (
         <ReadOnlyField label="Batches" value={sentenceCase(model.nonGrid.batchRule)} />
+      ) : model.sections ? (
+        <ReadOnlyField label="Batches" value={`One per ${model.sections.name}`} />
       ) : (
         <NumberField
           label="Dominoes per batch"

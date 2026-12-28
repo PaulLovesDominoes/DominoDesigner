@@ -15,9 +15,9 @@ import {
 import { useStore } from "@/store";
 import {
   applyDDObjectBounds,
-  dominoesLieOnBuildPlane,
+  coloringPlaneStandsOffBuildPlane,
+  getColoringPlane,
   getDDObjectBounds,
-  getDominoSurface,
   getResizeHandles,
   isDDObjectSelectable,
   isDominoColorable,
@@ -644,12 +644,12 @@ function PickPlane({
   const b = getDDObjectBounds(ddObject);
   if (!b) return null;
 
-  // An element whose dominoes stand off the build plane (a heck wall's board)
-  // is mostly seen above its footprint in a tilted view, so clicking only the
-  // footprint would miss it. Its domino surface — the board's face — gets a
-  // pick plane too, which a click on any of its dominoes also reaches, since
+  // An element colored on a plane standing off the build plane (a heck wall's
+  // board, the front of a fall wall) is mostly seen above its footprint in a
+  // tilted view, so clicking only the footprint would miss it. That plane gets
+  // a pick plane too, which a click on most of its dominoes also reaches, since
   // the dominoes have no handlers of their own.
-  const surface = dominoesLieOnBuildPlane(ddObject) ? undefined : getDominoSurface(ddObject);
+  const surface = coloringPlaneStandsOffBuildPlane(ddObject) ? getColoringPlane(ddObject) : undefined;
   const surfacePlacement = surface ? surfaceTransform(surface) : undefined;
 
   // `raycast` is the method three.js calls to ask a mesh whether a ray hits

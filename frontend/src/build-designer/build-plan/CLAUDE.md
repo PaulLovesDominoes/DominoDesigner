@@ -103,9 +103,27 @@ wall is the one today, and both flags are true for it:
   before, and the CSV writes the top row first, so row 1 is its last grid line.
 - **`staggeredColumns`: the rows are offset like bricks**, so a column number is a place along its
   row rather than a straight line, and a column rule would cut through every other row. The Layout
-  draws row rules only, pages may end after any column (`columnBreakStep`), and the options panel
+  draws row rules only, pages may end after any column (`columnBreaks`), and the options panel
   hides the column settings and says why. A domino belongs to the page its column falls on, so page
   edges show the stagger.
+
+**An element built in sections also says where they start** (`gridBuildPlan.sections`): a fall
+wall, whose sections are its walls. `model.ts` turns each wall's first row and column into
+`PlanModel.sections`, a list per axis of the plan row or column where each section starts, from 0
+to the total. Three things read it in place of the division settings:
+
+- **The Layout's thick rules fall at the joins**, with no thin ones, and the options hide the
+  division counts.
+- **A page ends only at a join** unless the break rule is Any (`paginate.ts`'s `PageBreaks`). The
+  joins are uneven (side-by-side walls need not hold the same number of dominoes), so pages are cut
+  at the farthest join
+  that fits rather than every so many columns, and `perPageUp` searches for the shortest page
+  length that keeps the page count.
+- **The Sort Plan batches each row at the column joins**, one batch per wall, in place of the
+  batch size.
+
+A fall wall counts its rows down (`rowsCountUp` false): it is built from the top down, so its top
+row is row 1, as on a field.
 
 **Pagination measures tracks as an advance plus an overhang** (`paginate.ts`'s `Tracks`), not as
 one cell size: n columns span `n * advance + overhang`. For a field the advance is the pitch and
@@ -132,13 +150,14 @@ The one place that reads the domino columns, resolves colours, or decides which 
 so the two documents can never disagree about a colour number or a row number. It names no element
 type. **Two existing sources answer two different questions, and keeping them apart is the point:**
 
-- **`DominoData.positions` plus `dominoes/footprint.ts`'s `dominoFootprintHalfExtents`** answer
-  *where a domino is drawn and how big*. The type's own modeller already wrote the positions, and
-  the footprint is the room the type says each domino owns. **This is what makes the printed cell
-  proportions match the canvas with no ratio computed anywhere** — a field's cell comes out about
-  twice as tall as it is wide because that is what it measures. It must use the **raw**
-  `getDominoExpansion` and never `resolveDominoExpansion`, which reports zeroes unless the Expand
-  toggle is on; a printed plan cannot depend on a view toggle, the same rule a mapping run follows.
+- **`dominoes/faces.ts`'s `dominoFootprintFaces`** answers *where a domino is seen and how
+  big*: each domino's face on the coloring plane plus the room the type says it owns. For most
+  types that is the type's own positions and footprint; for a fall wall it is the part of each
+  domino seen from the front, so its floor row prints taller. **This is what makes the printed
+  cell proportions match the canvas with no ratio computed anywhere** — a field's cell comes out
+  about twice as tall as it is wide because that is what it measures. It uses the **raw**
+  `getDominoExpansion` and never the Expand toggle's; a printed plan cannot depend on a view
+  toggle, the same rule a mapping run follows.
 - **`dominoRowCol`** answers *what a domino is called* — row and column numbers on the page, where
   the division rules fall, and the order the sort plan walks in.
 

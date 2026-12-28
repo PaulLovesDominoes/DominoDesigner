@@ -1,13 +1,14 @@
 import {
+  getColoringPlane,
   getDominoLayoutAnchor,
   getDominoOrientation,
   getDominoSize,
-  getDominoSurface,
+  hasColoringPlaneOfItsOwn,
 } from "../../object-types/registry";
 import type { DDObject } from "../../object-types/registry";
 import type { DominoSurface } from "../../object-types/base";
 import type { Bounds } from "../../../types";
-import { orientedDominoSize } from "../../dominoes/object-model";
+import { coloringTileDepth, orientedDominoSize } from "../../dominoes/object-model";
 import { worldToSurface } from "../../dominoes/surfaceTransform";
 
 /**
@@ -38,8 +39,9 @@ export interface DominoImageMap {
   naturalHeight: number;
 
   /**
-   * The picture's rectangle in mm, on the element's domino surface (the build
-   * plane for a field, the face of a heck wall), relative to the element's
+   * The picture's rectangle in mm, on the plane the element is colored on (the
+   * build plane for a field, the face of a heck wall, the front of a fall
+   * wall), relative to the element's
    * domino layout anchor — NOT to its position or its boundary box. See
    * `dominoLayoutAnchor` in object-types/base.ts for why; the short version is
    * that resizing a field from its west or south edge moves the box while the
@@ -125,11 +127,15 @@ export function imageMapRecordsEqual(
 const IMAGE_Z_GAP_FRACTION = 1 / 24;
 
 /**
- * How far the edited element's dominoes reach out of their surface: the height
- * every z below is worked out from.
+ * How far the edited element's dominoes reach out of the plane it is colored
+ * on: the height every z below is worked out from. For an element colored on a
+ * plane of its own (a fall wall) that is the depth of the tiles its dominoes
+ * are drawn as in domino coloring.
  */
 export const dominoHeightOffSurface = (ddObject: DDObject) =>
-  orientedDominoSize(getDominoSize(ddObject), getDominoOrientation(ddObject)).up;
+  hasColoringPlaneOfItsOwn(ddObject)
+    ? coloringTileDepth(getDominoSize(ddObject))
+    : orientedDominoSize(getDominoSize(ddObject), getDominoOrientation(ddObject)).up;
 
 /** Where the picture sits with layer "above" — clear of every domino. */
 const imageAboveZ = (dominoHeight: number) => dominoHeight * (1 + IMAGE_Z_GAP_FRACTION);
@@ -154,9 +160,9 @@ export const imageLayerZ = (layer: ImageMapLayer, dominoHeight: number) =>
 export const MIN_IMAGE_MM = 1;
 
 /**
- * The point `ddObject`'s image coordinates are measured from, in its domino
- * surface's own coordinates — the ones DominoData.positions are in, measured
- * from the surface's lower-left corner.
+ * The point `ddObject`'s image coordinates are measured from, in its coloring
+ * plane's own coordinates (the registry's getColoringPlane: its domino surface,
+ * or the front of a fall wall), measured from the plane's lower-left corner.
  *
  * The one answer every consumer reads — the modeller that draws the picture, the
  * tool that drags it and the mapping run that samples it. If those three
@@ -169,7 +175,7 @@ export const MIN_IMAGE_MM = 1;
  * which case there is nowhere to put a picture.
  */
 export function imageOriginFor(ddObject: DDObject): { x: number; y: number } | undefined {
-  const surface = getDominoSurface(ddObject);
+  const surface = getColoringPlane(ddObject);
   if (!surface) return undefined;
   const anchor = getDominoLayoutAnchor(ddObject);
   // An anchor is a point on the build plane (see dominoLayoutAnchor in base.ts).

@@ -6,10 +6,8 @@ import { useStore } from "../../store";
 import { isAddModifier } from "../../utils/platform";
 import {
   getArrowKeysFollowAxes,
+  getColoringPlane,
   getDominoFormFactor,
-  getDominoOrientation,
-  getDominoSize,
-  getDominoSurface,
   getSnapShapePoint,
 } from "../object-types/registry";
 import { colorableInventoryEntries } from "../../domino-inventory/object-model";
@@ -17,8 +15,14 @@ import type { DDObjectId, DominoSurface } from "../object-types/base";
 import type { Bounds } from "../../types";
 import { useDominoDataStore } from "../dominoes/store";
 import { surfaceTransform, worldToSurface } from "../dominoes/surfaceTransform";
-import { resolveDominoHalfExtents } from "../dominoes/expansion";
-import { halfExtentsOf, type DominoHalfExtents } from "../dominoes/footprint";
+import { resolveDrawnDominoFaces } from "../dominoes/expansion";
+import type { DominoHalfExtents } from "../dominoes/footprint";
+import {
+  dominoFaces,
+  newFaceHalfExtents,
+  readFaceHalfExtents,
+  type DominoFaces,
+} from "../dominoes/faces";
 import {
   HIDE_SWATCH_ID,
   UNASSIGNED_SWATCH_ID,
@@ -27,7 +31,6 @@ import {
 import {
   indicesWithCentersBetween,
   nearestInDirection,
-  type DominoData,
   type Direction,
 } from "../dominoes/object-model";
 import { footprintBounds, footprintTouchesRect } from "../../utils/orientedRect";
@@ -125,42 +128,37 @@ interface Rect {
 }
 
 /**
- * The smallest axis-aligned rectangle holding a domino's footprint on the build
- * plane, parent-relative — the footprint itself for a domino that hasn't been
- * turned. Every hit test below measures against the footprint, with `half` from
- * dominoes/expansion.ts's resolveDominoHalfExtents, so it follows both the
- * element's form factor and the Expand toggle: a domino drawn oversized must be
- * selectable at the size it is drawn, or the rubber band visibly cuts through
- * one without taking it. `half` is per side, hence four terms rather than two.
+ * The smallest axis-aligned rectangle holding a domino's face — the face itself
+ * for a domino that hasn't been turned. Every hit test below measures against
+ * the faces as drawn (dominoes/expansion.ts's resolveDrawnDominoFaces), so it
+ * follows both the element's form factor and the Expand toggle: a domino drawn
+ * oversized must be selectable at the size it is drawn, or the rubber band
+ * visibly cuts through one without taking it. `scratch` is filled with the
+ * face's half-extents, so a loop over every domino allocates nothing for them.
  */
-function footprint(data: DominoData, i: number, half: DominoHalfExtents): Rect {
+function faceBounds(faces: DominoFaces, i: number, scratch: DominoHalfExtents): Rect {
   return footprintBounds(
-    data.positions[3 * i],
-    data.positions[3 * i + 1],
-    data.directions[2 * i],
-    data.directions[2 * i + 1],
-    half,
+    faces.centers[2 * i],
+    faces.centers[2 * i + 1],
+    faces.directions[2 * i],
+    faces.directions[2 * i + 1],
+    readFaceHalfExtents(faces, i, scratch),
   );
 }
 
 /**
  * Where the mode outline is drawn: MODE_OUTLINE_MARGIN outside every domino's
- * drawn footprint, in the surface's own coordinates (the ones DominoData
- * positions are in). Falls back to the whole surface for an element with no
- * dominoes.
+ * drawn face, in the surface's own coordinates (the ones DominoData positions
+ * are in). Falls back to the whole surface for an element with no dominoes.
  *
  * Measured off the dominoes rather than the element's `bounds()`, which keeps
  * the outline type-agnostic and is safe in a way substituting this for a type's
  * `bounds()` would not be: the outline is decorative, and nothing measures a
- * drag against it. Each domino's own footprint goes in, since dominoes may be
- * turned and a turned one reaches out by a different amount on each axis.
+ * drag against it. Each domino's own face goes in, since dominoes may be turned
+ * and a turned one reaches out by a different amount on each axis.
  */
-function modeOutlineRect(
-  surface: DominoSurface,
-  data: DominoData | undefined,
-  half: DominoHalfExtents,
-): Bounds {
-  if (!data || data.count === 0) {
+function modeOutlineRect(surface: DominoSurface, faces: DominoFaces | undefined): Bounds {
+  if (!faces || faces.count === 0) {
     return {
       x: -MODE_OUTLINE_MARGIN,
       y: -MODE_OUTLINE_MARGIN,
@@ -168,13 +166,14 @@ function modeOutlineRect(
       height: surface.height + 2 * MODE_OUTLINE_MARGIN,
     };
   }
-  // The rectangle holding every domino's footprint.
+  // The rectangle holding every domino's face.
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (let i = 0; i < data.count; i++) {
-    const f = footprint(data, i, half);
+  const scratch = newFaceHalfExtents();
+  for (let i = 0; i < faces.count; i++) {
+    const f = faceBounds(faces, i, scratch);
     minX = Math.min(minX, f.minX);
     minY = Math.min(minY, f.minY);
     maxX = Math.max(maxX, f.maxX);
@@ -189,26 +188,28 @@ function modeOutlineRect(
 }
 
 /**
- * Intersection test: every domino whose footprint overlaps `rect` at all,
- * however slightly. This is what a rubber-band drag uses — a box the user can
- * see cutting across a row is expected to take that row.
+ * Intersection test: every domino whose face (as drawn, Expand included)
+ * overlaps `rect` at all, however slightly. This is what a rubber-band drag
+ * uses — a box the user can see cutting across a row is expected to take that
+ * row.
  *
  * Deliberately not used for Shift+Arrow, whose box runs exactly to the edges
  * of the two corner dominoes (dominoes/object-model.ts's
  * indicesWithCentersBetween): an overlap test there would take the next row
  * out, on the far side of a tight pitch.
  */
-function touchedIndices(data: DominoData, rect: Rect, half: DominoHalfExtents): number[] {
+function touchedIndices(faces: DominoFaces, rect: Rect): number[] {
   const result: number[] = [];
-  for (let i = 0; i < data.count; i++) {
-    // The turned footprint itself, not the rectangle holding it, which would
-    // take a turned domino whose empty corner the box merely clipped.
+  const scratch = newFaceHalfExtents();
+  for (let i = 0; i < faces.count; i++) {
+    // The turned face itself, not the rectangle holding it, which would take a
+    // turned domino whose empty corner the box merely clipped.
     const touches = footprintTouchesRect(
-      data.positions[3 * i],
-      data.positions[3 * i + 1],
-      data.directions[2 * i],
-      data.directions[2 * i + 1],
-      half,
+      faces.centers[2 * i],
+      faces.centers[2 * i + 1],
+      faces.directions[2 * i],
+      faces.directions[2 * i + 1],
+      readFaceHalfExtents(faces, i, scratch),
       rect,
     );
     if (touches) result.push(i);
@@ -256,18 +257,16 @@ function sameIndices(a: number[], b: number[]): boolean {
  * that touches them only sets them for a Shift+Arrow that may follow.
  */
 function recomputeFromRect(
-  data: DominoData,
+  faces: DominoFaces,
   baseSelection: Set<number>,
   selectionFixedCornerIndex: number,
   selectionMovingCornerIndex: number,
-  half: DominoHalfExtents,
 ): Set<number> {
   const selected = new Set(baseSelection);
   const between = indicesWithCentersBetween(
-    data,
+    faces,
     selectionFixedCornerIndex,
     selectionMovingCornerIndex,
-    half,
   );
   for (const i of between) selected.add(i);
   return selected;
@@ -385,10 +384,10 @@ export default function DominoColoringTool() {
     s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined,
   );
 
-  // The surface the edited element's dominoes lie on (the build plane for a
-  // field, the face of a heck wall), and the place and turn of the <group>
-  // everything below is drawn inside. Worked out from the element rather than in
-  // a store selector: getDominoSurface builds a fresh object with nested
+  // The plane the edited element is colored on (the build plane for a field,
+  // the face of a heck wall, the front of a fall wall), and the place and turn
+  // of the <group> everything below is drawn inside. Worked out from the element
+  // rather than in a store selector: getColoringPlane builds a fresh object with nested
   // objects inside it, which a selector would hand back as "changed" on every
   // store write, re-rendering forever (the React #185 trap). The element itself
   // is the store's own stable reference, and is the only thing the answer
@@ -396,11 +395,13 @@ export default function DominoColoringTool() {
   // no longer exists), same as SelectionTool's equivalent guard.
   //
   // Everything this tool keeps — the gesture's start, the rubber band's corner,
-  // the brush's nib — is in the surface's own coordinates, the ones
-  // DominoData.positions are in. A pointer's world point is turned into them by
-  // worldToSurface the moment it arrives, in each handler, and nowhere else.
+  // the brush's nib — is in the plane's own coordinates, the ones the dominoes'
+  // faces are in (dominoes/faces.ts). A pointer's world point is turned into
+  // them by worldToSurface the moment it arrives, in each handler, and nowhere
+  // else. (The name `surface` is kept from when this was always the domino
+  // surface, which it still is for every element but a fall wall.)
   const surface = useMemo(
-    () => (editedDDObject ? getDominoSurface(editedDDObject) : undefined),
+    () => (editedDDObject ? getColoringPlane(editedDDObject) : undefined),
     [editedDDObject],
   );
   const surfacePlacement = useMemo(
@@ -508,11 +509,7 @@ export default function DominoColoringTool() {
   const outlineRect = useMemo(
     () =>
       dominoColoringId && surface
-        ? modeOutlineRect(
-            surface,
-            useDominoDataStore.getState().get(dominoColoringId),
-            resolveDominoHalfExtents(dominoColoringId),
-          )
+        ? modeOutlineRect(surface, resolveDrawnDominoFaces(dominoColoringId))
         : null,
     // dataVersion/dominoExpanded are deliberate deps despite not appearing
     // above: they are the reactive signals behind the two imperative reads,
@@ -667,23 +664,24 @@ export default function DominoColoringTool() {
       );
     };
 
-    // When the element keeps arrow steps on its rows and columns (a field, and
-    // a heck wall, whose staggered rows would otherwise send Left/Right
-    // diagonally), the span a step must land within: the domino's own
-    // half-extents, without Expand's room, so the toggle can't change where an
-    // arrow goes. Undefined for the nearest-ahead rule. Read at the keypress
-    // rather than subscribed, like the domino data below, so this effect
+    // What the arrow keys step across: the dominoes' faces at their own size,
+    // without Expand's room, so the toggle can't change where an arrow goes;
+    // and whether the element keeps steps on its rows and columns (a field,
+    // and a heck wall, whose staggered rows would otherwise send Left/Right
+    // diagonally). Read at the keypress rather than subscribed, so this effect
     // needn't rerun when the element changes.
-    const arrowKeysFollowAxesWithin = () => {
+    const arrowKeyTargets = () => {
       const ddObject = useStore.getState().ddObjects[dominoColoringId];
-      if (!ddObject || !getArrowKeysFollowAxes(ddObject)) return undefined;
-      return halfExtentsOf(getDominoSize(ddObject), undefined, getDominoOrientation(ddObject));
+      const data = useDominoDataStore.getState().get(dominoColoringId);
+      if (!ddObject || !data) return undefined;
+      return { faces: dominoFaces(ddObject, data), followAxes: getArrowKeysFollowAxes(ddObject) };
     };
 
     const runPlainArrow = (direction: Direction) => {
-      const data = useDominoDataStore.getState().get(dominoColoringId);
+      const targets = arrowKeyTargets();
       const entry = useDominoSelectionStore.getState().get(dominoColoringId);
-      if (!data || !entry || entry.selected.size === 0) return;
+      if (!targets || !entry || entry.selected.size === 0) return;
+      const { faces, followAxes } = targets;
 
       const axis = direction === "+x" || direction === "-x" ? 0 : 1;
       const sign = direction === "+x" || direction === "+y" ? 1 : -1;
@@ -694,8 +692,8 @@ export default function DominoColoringTool() {
       let bestY = -Infinity;
       let bestX = Infinity;
       for (const i of entry.selected) {
-        const x = data.positions[3 * i];
-        const y = data.positions[3 * i + 1];
+        const x = faces.centers[2 * i];
+        const y = faces.centers[2 * i + 1];
         const primary = (axis === 0 ? x : y) * sign;
         const better =
           primary > bestPrimary + EPS ||
@@ -710,7 +708,7 @@ export default function DominoColoringTool() {
       }
       if (refIndex === undefined) return;
 
-      const target = nearestInDirection(data, refIndex, direction, arrowKeysFollowAxesWithin());
+      const target = nearestInDirection(faces, refIndex, direction, followAxes);
       if (target === undefined) return; // already at the edge
 
       // A plain arrow deliberately ignores the stored corners — it steps from
@@ -726,24 +724,26 @@ export default function DominoColoringTool() {
     };
 
     const runShiftArrow = (direction: Direction) => {
-      const data = useDominoDataStore.getState().get(dominoColoringId);
+      const targets = arrowKeyTargets();
+      const drawnFaces = resolveDrawnDominoFaces(dominoColoringId);
       const entry = useDominoSelectionStore.getState().get(dominoColoringId);
-      if (!data || !entry) return;
+      if (!targets || !drawnFaces || !entry) return;
 
+      // The moving corner steps as a plain arrow does, but the box it then
+      // fills reaches the corners' faces as drawn, Expand included.
       const nextMovingCorner =
         nearestInDirection(
-          data,
+          targets.faces,
           entry.selectionMovingCornerIndex,
           direction,
-          arrowKeysFollowAxesWithin(),
+          targets.followAxes,
         ) ??
         entry.selectionMovingCornerIndex;
       const selected = recomputeFromRect(
-        data,
+        drawnFaces,
         entry.baseSelection,
         entry.selectionFixedCornerIndex,
         nextMovingCorner,
-        resolveDominoHalfExtents(dominoColoringId),
       );
       useDominoSelectionStore.getState().replace(dominoColoringId, {
         selected,
@@ -953,7 +953,7 @@ export default function DominoColoringTool() {
     );
   }
 
-  /** A pointer's world point, in the surface coordinates DominoData.positions are in. */
+  /** A pointer's world point, in the coloring plane's coordinates, the ones the faces are in. */
   const toSurface = (worldPoint: { x: number; y: number; z: number }) =>
     worldToSurface(surface, worldPoint);
 
@@ -975,14 +975,15 @@ export default function DominoColoringTool() {
     setBrushCursor({ x: surfacePoint.x, y: surfacePoint.y, painting: brushPaintingRef.current });
     invalidate();
 
-    const data = useDominoDataStore.getState().get(dominoColoringId);
-    if (!data) return;
+    // A brush goes by the faces' centers, which Expand never moves.
+    const faces = resolveDrawnDominoFaces(dominoColoringId);
+    if (!faces) return;
     const indices = indicesUnderBrush(
       brushDefinition,
       brushSizeMm,
       surfacePoint.x,
       surfacePoint.y,
-      data,
+      faces,
     );
 
     // Painted before the redraw guard below, never after. The first frame of a
@@ -1031,16 +1032,16 @@ export default function DominoColoringTool() {
    * containment test and control points in place of the rectangle's.
    */
   const resolveShapeToSelection = (
-    data: DominoData,
+    faces: DominoFaces,
     g: GestureSequenceState,
     sequence: ShapeGestureSequence,
     force: boolean,
   ): DominoSelectionEntry | null => {
-    const indices = indicesInShape(sequence.definition, sequence.state, data);
+    const indices = indicesInShape(sequence.definition, sequence.state, faces);
     if (!force && g.lastIndices && sameIndices(indices, g.lastIndices)) return null;
     g.lastIndices = indices;
     const points = sequence.definition.controlPoints(sequence.state);
-    return selectionFrom(data, indices, {
+    return selectionFrom(faces, indices, {
       before: g.before,
       selectionGestureMode: g.selectionGestureMode,
       selectionFixedCornerPoint: points.selectionFixedCornerPoint,
@@ -1071,9 +1072,11 @@ export default function DominoColoringTool() {
     g.shape = sequence;
     setShapeSequence(sequence);
 
-    const data = useDominoDataStore.getState().get(dominoColoringId);
-    if (data) {
-      const entry = resolveShapeToSelection(data, g, sequence, step.status === "done");
+    // A shape goes by the faces' centers, which Expand never moves, so the
+    // faces as drawn serve as well as any (and are already worked out).
+    const faces = resolveDrawnDominoFaces(dominoColoringId);
+    if (faces) {
+      const entry = resolveShapeToSelection(faces, g, sequence, step.status === "done");
       if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
     }
 
@@ -1150,11 +1153,8 @@ export default function DominoColoringTool() {
     // shape does. The trailing pointerup then arrives with the gesture already
     // gone, which onPointerUp's existing `if (!g) return` absorbs.
     if (live?.dragging) {
-      const data = useDominoDataStore.getState().get(dominoColoringId);
-      if (data) {
-        const entry = resolveDragToSelection(data, live, toSurface(e.point), true);
-        if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
-      }
+      const entry = resolveDragToSelection(live, toSurface(e.point), true);
+      if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
       gestureSequenceRef.current = null;
       setDragCurrent(null);
       invalidate();
@@ -1200,13 +1200,16 @@ export default function DominoColoringTool() {
    * redraw. `force` skips that shortcut for the final resolve at pointerup.
    */
   const resolveDragToSelection = (
-    data: DominoData,
     g: GestureSequenceState,
     endOnSurface: { x: number; y: number },
     force: boolean,
   ): DominoSelectionEntry | null => {
-    // Both corners are already in the surface coordinates DominoData.positions
-    // are in, so the box can be measured against the dominoes directly.
+    // The faces as drawn, Expand included, since the box is tested against
+    // what the user sees.
+    const faces = resolveDrawnDominoFaces(dominoColoringId);
+    if (!faces) return null;
+    // Both corners are already in the surface coordinates the faces are in, so
+    // the box can be measured against them directly.
     const startOnSurface = g.startOnSurface;
     const rect: Rect = {
       minX: Math.min(startOnSurface.x, endOnSurface.x),
@@ -1214,7 +1217,7 @@ export default function DominoColoringTool() {
       minY: Math.min(startOnSurface.y, endOnSurface.y),
       maxY: Math.max(startOnSurface.y, endOnSurface.y),
     };
-    const touched = touchedIndices(data, rect, resolveDominoHalfExtents(dominoColoringId));
+    const touched = touchedIndices(faces, rect);
     if (!force && g.lastIndices && sameIndices(touched, g.lastIndices)) return null;
     g.lastIndices = touched;
 
@@ -1224,7 +1227,7 @@ export default function DominoColoringTool() {
     // corners, so Shift+Arrow always extends from wherever the gesture ended,
     // whichever corner that geometrically was — mirrors Excel's
     // click-drag-then-shift-arrow behavior.
-    return selectionFrom(data, touched, {
+    return selectionFrom(faces, touched, {
       before: g.before,
       selectionGestureMode: g.selectionGestureMode,
       selectionFixedCornerPoint: startOnSurface,
@@ -1273,9 +1276,7 @@ export default function DominoColoringTool() {
 
     // Preview which dominoes the box has swept so far. Nothing here paints:
     // a selection gesture only ever changes which dominoes are selected.
-    const data = useDominoDataStore.getState().get(dominoColoringId);
-    if (!data) return;
-    const entry = resolveDragToSelection(data, g, surfacePoint, false);
+    const entry = resolveDragToSelection(g, surfacePoint, false);
     if (entry) useDominoSelectionStore.getState().replace(dominoColoringId, entry);
   };
 
@@ -1314,7 +1315,7 @@ export default function DominoColoringTool() {
       if (g.dragging) {
         // Same resolve the live preview has been running; forced, so the final
         // state is committed even if this frame swept nothing new.
-        const entry = resolveDragToSelection(data, g, toSurface(e.point), true);
+        const entry = resolveDragToSelection(g, toSurface(e.point), true);
         if (entry) selectionStore.replace(dominoColoringId, entry);
       } else if (g.selectionGestureMode === "remove") {
         // Alt was held, but this was a click rather than a drag. If the domino
@@ -1414,12 +1415,13 @@ export default function DominoColoringTool() {
       : null;
 
   return (
-    // Everything this tool draws is in the edited element's surface
-    // coordinates, the ones DominoData.positions are in, so it all sits inside
-    // one <group> carrying the surface's place and turn — the same place and
-    // turn dominoes/modeller.tsx draws the dominoes with. For a field the turn
-    // is none and the place is its corner; for a heck wall the group leans back
-    // with the wall's face, so the band, the shapes and the nib lie on it.
+    // Everything this tool draws is in the edited element's coloring plane's
+    // coordinates, the ones its faces are in, so it all sits inside one <group>
+    // carrying the plane's place and turn — the same place and turn
+    // dominoes/modeller.tsx draws the dominoes (or a fall wall's tiles) with.
+    // For a field the turn is none and the place is its corner; for a heck wall
+    // the group leans back with the wall's face, and for a fall wall it stands
+    // up across the front, so the band, the shapes and the nib lie on it.
     <group position={surfacePlacement.position} quaternion={surfacePlacement.turn}>
       {/* Light grey, no-fill context indicator — this DDObject's dominoes are
           being edited. No resize handles: nothing in this pass changes the

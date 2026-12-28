@@ -136,7 +136,7 @@ function pageSvg(
   const { staggeredColumns, rowsCountUp } = plan.model;
   const rules: string[] = [];
   for (let col = page.colStart + 1; col < page.colEnd && !staggeredColumns; col++) {
-    const width = ruleWidth(col, plan.options.majorCols, plan.options.minorCols);
+    const width = colRuleWidth(plan, col);
     if (!width) continue;
     const x = (colStartMm[col] - page.originXMm) * scale;
     rules.push(
@@ -144,7 +144,7 @@ function pageSvg(
     );
   }
   for (let row = page.rowStart + 1; row < page.rowEnd; row++) {
-    const width = ruleWidth(row, plan.options.majorRows, plan.options.minorRows);
+    const width = rowRuleWidth(plan, row);
     if (!width) continue;
     // The rule goes between this row and the one numbered before it: along this
     // row's top edge when the rows run down the page, and along its bottom
@@ -164,17 +164,16 @@ function pageSvg(
   // All four rather than only the trailing pair: the right edge of one sheet and
   // the left edge of the next are the *same* boundary, and they have to match
   // when the sheets are laid side by side.
-  const edge = (index: number, major: number, minor: number) =>
-    Math.max(BORDER_RULE_MM, ruleWidth(index, major, minor));
+  const colEdge = (col: number) => Math.max(BORDER_RULE_MM, colRuleWidth(plan, col));
+  const rowEdge = (row: number) => Math.max(BORDER_RULE_MM, rowRuleWidth(plan, row));
 
   // Staggered columns have no divisions, so their side edges are only the
   // grid's outline. Rows that count up have their first row at the bottom of
   // the page, so the bottom edge is the one before it.
-  const { majorCols, minorCols, majorRows, minorRows } = plan.options;
-  const left = staggeredColumns ? BORDER_RULE_MM : edge(page.colStart, majorCols, minorCols);
-  const right = staggeredColumns ? BORDER_RULE_MM : edge(page.colEnd, majorCols, minorCols);
-  const top = edge(rowsCountUp ? page.rowEnd : page.rowStart, majorRows, minorRows);
-  const bottom = edge(rowsCountUp ? page.rowStart : page.rowEnd, majorRows, minorRows);
+  const left = staggeredColumns ? BORDER_RULE_MM : colEdge(page.colStart);
+  const right = staggeredColumns ? BORDER_RULE_MM : colEdge(page.colEnd);
+  const top = rowEdge(rowsCountUp ? page.rowEnd : page.rowStart);
+  const bottom = rowEdge(rowsCountUp ? page.rowStart : page.rowEnd);
 
   rules.push(
     `<line x1="0" y1="0" x2="0" y2="${mm(heightMm)}" stroke-width="${left}"/>`,
@@ -235,6 +234,24 @@ function ruleWidth(index: number, major: number, minor: number): number {
 }
 
 /**
+ * How thick the rule before this plan row is. An element built in sections
+ * (a fall wall) has a thick rule at each join and no others; any other has one
+ * every so many rows, as the options say.
+ */
+function rowRuleWidth(plan: PaginatedLayout, row: number): number {
+  const sections = plan.model.sections;
+  if (sections) return sections.rowBoundaries.includes(row) ? MAJOR_RULE_MM : 0;
+  return ruleWidth(row, plan.options.majorRows, plan.options.minorRows);
+}
+
+/** The same for the rule before this plan column. */
+function colRuleWidth(plan: PaginatedLayout, col: number): number {
+  const sections = plan.model.sections;
+  if (sections) return sections.colBoundaries.includes(col) ? MAJOR_RULE_MM : 0;
+  return ruleWidth(col, plan.options.majorCols, plan.options.minorCols);
+}
+
+/**
  * The element's distances for marking out, as a line under the legend: in the
  * chosen units, with a `||` between every group. Empty when there are none.
  */
@@ -254,9 +271,7 @@ function markingsHtml(plan: PaginatedLayout, options: LayoutPlanOptions): string
   // groupSize distances.
   const { groupSize } = markings;
   const startsGroup = (index: number) =>
-    groupSize === "layoutRowRules"
-      ? ruleWidth(index, options.majorRows, options.minorRows) > 0
-      : index % groupSize === 0;
+    groupSize === "layoutRowRules" ? rowRuleWidth(plan, index) > 0 : index % groupSize === 0;
 
   // The distances in groups, joined with dashes within a group and || between.
   const groups: string[][] = [];

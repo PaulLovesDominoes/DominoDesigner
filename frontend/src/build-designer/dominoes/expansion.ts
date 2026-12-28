@@ -1,7 +1,8 @@
 import { useStore } from "../../store";
-import { getDominoExpansion, getDominoOrientation, getDominoSize } from "../object-types/registry";
+import { getDominoExpansion } from "../object-types/registry";
 import type { DDObjectId, DominoExpansion } from "../object-types/base";
-import { halfExtentsOf, type DominoHalfExtents } from "./footprint";
+import { dominoFacesWithRoom, type DominoFaces } from "./faces";
+import { useDominoDataStore } from "./store";
 
 /**
  * Resolves domino coloring mode's Expand toggle against the element type's own
@@ -44,22 +45,19 @@ export function resolveDominoExpansion(ddObjectId: DDObjectId): DominoExpansion 
 }
 
 /**
- * How far each of `ddObjectId`'s dominoes currently reaches from its center, as
- * drawn: half the element's own domino size as its dominoes sit (standing or
- * flat), plus whatever resolveDominoExpansion adds. This is what
+ * `ddObjectId`'s faces (dominoes/faces.ts) as they are currently drawn: each
+ * domino's face plus whatever resolveDominoExpansion adds. This is what
  * DominoColoringTool hit-tests against, so a click or a rubber band takes a
  * domino at exactly the size it is drawn, whatever its form factor and whether
- * or not Expand is on.
+ * or not Expand is on. Undefined while the element or its dominoes don't exist.
  *
  * Imperative for the same reason as resolveDominoExpansion, and reads the same
- * inputs, so the same subscriptions cover it.
+ * inputs plus the domino data, so subscribe to those and its version. The faces
+ * are kept between calls, so asking on every frame of a drag costs nothing.
  */
-export function resolveDominoHalfExtents(ddObjectId: DDObjectId): DominoHalfExtents {
+export function resolveDrawnDominoFaces(ddObjectId: DDObjectId): DominoFaces | undefined {
   const ddObject = useStore.getState().ddObjects[ddObjectId];
-  if (!ddObject) return { left: 0, right: 0, down: 0, up: 0 };
-  return halfExtentsOf(
-    getDominoSize(ddObject),
-    resolveDominoExpansion(ddObjectId),
-    getDominoOrientation(ddObject),
-  );
+  const data = useDominoDataStore.getState().get(ddObjectId);
+  if (!ddObject || !data) return undefined;
+  return dominoFacesWithRoom(ddObject, data, resolveDominoExpansion(ddObjectId));
 }

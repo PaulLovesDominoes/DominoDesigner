@@ -10,8 +10,9 @@
  * mutation discipline.
  */
 
-import { footprintBounds, type SideHalfExtents } from "../../utils/orientedRect";
+import { footprintBounds } from "../../utils/orientedRect";
 import type { DominoSize } from "../../form-factors/base";
+import { newFaceHalfExtents, readFaceHalfExtents, type DominoFaces } from "./faces";
 
 /**
  * How a domino sits on the surface its element lays it out on — the build
@@ -65,6 +66,15 @@ export function orientedDominoSize(
 }
 
 /**
+ * How deep a domino's tile is, out of the coloring plane, for an element colored
+ * on a plane of its own (a fall wall). In domino coloring such an element's
+ * dominoes are each drawn as a thin tile the shape of the part of it that is
+ * seen (dominoes/modeller.tsx), as deep as a domino lying flat, so a picture
+ * laid over it layers above and below the tiles as it does on a heck wall.
+ */
+export const coloringTileDepth = (size: DominoSize) => size.thickness;
+
+/**
  * Per-domino columns for one parent element. Buffers are mutated in place; the
  * store bumps a version counter to signal consumers. Domino indices are stable
  * for the element's life — nothing ever compacts or swap-removes a buffer — which
@@ -81,7 +91,8 @@ export function orientedDominoSize(
  *   only one. Something curved, or something made of several faces each
  *   colored on its own (a cube), would need more than this.
  * - **Anywhere on that surface**, with each domino's base raised off it by its
- *   z, which is 0 for everything this version.
+ *   z: 0 for most elements, and the height of the stair it stands on for a
+ *   fall wall.
  * - **Turned to any angle about the surface's perpendicular** — on the build
  *   plane that is the vertical — through `directions`.
  * - **Standing, sideways or flat against the surface**, through
@@ -102,8 +113,8 @@ export interface DominoData {
    * stride 3: x,y,z per domino, in mm on the element's domino surface, measured
    * from its lower-left corner (`dominoSurface` in object-types/base.ts; for
    * most elements that is the corner of bounds() on the build plane). z is
-   * how far the domino's base sits off the surface, always 0 this version; it
-   * is kept for later element types that stack.
+   * how far the domino's base sits off the surface: 0 for most elements, and
+   * the height of its stair for a fall wall, whose dominoes stand on stairs.
    */
   positions: Float32Array;
   /**
@@ -214,8 +225,9 @@ const DIRECTION_EPSILON = 1e-6;
 const ON_DIAGONAL_TOLERANCE_MM = 1e-3;
 
 /**
- * The domino an arrow key steps to from `fromIndex`, going `direction`
- * (parent-relative mm), or undefined if there is none that way.
+ * The domino an arrow key steps to from `fromIndex`, going `direction`, or
+ * undefined if there is none that way. Measured on the dominoes' faces
+ * (dominoes/faces.ts), the parts domino coloring sees, in coloring-plane mm.
  *
  * Only dominoes less than 45° either side of the direction are considered, so
  * the four arrows share the view out between them like the four quarters of
@@ -233,12 +245,13 @@ const ON_DIAGONAL_TOLERANCE_MM = 1e-3;
  * extra made a step on a circle passed over the circle whose dominoes sit
  * either side of an axis, for the one beyond with a domino on it.
  *
- * `followAxesWithin`, the starting domino's own half-extents, replaces the cone
- * with a narrower test: a domino counts only if its center lies within the
- * starting domino's own span across the direction of travel — straight ahead,
- * as the domino itself sees it. The element type asks for this
+ * `followAxes` replaces the cone with a narrower test: a domino counts only if
+ * its center lies within the starting domino's own span across the direction
+ * of travel (its face's half-extents, which `faces` should hold without
+ * Expand's room, so the toggle can't change where an arrow goes) — straight
+ * ahead, as the domino itself sees it. The element type asks for this
  * (`arrowKeysFollowAxes` in object-types/base.ts) when its dominoes lie in rows
- * and columns, and its dominoes are then never turned, so left/right are taken
+ * and columns, and its faces are then never turned, so left/right are taken
  * along x and down/up along y.
  *
  * A heck wall's staggered rows are why it is a span rather than an exact line.
@@ -253,40 +266,37 @@ const ON_DIAGONAL_TOLERANCE_MM = 1e-3;
  * did skip it).
  */
 export function nearestInDirection(
-  data: DominoData,
+  faces: DominoFaces,
   fromIndex: number,
   direction: Direction,
-  followAxesWithin?: SideHalfExtents,
+  followAxes = false,
 ): number | undefined {
   const axis = direction === "+x" || direction === "-x" ? 0 : 1;
   const sign = direction === "+x" || direction === "+y" ? 1 : -1;
   const sidewaysAxis = axis === 0 ? 1 : 0;
 
-  const fromAlong = data.positions[3 * fromIndex + axis];
-  const fromSideways = data.positions[3 * fromIndex + sidewaysAxis];
+  const fromAlong = faces.centers[2 * fromIndex + axis];
+  const fromSideways = faces.centers[2 * fromIndex + sidewaysAxis];
 
   let bestIndex: number | undefined;
   let bestDistance = Infinity;
   let bestSidewaysDistance = Infinity;
 
-  // With followAxesWithin, how far the starting domino reaches to either side
-  // of the direction of travel: across x for Up/Down, across y for Left/Right.
-  const spanBelow = followAxesWithin
-    ? sidewaysAxis === 0 ? followAxesWithin.left : followAxesWithin.down
-    : 0;
-  const spanAbove = followAxesWithin
-    ? sidewaysAxis === 0 ? followAxesWithin.right : followAxesWithin.up
-    : 0;
+  // With followAxes, how far the starting domino reaches to either side of the
+  // direction of travel: across x for Up/Down, across y for Left/Right.
+  const fromHalf = readFaceHalfExtents(faces, fromIndex, newFaceHalfExtents());
+  const spanBelow = followAxes ? (sidewaysAxis === 0 ? fromHalf.left : fromHalf.down) : 0;
+  const spanAbove = followAxes ? (sidewaysAxis === 0 ? fromHalf.right : fromHalf.up) : 0;
 
   // Measure every domino ahead and inside the cone (or the span), keeping the
   // closest.
-  for (let i = 0; i < data.count; i++) {
+  for (let i = 0; i < faces.count; i++) {
     if (i === fromIndex) continue;
-    const aheadDistance = (data.positions[3 * i + axis] - fromAlong) * sign;
+    const aheadDistance = (faces.centers[2 * i + axis] - fromAlong) * sign;
     if (aheadDistance <= DIRECTION_EPSILON) continue;
-    const sidewaysOffset = data.positions[3 * i + sidewaysAxis] - fromSideways;
+    const sidewaysOffset = faces.centers[2 * i + sidewaysAxis] - fromSideways;
     const sidewaysDistance = Math.abs(sidewaysOffset);
-    if (followAxesWithin) {
+    if (followAxes) {
       // Outside the starting domino's span: not straight ahead. One exactly on
       // the span's edge is left out, so a neighbor a whole domino off to the
       // side, with no gap between, never counts.
@@ -324,8 +334,9 @@ const CENTER_COMPARE_TOLERANCE_MM = 1e-3;
 
 /**
  * Shift+Arrow's selection: every domino whose center lies within the box
- * reaching the outer edges of the two corner dominoes (parent-relative mm), in
- * index order. `half` is the room each domino takes up, in its own terms.
+ * reaching the outer edges of the two corner dominoes, in index order. Measured
+ * on the dominoes' faces (dominoes/faces.ts) as they are drawn, Expand
+ * included.
  *
  * Two choices, each the fix for dominoes left out on a circle field:
  *
@@ -342,19 +353,18 @@ const CENTER_COMPARE_TOLERANCE_MM = 1e-3;
  * well past the corner domino's edge.
  */
 export function indicesWithCentersBetween(
-  data: DominoData,
+  faces: DominoFaces,
   firstCornerIndex: number,
   secondCornerIndex: number,
-  half: SideHalfExtents,
 ): number[] {
   // Each corner domino's extent, measured round its turned outline.
   const cornerExtent = (cornerIndex: number) =>
     footprintBounds(
-      data.positions[3 * cornerIndex],
-      data.positions[3 * cornerIndex + 1],
-      data.directions[2 * cornerIndex],
-      data.directions[2 * cornerIndex + 1],
-      half,
+      faces.centers[2 * cornerIndex],
+      faces.centers[2 * cornerIndex + 1],
+      faces.directions[2 * cornerIndex],
+      faces.directions[2 * cornerIndex + 1],
+      readFaceHalfExtents(faces, cornerIndex, newFaceHalfExtents()),
     );
   const first = cornerExtent(firstCornerIndex);
   const second = cornerExtent(secondCornerIndex);
@@ -367,9 +377,9 @@ export function indicesWithCentersBetween(
 
   // Every domino whose center falls inside it.
   const result: number[] = [];
-  for (let i = 0; i < data.count; i++) {
-    const x = data.positions[3 * i];
-    const y = data.positions[3 * i + 1];
+  for (let i = 0; i < faces.count; i++) {
+    const x = faces.centers[2 * i];
+    const y = faces.centers[2 * i + 1];
     if (x >= minX && x <= maxX && y >= minY && y <= maxY) result.push(i);
   }
   return result;

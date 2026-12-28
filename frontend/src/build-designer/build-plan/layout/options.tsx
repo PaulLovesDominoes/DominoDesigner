@@ -140,21 +140,32 @@ function GridLayoutOptions({
   plan,
 }: BuildPlanOptionsProps<LayoutPlanOptions> & { plan: PaginatedLayout }) {
   const { capacity } = plan;
+  const { sections } = model;
   return (
     <>
       <SectionHeader>Plan Dividers</SectionHeader>
 
-      <NumberPairField
-        label="Major/minor rows"
-        first={options.majorRows}
-        second={options.minorRows}
-        firstLabel="Major row division"
-        secondLabel="Minor row division"
-        min={1}
-        unit="rows"
-        onChangeFirst={(majorRows) => update({ majorRows })}
-        onChangeSecond={(minorRows) => update({ minorRows })}
-      />
+      {/* An element built in sections (a fall wall) is divided at its joins,
+          so there are no division counts to set. Only where pages may end is
+          left to choose. */}
+      {sections ? (
+        <div className={styles.hint}>
+          The thick lines fall at the joins between {sections.namePlural}. Unless a break is set
+          to Any, pages end only at a join.
+        </div>
+      ) : (
+        <NumberPairField
+          label="Major/minor rows"
+          first={options.majorRows}
+          second={options.minorRows}
+          firstLabel="Major row division"
+          secondLabel="Minor row division"
+          min={1}
+          unit="rows"
+          onChangeFirst={(majorRows) => update({ majorRows })}
+          onChangeSecond={(minorRows) => update({ minorRows })}
+        />
+      )}
       <SelectField
         label="Break rows on"
         value={options.rowBreak}
@@ -169,17 +180,19 @@ function GridLayoutOptions({
         </div>
       ) : (
         <>
-          <NumberPairField
-            label="Major/minor columns"
-            first={options.majorCols}
-            second={options.minorCols}
-            firstLabel="Major column division"
-            secondLabel="Minor column division"
-            min={1}
-            unit="dom"
-            onChangeFirst={(majorCols) => update({ majorCols })}
-            onChangeSecond={(minorCols) => update({ minorCols })}
-          />
+          {!sections && (
+            <NumberPairField
+              label="Major/minor columns"
+              first={options.majorCols}
+              second={options.minorCols}
+              firstLabel="Major column division"
+              secondLabel="Minor column division"
+              min={1}
+              unit="dom"
+              onChangeFirst={(majorCols) => update({ majorCols })}
+              onChangeSecond={(minorCols) => update({ minorCols })}
+            />
+          )}
           <SelectField
             label="Break columns on"
             value={options.colBreak}

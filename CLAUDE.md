@@ -136,9 +136,14 @@ These are load-bearing for correctness and are easy to get backwards:
 - Dominoes are set up **standing**, so a domino's length runs vertically (+Z) and it presents
   only its narrow footprint when viewed from above.
 - **An element's dominoes are laid out on its domino surface**, which is the build plane unless
-  the type says otherwise (a heck wall's is its tilted board). Positions, orientation (standing,
-  sideways or flat) and coloring all work in that surface's own coordinates, so a type that stands
-  off the plane needs no special case downstream. See `build-designer/dominoes/CLAUDE.md`.
+  the type says otherwise (a heck wall's is its tilted board). Positions and orientation (standing,
+  sideways or flat) work in that surface's own coordinates, so a type that stands off the plane
+  needs no special case downstream.
+- **They are colored on its coloring plane**, which is the domino surface unless the type
+  declares a plane of its own (a fall wall's dominoes stand on its stairs, but are colored looking
+  at its front). **Only the part of a domino seen on that plane is colored**: everything that works
+  on what the user sees (selecting, painting, image mapping, the printed Layout) reads each
+  domino's *face* there, never its position and footprint. See `build-designer/dominoes/CLAUDE.md`.
 - A domino can be **turned on the plane** (a circle field's are), so its footprint is not
   necessarily square to the axes. Its turn is a direction, not an angle; see
   `build-designer/dominoes/CLAUDE.md`, and measure footprints through `utils/orientedRect.ts`.

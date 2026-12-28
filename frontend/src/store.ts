@@ -330,7 +330,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
     // to turn the camera (coloring is always done looking straight at the
     // dominoes, which for a heck wall means facing it).
     s.cameraApi?.rememberView();
-    s.cameraApi?.frameDominoSurface(id);
+    s.cameraApi?.frameColoringPlane(id);
   },
   exitDominoColoring: () => {
     // Before the set, because it has to see dominoColoringId still set: a mapping

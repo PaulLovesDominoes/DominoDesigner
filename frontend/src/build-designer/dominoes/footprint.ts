@@ -47,11 +47,14 @@ export const halfExtentsOf = (
  * side, which makes a domino's share exactly one pitch, so the shares tile the
  * grid with no gaps and no overlap.
  *
- * Note this is the raw registry accessor and NOT dominoes/expansion.ts's
- * resolveDominoHalfExtents, which deliberately adds no room unless the user has
- * Expand switched on. Neither of the things that read this — what a mapping run
- * samples off a picture, and how big a domino is drawn on a printed build plan —
- * may depend on a view toggle.
+ * Note this is the raw registry accessor, not the Expand toggle's room
+ * (dominoes/expansion.ts), which is nothing unless the user has Expand switched
+ * on: what a mapping run samples off a picture, and how big a domino is drawn on
+ * a printed build plan, must not depend on a view toggle.
+ *
+ * Those two read dominoes/faces.ts's dominoFootprintFaces, which for every
+ * element today gives each domino exactly this reach. The tests use this as the
+ * expected answer.
  */
 export function dominoFootprintHalfExtents(ddObject: DDObject): DominoHalfExtents {
   return halfExtentsOf(

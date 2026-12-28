@@ -1,6 +1,10 @@
 import type { DDObject } from "../../object-types/registry";
 import type { DominoData } from "../../dominoes/object-model";
-import { dominoFootprintHalfExtents } from "../../dominoes/footprint";
+import {
+  dominoFootprintFaces,
+  newFaceHalfExtents,
+  readFaceHalfExtents,
+} from "../../dominoes/faces";
 import { imageOriginFor, imageSurfaceRect, type DominoImageMap } from "./object-model";
 import { footprintBounds, footprintTouchesRect } from "../../../utils/orientedRect";
 
@@ -56,7 +60,11 @@ export function makeDominoUnderImageTest(
   const rect = imageSurfaceRect(image, origin);
   if (rect.width <= 0 || rect.height <= 0) return undefined;
 
-  const half = dominoFootprintHalfExtents(ddObject);
+  // How much of the coloring plane each domino owns: its face plus the room its
+  // element gives it, the same faces mapping.ts samples (dominoes/faces.ts).
+  const faces = dominoFootprintFaces(ddObject, data);
+  // Each domino's half-extents are read into this one object in turn.
+  const half = newFaceHalfExtents();
   const pictureRect = {
     minX: rect.x,
     maxX: rect.x + rect.width,
@@ -65,13 +73,14 @@ export function makeDominoUnderImageTest(
   };
 
   return (flatIndex: number) => {
-    if (flatIndex >= data.count) return false;
-    // DominoData positions are in the element's surface coordinates, the same
-    // space the picture's rectangle is in, so they compare directly.
-    const centerX = data.positions[3 * flatIndex];
-    const centerY = data.positions[3 * flatIndex + 1];
-    const directionX = data.directions[2 * flatIndex];
-    const directionY = data.directions[2 * flatIndex + 1];
+    if (flatIndex >= faces.count) return false;
+    // The faces are in the element's surface coordinates, the same space the
+    // picture's rectangle is in, so they compare directly.
+    const centerX = faces.centers[2 * flatIndex];
+    const centerY = faces.centers[2 * flatIndex + 1];
+    const directionX = faces.directions[2 * flatIndex];
+    const directionY = faces.directions[2 * flatIndex + 1];
+    readFaceHalfExtents(faces, flatIndex, half);
 
     // Turned at an angle: the turned footprint against the picture, which is
     // the test mapping.ts runs before reading a turned patch.

@@ -61,6 +61,11 @@ export const PLACEMENT_TOOLS: PlacementToolDef[] = [
     label: "Heck Wall",
     placementHint: "Press where the wall's front left goes, then drag across to its width",
   },
+  {
+    elementType: "fallWall",
+    label: "Fall Wall",
+    placementHint: "Press where the walls' front left goes, then drag across to make them as many walls wide",
+  },
 ];
 
 /** The entry for `elementType`, or undefined when nothing is armed. */

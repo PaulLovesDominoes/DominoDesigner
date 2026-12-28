@@ -122,8 +122,8 @@ with the pointer in the mapping sidebar, which does hold form controls.
 
 ## Where the picture lives, and why it isn't the boundary box
 
-A record's rectangle is stored in mm on the element's domino surface (so it lies on a heck wall's
-face as the dominoes do), **relative to the element's `dominoLayoutAnchor`**
+A record's rectangle is stored in mm on the element's coloring plane (so it lies on a heck wall's
+face as the dominoes do, and upright in front of a fall wall as its seen faces do), **relative to the element's `dominoLayoutAnchor`**
 (`object-types/base.ts`), never to its `position` or its `bounds()`. Dragging a field's west or
 south handle moves `position` while the anchor model deliberately keeps every existing domino where
 it is, recomputing their parent-relative coordinates to compensate — so a picture stored against the
@@ -296,8 +296,10 @@ Four consequences, each load-bearing:
   does not reach or is transparent, so without the clear, moving the picture and mapping again would
   strand the previous result outside the new footprint. `clearMappedColors` (the panel's Clear) is
   the same write on its own.
-- **A domino's patch comes from `getDominoExpansion`**, the type's own statement of how much room
-  each domino owns, via `dominoes/footprint.ts`'s `dominoFootprintHalfExtents`. For a field that is half
+- **A domino's patch is its face plus `getDominoExpansion`**, the type's own statement of how much
+  room each domino owns, via `dominoes/faces.ts`'s `dominoFootprintFaces`. On a fall wall the face
+  is only the part seen from the front, so the picture is mapped as the audience will see it. For a
+  field the room is half
   the spacing on each side, which makes the patch exactly
   one pitch in each axis — note `thickness` goes with X and `width` with Y, matching `pitchX`/
   `pitchY`, which is the part that would be easy to get backwards. So the patches tile the grid
@@ -320,11 +322,9 @@ and watching nothing happen. Three parts:
 
 - `image-map/coverage.ts`'s `makeDominoUnderImageTest` builds the "does the picture reach this
   domino" test once and then answers it in a few comparisons per domino. It shares
-  `dominoFootprintHalfExtents` with `mapping.ts` **specifically so the count and the run cannot disagree
+  `dominoFootprintFaces` with `mapping.ts` **specifically so the count and the run cannot disagree
   about what the picture covers** — a count that contradicted the button would be worse than none.
-  (That helper lived here, as `dominoPatchHalfExtents`, until *Build plans* needed the same answer.
-  It is not about pictures — it is "how much build plane does a domino own" — so it moved to
-  `dominoes/footprint.ts`, where a third consumer can reach it without importing from `image-map/`.)
+  (It lives in `dominoes/` rather than here because the build plans need the same answer.)
   The **geometry is exact**, and it is worth knowing why rather than assuming it is approximate:
   `resolvePatchBounds` decides a patch misses the picture *before* it rounds outward to whole
   pixels, and that decision, with the mm-to-pixel factors cancelled, is literally this overlap test.

@@ -150,7 +150,7 @@ describe("loading a build", () => {
       zoomBy: vi.fn(),
       zoomTo: vi.fn(),
       resetZoom: vi.fn(),
-      frameDominoSurface: vi.fn(),
+      frameColoringPlane: vi.fn(),
       rememberView: vi.fn(),
       restoreViewIfTurned: vi.fn(),
     };

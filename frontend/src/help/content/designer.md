@@ -5,7 +5,8 @@
 This is the page where you can edit your overall domino build:
 
 - You can add domino elements
-    -  Domino fields, [circle fields](circle-fields) and [heck walls](heck-walls)
+    -  Domino fields, [circle fields](circle-fields), [heck walls](heck-walls) and
+       [fall walls](fall-walls)
 - You can modify elements:  Move, resize, delete
 - You can color elements:  By double-clicking them
     -  For more information go to [Coloring Dominoes](domino-coloring)
@@ -30,12 +31,14 @@ Use the "New" button in the toolbar to add a new element to the build plane.
 -  **Circle Field** - rings of dominoes, one inside the other (see [Circle Fields](circle-fields))
 -  **Heck Wall** - a tilted board with dominoes lying flat against it in a checkerboard (see
    [Heck Walls](heck-walls))
+-  **Fall Wall** - a narrow staircase with a row of dominoes on every step, which falls from the
+   top down (see [Fall Walls](fall-walls))
 
 ## Edit elements in your build
 
 You can modify the elements currently in your build:
 
-First, click on an element to select it. This can be done by clicking on the element as it appears on the build plane, or by clicking the element in the list of elements in the sidebar. A heck wall can also be clicked by its board.
+First, click on an element to select it. This can be done by clicking on the element as it appears on the build plane, or by clicking the element in the list of elements in the sidebar. A heck wall can also be clicked by its board, and a fall wall by its front.
 
 Once the element is selected, you can:
 
@@ -44,12 +47,14 @@ Once the element is selected, you can:
 -  Click-drag on an element's handle (the blue squares) to resize it
     -  A circle field stays round, keeping its middle where it is
     -  A heck wall has handles on its left and right sides only, for the board's width
+    -  A fall wall has handles on its left and right sides only, which add or take away whole
+       walls
 
 ## Editing domino colors
 
 Double-click on an element on the build plane to edit its colors, or use the three-dot menu in the sidebar and choose the "Color Dominoes" command.
 
-Coloring always looks straight at the dominoes: if you have rotated the view, it turns flat (or, for a heck wall, to face the wall), and turns back when you are done.
+Coloring always looks straight at the dominoes: if you have rotated the view, it turns flat (or, for a heck wall or a fall wall, to face the wall), and turns back when you are done.
 
 ## The Sidebar
 

@@ -1,10 +1,10 @@
-import type { DominoData } from "../../dominoes/object-model";
+import type { DominoFaces } from "../../dominoes/faces";
 import type { DominoBrushDefinition } from "./base";
 
 /**
- * Every domino whose center is under the nib, with the nib centered on
- * `centerX`/`centerY` — parent-relative mm, the space DominoData.positions
- * lives in.
+ * Every domino whose face's center is under the nib, with the nib centered on
+ * `centerX`/`centerY` — mm on the coloring plane, the space the faces
+ * (dominoes/faces.ts) are in.
  *
  * Ascending, and that matters: DominoColoringTool compares this against the previous
  * frame's list element by element to skip a redraw when the nib swept nothing
@@ -21,12 +21,12 @@ export function indicesUnderBrush(
   sizeMm: number,
   centerX: number,
   centerY: number,
-  data: DominoData,
+  faces: DominoFaces,
 ): number[] {
   const result: number[] = [];
-  for (let i = 0; i < data.count; i++) {
-    const dx = data.positions[3 * i] - centerX;
-    const dy = data.positions[3 * i + 1] - centerY;
+  for (let i = 0; i < faces.count; i++) {
+    const dx = faces.centers[2 * i] - centerX;
+    const dy = faces.centers[2 * i + 1] - centerY;
     if (definition.contains(sizeMm, dx, dy)) result.push(i);
   }
   return result;

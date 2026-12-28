@@ -149,12 +149,14 @@ export function emitSortHtml(
   // batch size. For a grid, a hidden domino still takes a place in its batch,
   // so a batch is counted in places, not dominoes; a circle field's quarters
   // don't depend on what is hidden, so it only needs telling where the skip
-  // goes. The note doesn't mention templates: builders know what a batch is
-  // for, and some elements (a heck wall) are set up without one.
+  // goes, and nor do a fall wall's walls. The note doesn't mention templates:
+  // builders know what a batch is for, and some elements (a heck wall) are set
+  // up without one.
+  const batchRule = model.nonGrid?.batchRule ?? (model.sections && `one per ${model.sections.name}`);
   const batchNote = !options.batching
     ? ""
-    : model.nonGrid
-      ? `<div class="note">Batches are separated by <code>||</code>: ${escapeHtml(model.nonGrid.batchRule)}. A hidden domino is listed as <em>skip</em>, in its place.</div>`
+    : batchRule
+      ? `<div class="note">Batches are separated by <code>||</code>: ${escapeHtml(batchRule)}. A hidden domino is listed as <em>skip</em>, in its place.</div>`
       : `<div class="note">Batches of ${options.batchSize} are separated by <code>||</code>. A hidden domino is listed as <em>skip</em> and still takes a place in its batch.</div>`;
 
   const legendPage =

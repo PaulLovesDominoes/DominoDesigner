@@ -1,5 +1,5 @@
 import { useStore } from "../../../store";
-import { getDominoSurface } from "../../object-types/registry";
+import { getColoringPlane } from "../../object-types/registry";
 import type { DDObjectId } from "../../object-types/base";
 import { pickAndLoadImage } from "./assetStore";
 import { coverPlacement, imageOriginFor } from "./object-model";
@@ -38,7 +38,7 @@ export async function loadImageForElement(ddObjectId: DDObjectId): Promise<void>
     // element could have been resized or moved meanwhile.
     const store = useStore.getState();
     const ddObject = store.ddObjects[ddObjectId];
-    const surface = ddObject && getDominoSurface(ddObject);
+    const surface = ddObject && getColoringPlane(ddObject);
     const origin = ddObject && imageOriginFor(ddObject);
     if (!surface || !origin) return;
 

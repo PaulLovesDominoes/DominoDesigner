@@ -30,17 +30,21 @@ switches `activeTool` to `"colorDominoes"`, a `ToolId` with **no toolbar entry**
 the only way in. That one value is deliberately enough on its own to disarm
 `SelectionTool`/`CreateByRegionTool`/`onPointerMissed` (none of them match `"select"` or
 `"newElement"` any more) and to swap `Sidebar.tsx`'s child to `DominoColorPanel` — no scattered
-`dominoColoringId` checks in those files. It also calls `cameraApi.frameDominoSurface(id)`, the one
-imperative step and hence outside the `set`: the camera looks straight at the element's domino
-surface, which is straight down for a field and face-on for a heck wall.
+`dominoColoringId` checks in those files. It also calls `cameraApi.frameColoringPlane(id)`, the one
+imperative step and hence outside the `set`: the camera looks straight at the element's coloring
+plane, which is straight down for a field, face-on for a heck wall and level at the front for a
+fall wall.
 
-**Everything the mode's canvas tools keep and draw is in the element's surface coordinates** — the
-ones `DominoData.positions` are in (`dominoes/surfaceTransform.ts`). `DominoColoringTool`, the image
-modeller and `ImageTransformTool` each turn a pointer's world `e.point` into them with
-`worldToSurface` the moment it arrives, and draw inside a `<group>` carrying the surface's place
-and turn. For the build plane that is only the element's corner, so fields behave as they always
-did. Resize Field is the exception: it works on the footprint, so it is offered only where
-`dominoesLieOnBuildPlane`.
+**Everything the mode's canvas tools keep and draw is in the element's coloring plane's
+coordinates** (`getColoringPlane`; see `dominoes/CLAUDE.md` on faces) — the ones its dominoes'
+faces are in. That plane is the domino surface, where `DominoData.positions` are, unless the type
+declares one of its own, as a fall wall does. `DominoColoringTool`, the image modeller and
+`ImageTransformTool` each turn a pointer's world `e.point` into them with `worldToSurface` the
+moment it arrives, and draw inside a `<group>` carrying the plane's place and turn. For the build
+plane that is only the element's corner, so fields behave as they always did. Every hit test reads
+the faces, never positions plus a footprint, so a fall wall's tools select and paint only the part
+of each domino that is seen. Resize Field is the exception: it works on the footprint, so it is
+offered only where `dominoesLieOnBuildPlane`, which a coloring plane of its own also rules out.
 
 The mode is **fully modal**: the sidebar swaps, the toolbar's Select/New are *replaced* (not
 disabled) through that same `activeTool` check, and only `ModeHintBar`'s Done (`exitDominoColoring`)
@@ -102,8 +106,8 @@ hit. Four deliberate things:
   loop needs a branch, and it is **imperative on purpose**: it builds a fresh object, so using it as
   a `useStore` selector is the `useShallow` trap. Subscribe to
   `dominoExpanded`/`dominoColoringId`/`ddObjects[id]` and call it. The tool reads it through
-  `resolveDominoHalfExtents` (same file), which adds half the element's own domino size — every
-  hit test, and the mode outline, takes one per-side half-extent rather than adding a size by hand.
+  `resolveDrawnDominoFaces` (same file), which grows each domino's face (`dominoes/faces.ts`) by
+  it — every hit test, and the mode outline, measures those faces rather than adding a size by hand.
   **There is no single domino size**: it comes from the element's form factor
   (`getDominoSize(ddObject)`), so a Mini field and a K-Plank field are hit-tested at their own sizes.
 - **Growth is per-instance, never a geometry rebuild** — a scale in the fill's `instanceMatrix`

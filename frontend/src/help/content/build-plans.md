@@ -65,6 +65,8 @@ taped together and will line up.
 Rows are numbered from **1 at the top** (from the bottom for a heck wall), and
 read left to right — the same numbering the Layout's page headers use.
 
+For a fall wall, batching splits each row into one batch per wall, instead of a template size.
+
 Turn **Batching** on to break each row into template batches. The batch count
 starts again at the beginning of every row, since a template is loaded one row at
 a time. A run that crosses a boundary is split, with both halves keeping their
@@ -95,6 +97,19 @@ A heck wall is built from the bottom up, so its plans count that way (see [Heck 
    may end after any domino. The column settings are hidden.
 -  There are no row dimensions to mark out
 -  The CSV lists the rows top to bottom, as they look on the wall, so row 1 is its last row
+
+## Fall walls
+
+A fall wall is built from the top down, so its plans count that way (see [Fall Walls](fall-walls)):
+
+-  **Row 1 is the top row**, on the topmost landing, and the rows count down to the floor row, in
+   the Layout, the Sort Plan and the CSV
+-  The Layout draws each domino as the part that is seen from the front, so the floor row is
+   taller than the others
+-  The Layout's thick lines fall at the joins between walls, and there are no thin lines, so the
+   divider settings are hidden. A page ends only at a join, unless its break is set to **Any**.
+-  The Sort Plan splits each row into one batch per wall
+-  There are no row dimensions to mark out
 
 ## Hidden dominoes
 

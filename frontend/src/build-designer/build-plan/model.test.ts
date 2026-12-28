@@ -26,6 +26,8 @@ import { layoutCircleField } from "../object-types/circleField/layout";
 import { placeCircleFieldDominoes } from "../object-types/circleField/modeller";
 import { heckWallLayout, type HeckWallDDObject } from "../object-types/heckWall/object-model";
 import { placeHeckWallDominoes } from "../object-types/heckWall/modeller";
+import type { FallWallDDObject } from "../object-types/fallWall/object-model";
+import { placeFallWallDominoes } from "../object-types/fallWall/modeller";
 import { getFormFactorSize } from "../../form-factors/registry";
 import { inchesAndFraction } from "../../utils/units";
 import { mm } from "./html";
@@ -434,5 +436,106 @@ describe("a heck wall's plans", () => {
     expect(lines[1].startsWith(`${model.rows},`)).toBe(true);
     expect(lines[model.rows].startsWith("1,")).toBe(true);
     expect(lines.some((line) => line.includes("Rows are counted from the bottom"))).toBe(true);
+  });
+});
+
+/**
+ * A fall wall assembly of the default walls, `wallsWide` by `wallsHigh`, laid
+ * out in the domino store as its modeller would. With pro dominoes, 3 wide by
+ * 3 high is 76 dominoes per row and 73 rows.
+ */
+function storedFallWall(wallsWide: number, wallsHigh: number): FallWallDDObject {
+  const wall = {
+    ...(createDDObject("fallWall", "DDO-5") as FallWallDDObject),
+    wallsWide,
+    wallsHigh,
+  };
+  useDominoDataStore.getState().put(wall.id, placeFallWallDominoes(wall));
+  return wall;
+}
+
+describe("a fall wall's plans", () => {
+  it("count rows from the top, ending with the floor row, which is taller", () => {
+    const wall = storedFallWall(3, 3);
+    const model = buildPlanModel(wall, [])!;
+    expect(model.rowsCountUp).toBe(false);
+    expect(model.staggeredColumns).toBe(false);
+    expect(model.rows).toBe(73);
+    expect(model.cols).toBe(76);
+
+    // Plan row 0 prints at the top, and the floor row (the last) on the
+    // bottom edge. Nothing covers the floor row, so it is the tallest.
+    const topRow = model.dominoes.filter((domino) => domino.row === 0);
+    const floorRow = model.dominoes.filter((domino) => domino.row === model.rows - 1);
+    for (const domino of topRow) expect(domino.y).toBeCloseTo(0, 3);
+    for (const domino of floorRow) expect(domino.y + domino.h).toBeCloseTo(model.heightMm, 3);
+    expect(floorRow[0].h).toBeGreaterThan(topRow[0].h);
+
+    // The Sort Plan starts at the top row too.
+    const [firstSortRow] = encodeSortRows(model, sortPlanDefinition.defaultOptions);
+    expect(firstSortRow.number).toBe(1);
+    expect(firstSortRow.slots).toBe(76);
+  });
+
+  it("start a section at each wall, with the bottom wall's taking the floor row", () => {
+    const model = buildPlanModel(storedFallWall(3, 3), [])!;
+    // The top two walls have 24 rows each, the bottom one 24 plus the floor
+    // row. Across, the 76 dominoes are split 25, 26 and 25 by which wall each
+    // one's center is over.
+    expect(model.sections?.rowBoundaries).toEqual([0, 24, 48, 73]);
+    expect(model.sections?.colBoundaries).toEqual([0, 25, 51, 76]);
+  });
+
+  it("draw thick lines at the joins and no thin ones, and end pages only at joins", () => {
+    const model = buildPlanModel(storedFallWall(3, 3), [])!;
+    const options = { ...layoutPlanDefinition.defaultOptions, paper: "Letter" as const };
+    const plan = paginateLayout(model, options);
+    expect(plan.pages.length).toBeGreaterThan(1);
+    for (const page of plan.pages) {
+      expect(model.sections!.rowBoundaries).toContain(page.rowStart);
+      expect(model.sections!.rowBoundaries).toContain(page.rowEnd);
+      expect(model.sections!.colBoundaries).toContain(page.colStart);
+      expect(model.sections!.colBoundaries).toContain(page.colEnd);
+    }
+    const html = layoutPlanDefinition.render(model, options);
+    expect(html).not.toContain('stroke-width="0.45"');
+  });
+
+  it("fit as many whole walls on a page as it holds, though the walls are uneven", () => {
+    const model = buildPlanModel(storedFallWall(3, 1), [])!;
+    // 30 dominoes per page holds one wall at a time: 25, then 26, then 25.
+    const manual = {
+      ...layoutPlanDefinition.defaultOptions,
+      pagination: "Paginate Manually" as const,
+      colsPerPage: 30,
+      rowsPerPage: 30,
+    };
+    const atJoins = paginateLayout(model, manual).pages.map((page) => [page.colStart, page.colEnd]);
+    expect(atJoins).toEqual([[0, 25], [25, 51], [51, 76]]);
+    // Breaking on Any cuts every 30 instead.
+    const anywhere = paginateLayout(model, { ...manual, colBreak: "Any" as const });
+    expect(anywhere.pages.map((page) => [page.colStart, page.colEnd])).toEqual([
+      [0, 30],
+      [30, 60],
+      [60, 76],
+    ]);
+  });
+
+  it("make each wall's part of a row one batch in the Sort Plan", () => {
+    const model = buildPlanModel(storedFallWall(3, 1), [])!;
+    const rows = encodeSortRows(model, sortPlanDefinition.defaultOptions);
+    // Every row, top to floor: three batches, of the three walls' dominoes.
+    for (const row of rows) {
+      const batchLengths = row.batches.map((batch) =>
+        batch.reduce((sum, run) => sum + run.count, 0),
+      );
+      expect(batchLengths).toEqual([25, 26, 25]);
+    }
+  });
+
+  it("say in the CSV how the rows are numbered", () => {
+    const model = buildPlanModel(storedFallWall(1, 1), [])!;
+    const lines = encodeLayoutCsv(model).split("\r\n");
+    expect(lines.some((line) => line.includes("Rows are counted from the top"))).toBe(true);
   });
 });
