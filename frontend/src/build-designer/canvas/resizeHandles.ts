@@ -108,13 +108,20 @@ export function moveRect(original: Bounds, dx: number, dy: number, limits: Bound
   };
 }
 
-// The view is top-down with +Y up on screen, so a bottom-left/top-right diagonal
-// is nesw and a top-left/bottom-right diagonal is nwse.
-export function cursorFor(id: ResizeHandleId): string {
-  switch (id) {
-    case "n": case "s": return "ns-resize";
-    case "e": case "w": return "ew-resize";
-    case "ne": case "sw": return "nesw-resize";
-    case "nw": case "se": return "nwse-resize";
-  }
+/** Which way each handle points from the middle, in degrees counterclockwise from east. */
+const HANDLE_DIRECTION_DEGREES: Record<ResizeHandleId, number> = {
+  e: 0, ne: 45, n: 90, nw: 135, w: 180, sw: 225, s: 270, se: 315,
+};
+
+/**
+ * The cursor for a handle on a rectangle turned by `turnDegrees`
+ * counterclockwise: the resize arrow nearest the way the turned handle points.
+ * The view is top-down with +Y up on screen, so a bottom-left/top-right
+ * diagonal is nesw and a top-left/bottom-right diagonal is nwse.
+ */
+export function cursorFor(id: ResizeHandleId, turnDegrees = 0): string {
+  const degrees = HANDLE_DIRECTION_DEGREES[id] + turnDegrees;
+  // The nearest of the four arrow directions; each arrow points both ways.
+  const eighth = ((Math.round(degrees / 45) % 4) + 4) % 4;
+  return ["ew-resize", "nesw-resize", "ns-resize", "nwse-resize"][eighth];
 }

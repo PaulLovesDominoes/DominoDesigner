@@ -7,7 +7,7 @@
  * so both halves are tested directly.
  */
 
-import { getDDObjectBounds, type DDObject } from "../object-types/registry";
+import { getDDObjectWorldBounds, type DDObject } from "../object-types/registry";
 import type { DDObjectId } from "../object-types/base";
 import { collectSubtree } from "../object-types/ddObjectOps";
 import { grownToHold, type BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
@@ -143,7 +143,8 @@ export function mergeElements(
     ...rootBefore,
     children: [...rootBefore.children, ...newTopLevelIds],
   };
-  const addedRegion = unionOfBounds(newTopLevelIds.map((id) => getDDObjectBounds(addedById.get(id)!)));
+  // The room each takes in the world, turned if it is.
+  const addedRegion = unionOfBounds(newTopLevelIds.map((id) => getDDObjectWorldBounds(addedById.get(id)!)));
   if (addedRegion) rootAfter = grownToHold(rootAfter, addedRegion);
 
   const ddObjects: Record<DDObjectId, DDObject> = { ...target.ddObjects, [target.rootId]: rootAfter };

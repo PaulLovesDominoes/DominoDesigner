@@ -36,6 +36,15 @@ import { circleFieldDefinition, type CircleFieldDDObject } from "./circleField/o
 import { heckWallDefinition, type HeckWallDDObject } from "./heckWall/object-model";
 import { fallWallDefinition, type FallWallDDObject } from "./fallWall/object-model";
 import { RESIZE_HANDLES, type ResizeHandleId } from "../canvas/resizeHandles";
+import {
+  boundsMiddle,
+  keepInPlaceShift,
+  turnedBoundsOutline,
+  turnGroupPosition,
+  turnPointAbout,
+  turnRadians,
+  turnSurfaceAbout,
+} from "./turnOnPlane";
 
 // ── Register DDObject types here (name → definition module) ──
 // Adding a type: create an object-types/<name>.ts implementing
@@ -171,21 +180,101 @@ export const getDominoOrientation = (ddObject: DDObject): DominoOrientation => {
  * all. A type that declares none lays them on the build plane, from the
  * lower-left corner of its bounds(), so every caller gets a real answer for any
  * element with dominoes and none has to branch. Cast as per getDDObjectBounds.
+ *
+ * It comes back turned with the element (see `rotation` in base.ts), so
+ * everything drawn or measured on it follows the turn with no code of its own.
  */
 export const getDominoSurface = (ddObject: DDObject): DominoSurface | undefined => {
   const fn = DD_OBJECT_TYPES[ddObject.type].dominoSurface as
     | ((ddObject: DDObject) => DominoSurface)
     | undefined;
-  if (fn) return fn(ddObject);
+  const bounds = getDDObjectBounds(ddObject);
+  if (fn) return turnedWithElement(ddObject, fn(ddObject), bounds);
+  if (!bounds) return undefined;
+  return turnedWithElement(
+    ddObject,
+    {
+      origin: { x: bounds.x, y: bounds.y, z: 0 },
+      across: { x: 1, y: 0, z: 0 },
+      up: { x: 0, y: 1, z: 0 },
+      width: bounds.width,
+      height: bounds.height,
+    },
+    bounds,
+  );
+};
+
+/** A surface in the element's own frame, turned into the world with the element. */
+function turnedWithElement(
+  ddObject: DDObject,
+  surface: DominoSurface,
+  bounds: Bounds | undefined,
+): DominoSurface {
+  const radians = turnRadians(ddObject);
+  if (radians === 0 || !bounds) return surface;
+  return turnSurfaceAbout(surface, boundsMiddle(bounds), radians);
+}
+
+/**
+ * The rectangle on the build plane that this DDObject takes up in the world,
+ * once turned (see `rotation` in base.ts), or undefined for a type with no
+ * footprint. The same as bounds() for an element that isn't turned. This is
+ * what keeping an element on the build plane checks.
+ */
+export const getDDObjectWorldBounds = (ddObject: DDObject): Bounds | undefined => {
   const bounds = getDDObjectBounds(ddObject);
   if (!bounds) return undefined;
+  if ((DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).footprintIsRound) return bounds;
+  return turnedBoundsOutline(bounds, turnRadians(ddObject));
+};
+
+/**
+ * The position and turn of a three.js <group> that turns whatever is drawn
+ * inside it with this DDObject, for drawing that isn't on its domino surface
+ * (a fall wall's walls, the selection overlay). Inside the group, things are
+ * drawn in the element's own unturned coordinates, as bounds() is. `rotation`
+ * is three.js's turn about each axis in radians; only the vertical one is used.
+ */
+export const ddObjectTurnTransform = (
+  ddObject: DDObject,
+): { position: [number, number, number]; rotation: [number, number, number] } => {
+  const radians = turnRadians(ddObject);
+  const bounds = getDDObjectBounds(ddObject);
+  if (radians === 0 || !bounds) return { position: [0, 0, 0], rotation: [0, 0, 0] };
   return {
-    origin: { x: bounds.x, y: bounds.y, z: 0 },
-    across: { x: 1, y: 0, z: 0 },
-    up: { x: 0, y: 1, z: 0 },
-    width: bounds.width,
-    height: bounds.height,
+    position: turnGroupPosition(boundsMiddle(bounds), radians),
+    rotation: [0, 0, radians],
   };
+};
+
+/**
+ * `patch`, plus whatever move keeps a turned element still where the edit
+ * didn't change it. Resizing or editing an element can move the middle it
+ * turns about, which would otherwise slide the whole turned element sideways.
+ * With the move added, a turned element behaves as an unturned one does: the
+ * edge opposite a dragged handle stays put, and a field's anchor stays put as
+ * rows are added. Not needed for a plain move, which moves the middle with it.
+ */
+export const keepTurnedElementInPlace = (
+  before: DDObject,
+  patch: Partial<DDObject>,
+): Partial<DDObject> => {
+  const after = { ...before, ...patch } as DDObject;
+  const radians = turnRadians(after);
+  const boundsBefore = getDDObjectBounds(before);
+  const boundsAfter = getDDObjectBounds(after);
+  if (radians === 0 || !boundsBefore || !boundsAfter) return patch;
+  const shift = keepInPlaceShift(boundsMiddle(boundsBefore), boundsMiddle(boundsAfter), radians);
+  // Moved through the type's own setBounds, with no handle, so everything that
+  // goes with the element (a field's anchor) moves too. Added even when the
+  // move is nothing: a drag works out every frame from the element as it was
+  // when the drag began, and the move's fields replace the last frame's.
+  const move = applyDDObjectBounds(after, {
+    ...boundsAfter,
+    x: boundsAfter.x + shift.x,
+    y: boundsAfter.y + shift.y,
+  });
+  return move ? ({ ...patch, ...move } as Partial<DDObject>) : patch;
 };
 
 /**
@@ -207,21 +296,34 @@ export const dominoesLieOnBuildPlane = (ddObject: DDObject): boolean => {
 
 /**
  * The plane domino coloring looks straight at for this DDObject (see
- * `dominoColoringPlane` in base.ts): its own, or else its domino surface. Cast
- * as per getDDObjectBounds.
+ * `dominoColoringPlane` in base.ts): its own, or else its domino surface,
+ * turned with the element either way. Cast as per getDDObjectBounds.
  */
 export const getColoringPlane = (ddObject: DDObject): DominoSurface | undefined => {
   const fn = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).dominoColoringPlane as
     | ((ddObject: DDObject) => DominoSurface)
     | undefined;
-  return fn ? fn(ddObject) : getDominoSurface(ddObject);
+  // The domino surface comes back turned already.
+  return fn ? turnedWithElement(ddObject, fn(ddObject), getDDObjectBounds(ddObject)) : getDominoSurface(ddObject);
+};
+
+/**
+ * The plane a click on this DDObject lands on above its footprint (see
+ * `pickPlane` in base.ts): its own, or else its coloring plane, turned with the
+ * element either way. Cast as per getDDObjectBounds.
+ */
+export const getPickPlane = (ddObject: DDObject): DominoSurface | undefined => {
+  const fn = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).pickPlane as
+    | ((ddObject: DDObject) => DominoSurface)
+    | undefined;
+  return fn ? turnedWithElement(ddObject, fn(ddObject), getDDObjectBounds(ddObject)) : getColoringPlane(ddObject);
 };
 
 /**
  * Whether the plane this DDObject is colored on stands up off the build plane
  * rather than lying on it: a heck wall's tilted face, or the front of a fall
  * wall. Such an element is mostly seen above its footprint in a tilted view, so
- * the Select tool lets it be clicked on that plane as well.
+ * the Select tool lets it be clicked above its footprint too, on getPickPlane.
  */
 /**
  * Whether this DDObject is colored on a plane of its own rather than on its
@@ -338,6 +440,7 @@ export const getNonGridBuildPlan = (
       numberingExplanation: string;
       batchRule: string;
       batchStartColumns(row: number): readonly number[];
+      batchPages?: { optionLabel: string; names: readonly string[] };
       layoutGuideLines(): readonly LineSegment[];
     }
   | undefined => {
@@ -351,6 +454,7 @@ export const getNonGridBuildPlan = (
     numberingExplanation: nonGrid.numberingExplanation,
     batchRule: nonGrid.batchRule,
     batchStartColumns: (row) => nonGrid.batchStartColumns(ddObject, row),
+    batchPages: nonGrid.batchPages,
     // A type with no guide lines simply has none to draw.
     layoutGuideLines: () => nonGrid.layoutGuideLines?.(ddObject) ?? [],
   };
@@ -439,7 +543,12 @@ export const getDominoLayoutAnchor = (
   const fn = DD_OBJECT_TYPES[ddObject.type].dominoLayoutAnchor as
     | ((ddObject: DDObject) => { x: number; y: number })
     | undefined;
-  return fn?.(ddObject);
+  const anchor = fn?.(ddObject);
+  // Turned with the element, like its surfaces, so it stays the same point on them.
+  const radians = turnRadians(ddObject);
+  const bounds = getDDObjectBounds(ddObject);
+  if (!anchor || radians === 0 || !bounds) return anchor;
+  return turnPointAbout(anchor, boundsMiddle(bounds), radians);
 };
 
 /**

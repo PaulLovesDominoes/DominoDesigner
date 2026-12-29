@@ -3,8 +3,9 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { EdgesGeometry, PlaneGeometry } from "three";
 
 import { useStore } from "../../../store";
-import { cursorFor, isCornerHandle, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
-import ResizeHandleMeshes from "@/build-designer/canvas/ResizeHandleMeshes";
+import { isCornerHandle, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
+import ResizeHandleMeshes, { handleCursor } from "@/build-designer/canvas/ResizeHandleMeshes";
+import { turnDegreesCounterclockwise } from "@/build-designer/object-types/turnOnPlane";
 import { getColoringPlane } from "@/build-designer/object-types/registry";
 import { surfaceTransform, worldToSurface } from "@/build-designer/dominoes/surfaceTransform";
 import type { Bounds } from "../../../types";
@@ -150,7 +151,11 @@ export default function ImageTransformTool() {
   const ddObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
 
   const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
+  // How far the element, and so the picture on its plane, is turned, for the
+  // handles' cursors to point the way they do on screen.
+  const pictureTurnDegrees = ddObject ? turnDegreesCounterclockwise(ddObject) : 0;
 
   // dragRef is what every handler reads, so none of them can go stale;
   // `dragging` exists only to mount the catch plane and repaint.
@@ -323,7 +328,7 @@ export default function ImageTransformTool() {
       handle,
     };
     setDragging(true);
-    setCursor(handle === "move" ? "move" : cursorFor(handle));
+    setCursor(handle === "move" ? "move" : handleCursor(handle, pictureTurnDegrees, camera));
   };
 
   const onCatchMove = (e: ThreeEvent<PointerEvent>) => {
@@ -411,6 +416,8 @@ export default function ImageTransformTool() {
           z={HANDLE_Z}
           renderOrder={HANDLE_ORDER}
           color={HANDLE_COLOR}
+          // The picture lies on the element's plane, which turns with it.
+          turnDegrees={pictureTurnDegrees}
           onBeginDrag={beginDrag}
           onHoverCursor={(cursor) => {
             if (dragRef.current) return;

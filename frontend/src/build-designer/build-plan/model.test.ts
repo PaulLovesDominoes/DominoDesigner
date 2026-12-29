@@ -31,7 +31,8 @@ import { placeFallWallDominoes } from "../object-types/fallWall/modeller";
 import { getFormFactorSize } from "../../form-factors/registry";
 import { inchesAndFraction } from "../../utils/units";
 import { mm } from "./html";
-import { EDGE_BLEED_MM, HEADER_HEIGHT_MM } from "./layout/paginate";
+import { axisNumberLengthMm, dominoBatch, EDGE_BLEED_MM, HEADER_HEIGHT_MM } from "./layout/paginate";
+import { pageAxisLabels } from "./layout/emitHtml";
 import { encodeLayoutCsv } from "./csv/encode";
 
 // A plan reads where each domino is and which way it faces straight out of the
@@ -235,7 +236,9 @@ describe("a circle field's layout", () => {
   it("prints whole on one page, with its guide lines and no grid rules", () => {
     const circleField = storedCircleField({ triggerMethod: "lever", circleCount: 12 });
     const model = buildPlanModel(circleField, [])!;
-    const plan = paginateLayout(model, layoutPlanDefinition.defaultOptions);
+    // Twelve circles are too many to read on one page, so Automatic would split them.
+    const onePage = { ...layoutPlanDefinition.defaultOptions, layoutPages: "One page" as const };
+    const plan = paginateLayout(model, onePage);
     expect(plan.pages).toHaveLength(1);
     expect(plan.pages[0].label).toBe(`Circles 1-${model.rows}`);
     // The whole drawing fits the page.
@@ -243,7 +246,7 @@ describe("a circle field's layout", () => {
     expect(model.widthMm * capacity.scale).toBeLessThanOrEqual(plan.geometry.printableWidthMm);
     expect(model.heightMm * capacity.scale).toBeLessThanOrEqual(plan.geometry.printableHeightMm);
 
-    const html = layoutPlanDefinition.render(model, layoutPlanDefinition.defaultOptions);
+    const html = layoutPlanDefinition.render(model, onePage);
     // The two guide lines, drawn at their own thickness, and no other lines.
     expect(html.match(/<line /g)).toHaveLength(2);
   });
@@ -537,5 +540,221 @@ describe("a fall wall's plans", () => {
     const model = buildPlanModel(storedFallWall(1, 1), [])!;
     const lines = encodeLayoutCsv(model).split("\r\n");
     expect(lines.some((line) => line.includes("Rows are counted from the top"))).toBe(true);
+  });
+});
+
+describe("row and column numbers on the Layout", () => {
+  it("number each page's first row and column and every division, without crowding, and still fit", () => {
+    const field = smallField(60, 200);
+    layOutDominoes(field);
+    const model = buildPlanModel(field, [])!;
+    const options = { ...layoutPlanDefinition.defaultOptions, paper: "Letter" as const };
+    const plan = paginateLayout(model, options);
+    const { capacity, geometry, strips } = plan;
+    expect(plan.pages.length).toBeGreaterThan(1);
+
+    // Every page.
+    for (const page of plan.pages) {
+      const { alongTopBottom: columns, alongLeftRight: rows } = pageAxisLabels(plan, page);
+      const columnIndices = columns.map((label) => label.index);
+      expect(columnIndices).toContain(page.colStart);
+      expect(rows.map((label) => label.index)).toContain(page.rowStart);
+      // Every column division on the page, thick or thin.
+      for (let col = page.colStart; col < page.colEnd; col++) {
+        if (col % options.minorCols === 0) expect(columnIndices).toContain(col);
+      }
+      // No two column numbers touch.
+      for (let i = 1; i < columns.length; i++) {
+        const halves =
+          (axisNumberLengthMm(columns[i - 1].index + 1) + axisNumberLengthMm(columns[i].index + 1)) / 2;
+        expect(columns[i].centerMm - columns[i - 1].centerMm).toBeGreaterThan(halves);
+      }
+      // The grid and its strips fit the paper.
+      expect(strips.leftRightMm + page.windowWidthMm * capacity.scale).toBeLessThanOrEqual(
+        geometry.printableWidthMm - 2 * EDGE_BLEED_MM + 1e-6,
+      );
+      expect(strips.topBottomMm + page.windowHeightMm * capacity.scale).toBeLessThanOrEqual(
+        geometry.printableHeightMm - HEADER_HEIGHT_MM - 2 * EDGE_BLEED_MM + 1e-6,
+      );
+    }
+  });
+
+  it("number every column of a wide-celled page", () => {
+    const field = smallField(4, 12);
+    layOutDominoes(field);
+    const model = buildPlanModel(field, [])!;
+    const plan = paginateLayout(model, layoutPlanDefinition.defaultOptions);
+    expect(plan.pages).toHaveLength(1);
+    const { alongTopBottom: columns, alongLeftRight: rows } = pageAxisLabels(plan, plan.pages[0]);
+    expect(columns.map((label) => label.index)).toEqual([...Array(12).keys()]);
+    expect(rows.map((label) => label.index)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("are left off, with no room kept for them, when the option is off", () => {
+    const field = smallField(4, 12);
+    layOutDominoes(field);
+    const model = buildPlanModel(field, [])!;
+    const options = { ...layoutPlanDefinition.defaultOptions, numberRowsAndColumns: false };
+    const plan = paginateLayout(model, options);
+    expect(plan.strips).toEqual({ leftRightMm: 0, topBottomMm: 0 });
+    const labels = pageAxisLabels(plan, plan.pages[0]);
+    expect([labels.alongTopBottom, labels.alongLeftRight]).toEqual([[], []]);
+    expect(layoutPlanDefinition.render(model, options)).not.toContain('text-anchor="end"');
+  });
+
+  it("read 1, 2, 2, 3, 3 along a heck wall, each over its own dominoes", () => {
+    const model = buildPlanModel(storedHeckWall(), [])!;
+    const plan = paginateLayout(model, layoutPlanDefinition.defaultOptions);
+    const page = plan.pages[0];
+    const { alongTopBottom: columns } = pageAxisLabels(plan, page);
+    expect(columns.slice(0, 5).map((label) => label.index + 1)).toEqual([1, 2, 2, 3, 3]);
+
+    // Each number lies over a domino of its column on this page.
+    const { scale } = plan.capacity;
+    for (const label of columns) {
+      const under = model.dominoes.some((domino) => {
+        if (domino.col !== label.index) return false;
+        if (domino.row < page.rowStart || domino.row >= page.rowEnd) return false;
+        const startMm = (domino.x - page.originXMm) * scale;
+        return label.centerMm >= startMm - 1e-6 && label.centerMm <= startMm + domino.w * scale + 1e-6;
+      });
+      expect(under).toBe(true);
+    }
+  });
+
+  it("number every join of a fall wall", () => {
+    const model = buildPlanModel(storedFallWall(3, 3), [])!;
+    const plan = paginateLayout(model, layoutPlanDefinition.defaultOptions);
+    // Every page, and every join on it.
+    for (const page of plan.pages) {
+      const { alongTopBottom: columns, alongLeftRight: rows } = pageAxisLabels(plan, page);
+      for (const join of model.sections!.colBoundaries) {
+        if (join >= page.colStart && join < page.colEnd) {
+          expect(columns.map((label) => label.index)).toContain(join);
+        }
+      }
+      for (const join of model.sections!.rowBoundaries) {
+        if (join >= page.rowStart && join < page.rowEnd) {
+          expect(rows.map((label) => label.index)).toContain(join);
+        }
+      }
+    }
+  });
+
+  it("are not printed on a circle field's whole page", () => {
+    const circleField = storedCircleField({ triggerMethod: "lever", circleCount: 4 });
+    const model = buildPlanModel(circleField, [])!;
+    const plan = paginateLayout(model, layoutPlanDefinition.defaultOptions);
+    expect(plan.pages).toHaveLength(1);
+    expect(plan.strips).toEqual({ leftRightMm: 0, topBottomMm: 0 });
+  });
+});
+
+describe("a circle field's quarter pages", () => {
+  const QUARTER_NAMES = [
+    "Lower right quarter",
+    "Upper right quarter",
+    "Upper left quarter",
+    "Lower left quarter",
+  ];
+  const quarterOptions = { ...layoutPlanDefinition.defaultOptions, layoutPages: "Pages by batch" as const };
+
+  it("prints a page per quarter, each holding exactly its own quarter's dominoes", () => {
+    const circleField = storedCircleField({ triggerMethod: "dominoTrigger", circleCount: 12 });
+    const model = buildPlanModel(circleField, [])!;
+    const plan = paginateLayout(model, quarterOptions);
+    expect(plan.pages.map((page) => page.batch)).toEqual([0, 1, 2, 3]);
+    // The trigger's seven are circle 1, and go with the first quarter only.
+    expect(plan.pages.map((page) => page.label)).toEqual(
+      QUARTER_NAMES.map((name, index) => `${name} — Circles ${index === 0 ? 1 : 2}-${model.rows}`),
+    );
+
+    // Every domino is on the page of its batch, inside that page's window.
+    const { scale } = plan.capacity;
+    for (const domino of model.dominoes) {
+      const page = plan.pages[dominoBatch(model.nonGrid!, domino)];
+      const pivotX = domino.pivotX;
+      const pivotY = domino.pivotY;
+      expect(pivotX).toBeGreaterThanOrEqual(page.originXMm - 1e-6);
+      expect(pivotX).toBeLessThanOrEqual(page.originXMm + page.windowWidthMm + 1e-6);
+      expect(pivotY).toBeGreaterThanOrEqual(page.originYMm - 1e-6);
+      expect(pivotY).toBeLessThanOrEqual(page.originYMm + page.windowHeightMm + 1e-6);
+    }
+
+    // One scale for all four, and every window fits its paper at it.
+    for (const page of plan.pages) {
+      expect(plan.strips.leftRightMm + page.windowWidthMm * scale).toBeLessThanOrEqual(
+        plan.geometry.printableWidthMm - 2 * EDGE_BLEED_MM + 1e-6,
+      );
+      expect(plan.strips.topBottomMm + page.windowHeightMm * scale).toBeLessThanOrEqual(
+        plan.geometry.printableHeightMm - HEADER_HEIGHT_MM - 2 * EDGE_BLEED_MM + 1e-6,
+      );
+    }
+    // A quarter is about half the field each way, so it prints larger than the whole would.
+    const whole = paginateLayout(model, { ...quarterOptions, layoutPages: "One page" });
+    expect(scale).toBeGreaterThan(whole.capacity.scale);
+  });
+
+  it("splits a large field automatically, and keeps a small one whole", () => {
+    const large = buildPlanModel(storedCircleField({ triggerMethod: "lever", circleCount: 60 }), [])!;
+    const largeWhole = paginateLayout(large, { ...quarterOptions, layoutPages: "One page" });
+    expect(largeWhole.capacity.legibilityWarning).not.toBeNull();
+    expect(paginateLayout(large, layoutPlanDefinition.defaultOptions).pages).toHaveLength(4);
+    // One page forces it whole.
+    expect(largeWhole.pages).toHaveLength(1);
+
+    const small = buildPlanModel(storedCircleField({ triggerMethod: "lever", circleCount: 4 }), [])!;
+    expect(paginateLayout(small, layoutPlanDefinition.defaultOptions).pages).toHaveLength(1);
+  });
+
+  it("numbers the circles along each quarter's two straight sides", () => {
+    const circleField = storedCircleField({ triggerMethod: "lever", circleCount: 12 });
+    const model = buildPlanModel(circleField, [])!;
+    const plan = paginateLayout(model, quarterOptions);
+    // The straight sides are the two axes: the lower right quarter's are its top
+    // and left, and so on round.
+    const expectedSides = [
+      { leftRight: "left", topBottom: "top" },
+      { leftRight: "left", topBottom: "bottom" },
+      { leftRight: "right", topBottom: "bottom" },
+      { leftRight: "right", topBottom: "top" },
+    ];
+    plan.pages.forEach((page, pageIndex) => {
+      const labels = pageAxisLabels(plan, page);
+      expect(labels.sides).toEqual(expectedSides[pageIndex]);
+      // The innermost circle is always numbered, on both sides. The labels run
+      // along the edge, which on some quarters ends at the innermost circle.
+      expect(labels.alongTopBottom.map((label) => label.index)).toContain(0);
+      expect(labels.alongLeftRight.map((label) => label.index)).toContain(0);
+    });
+
+    // Turned off, there are none and no room is kept for them.
+    const unnumbered = paginateLayout(model, { ...quarterOptions, numberRowsAndColumns: false });
+    expect(unnumbered.strips).toEqual({ leftRightMm: 0, topBottomMm: 0 });
+  });
+
+  it("draws the guide lines on every quarter, cut off at its edges", () => {
+    const circleField = storedCircleField({ triggerMethod: "lever", circleCount: 12 });
+    const model = buildPlanModel(circleField, [])!;
+    const html = layoutPlanDefinition.render(model, { ...quarterOptions, numberRowsAndColumns: false });
+    const pageSvgs = html.split("<svg ").slice(1);
+    expect(pageSvgs).toHaveLength(4);
+    for (const pageSvg of pageSvgs) {
+      const [, outerWidth, outerHeight] = pageSvg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.map(Number);
+      const lines = [...pageSvg.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)];
+      expect(lines.length).toBeGreaterThan(0);
+      // Every end lies within the drawing (the content is shifted in by the bleed).
+      for (const line of lines) {
+        const [x1, y1, x2, y2] = line.slice(1).map(Number);
+        for (const x of [x1, x2]) {
+          expect(x).toBeGreaterThanOrEqual(-1e-3);
+          expect(x).toBeLessThanOrEqual(outerWidth);
+        }
+        for (const y of [y1, y2]) {
+          expect(y).toBeGreaterThanOrEqual(-1e-3);
+          expect(y).toBeLessThanOrEqual(outerHeight);
+        }
+      }
+    }
   });
 });

@@ -9,14 +9,23 @@ import { useStore } from "../store";
 import {
   getDDObjectEditor,
   getDDObjectIcon,
+  isDDObjectSelectable,
   isNameEditedInPropertiesDialog,
+  keepTurnedElementInPlace,
 } from "../build-designer/object-types/registry";
 import type { DDObject } from "../build-designer/object-types/registry";
 import type { DDObjectId } from "../build-designer/object-types/base";
+import {
+  ROTATION_SNAP_DEGREES,
+  storedRotation,
+} from "../build-designer/object-types/turnOnPlane";
 import { describeElementOrigin } from "../build-designer/build-model/elementOrigin";
 import { countElementsEditTookOffPlane } from "../build-designer/build-model/elementsOnPlane";
-import { TextField } from "./PropertyFields";
+import { NumberField, TextField } from "./PropertyFields";
 import styles from "./PropertiesDialog.module.css";
+
+/** How far the Rotation field's up and down arrows turn an element: the rotate handle's Shift snap. */
+const ROTATION_STEP_DEGREES = ROTATION_SNAP_DEGREES;
 
 /**
  * The standard property-editing handler for every DDObject type. It owns the
@@ -128,7 +137,13 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
 
   const Icon = getDDObjectIcon(ddObject.type);
   const Editor = getDDObjectEditor(ddObject.type);
-  const update = (patch: Partial<DDObject>) => updateDDObject(ddObjectId, patch);
+  // Every edit goes through keepTurnedElementInPlace, so a turned element grows
+  // or shrinks in its own frame, as an unturned one does, rather than sliding
+  // sideways as its middle moves.
+  const update = (patch: Partial<DDObject>) => {
+    const current = useStore.getState().ddObjects[ddObjectId];
+    if (current) updateDDObject(ddObjectId, keepTurnedElementInPlace(current, patch));
+  };
 
   return (
     <>
@@ -172,6 +187,20 @@ function Dialog({ ddObjectId }: { ddObjectId: DDObjectId }) {
               label="Name"
               value={ddObject.name}
               onChange={(name) => update({ name })}
+            />
+          )}
+          {/* How far the element is turned on the build plane, common to every
+              element that can be moved (see `rotation` in object-types/base.ts). */}
+          {isDDObjectSelectable(ddObject) && (
+            <NumberField
+              label="Rotation"
+              unit="°"
+              value={ddObject.rotation ?? 0}
+              // Either way round, so -90 reads as it was typed.
+              allowNegative
+              min={-Infinity}
+              step={ROTATION_STEP_DEGREES}
+              onChange={(degrees) => update({ rotation: storedRotation(degrees) })}
             />
           )}
           <Editor ddObject={ddObject} update={update} />

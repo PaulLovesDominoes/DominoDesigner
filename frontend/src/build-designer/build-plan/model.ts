@@ -115,6 +115,11 @@ export interface PlanNonGrid {
    * starts, in increasing order.
    */
   batchStartsByRow: number[][];
+  /**
+   * Present when the Layout may print one page per batch (a circle field's
+   * quarters): what that option is called, and each page's name in batch order.
+   */
+  batchPages?: { optionLabel: string; names: readonly string[] };
   /** Lines the Layout draws under the dominoes, in the same y-down mm as `PlanDomino.x`/`y`. */
   guideLines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
 }
@@ -403,6 +408,7 @@ export function buildPlanModel(
     nonGrid = {
       batchRule: nonGridSource.batchRule,
       batchStartsByRow,
+      batchPages: nonGridSource.batchPages,
       guideLines: nonGridSource.layoutGuideLines().map((line) => ({
         x1: line.from.x - minX,
         y1: maxY - line.from.y,

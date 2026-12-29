@@ -68,12 +68,25 @@ const eyeDistanceFor = (b: Bounds) => Math.hypot(b.width, b.height) + HEADROOM_M
  */
 const SAME_DIRECTION_TOLERANCE = 1e-6;
 
-/** Where the camera was, what it looked at and how far it was zoomed. */
+/**
+ * How far frameColoringPlane leans the line of sight off straight down, in
+ * radians, to say which way is up on screen. Far too small to see, but larger
+ * than the lean OrbitControls makes itself (see the Z-up comment below), so
+ * OrbitControls keeps it.
+ */
+const SCREEN_UP_LEAN_RADIANS = 1e-4;
+
+/** Where the camera was, what it looked at, how far it was zoomed and which way was up on screen. */
 interface SavedView {
   position: Vector3;
   target: Vector3;
   zoom: number;
+  screenUp: Vector3;
 }
+
+/** Which way is up on screen, as a unit vector in the world: the camera's own y. */
+const screenUpOf = (camera: OrthographicCamera) =>
+  new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
 
 /**
  * Lives inside the <Canvas>. It is the single point where React UI outside the
@@ -197,13 +210,19 @@ export default function CameraRig() {
         // The camera sits straight out from the surface, looking back at its
         // middle. For the build plane that is straight down, as fitTo does.
         //
-        // Which way is up on screen needs nothing here. The camera keeps +Z as
-        // its up (see the top of this effect), and three.js puts the part of
-        // +Z that lies across the screen at the top. For a surface whose
-        // across runs level, as every surface so far does, that part is the
-        // surface's own up, so its bottom is at the bottom of the screen. A
-        // surface turned so its across slopes would need camera.up set too.
-        camera.position.copy(center).addScaledVector(surfaceOutward(surface), eyeDistance);
+        // Which way is up on screen: the camera keeps +Z as its up (see the top
+        // of this effect), and three.js puts the part of +Z that lies across
+        // the screen at the top. For a wall, that part is the surface's own up.
+        // Looking straight down there is no such part, so the camera is moved
+        // a hair towards the surface's bottom edge. Its line of sight then
+        // leans very slightly towards the surface's up, which puts that at the
+        // top of the screen, and OrbitControls keeps it there. For a field
+        // that isn't turned, this is the same lean OrbitControls makes itself.
+        const up = new Vector3(surface.up.x, surface.up.y, surface.up.z);
+        camera.position
+          .copy(center)
+          .addScaledVector(surfaceOutward(surface), eyeDistance)
+          .addScaledVector(up, -eyeDistance * SCREEN_UP_LEAN_RADIANS);
         controls.target.copy(center);
         applyZoom(
           fitZoom({ x: 0, y: 0, width: surface.width, height: surface.height }, FRAME_FILL),
@@ -214,6 +233,7 @@ export default function CameraRig() {
           position: camera.position.clone(),
           target: controls.target.clone(),
           zoom: camera.zoom,
+          screenUp: screenUpOf(camera),
         };
       },
       restoreViewIfTurned: () => {
@@ -222,10 +242,14 @@ export default function CameraRig() {
         if (!saved) return;
         // The two lines of sight, each from the point looked at towards the
         // camera, as unit vectors. Their dot product is the cosine of the angle
-        // between them, which is 1 when they point the same way.
+        // between them, which is 1 when they point the same way. Which way is up
+        // on screen is compared too, since coloring a turned field looks
+        // straight down as before but turns the picture round.
         const savedLineOfSight = saved.position.clone().sub(saved.target).normalize();
         const currentLineOfSight = camera.position.clone().sub(controls.target).normalize();
-        if (savedLineOfSight.dot(currentLineOfSight) > 1 - SAME_DIRECTION_TOLERANCE) return;
+        const sameLineOfSight = savedLineOfSight.dot(currentLineOfSight) > 1 - SAME_DIRECTION_TOLERANCE;
+        const sameScreenUp = saved.screenUp.dot(screenUpOf(camera)) > 1 - SAME_DIRECTION_TOLERANCE;
+        if (sameLineOfSight && sameScreenUp) return;
         camera.position.copy(saved.position);
         controls.target.copy(saved.target);
         applyZoom(saved.zoom);

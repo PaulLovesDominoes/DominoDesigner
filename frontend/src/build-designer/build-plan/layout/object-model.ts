@@ -42,6 +42,15 @@ export type PaginationMode = (typeof PAGINATION_MODES)[number];
 export const MARKING_UNITS = ["English", "Metric"] as const;
 export type MarkingUnits = (typeof MARKING_UNITS)[number];
 
+/**
+ * How an element that can print a page per batch (a circle field's quarters)
+ * is printed: Automatic is one page while its numbers are readable there, and
+ * the batch pages otherwise. "Pages by batch" is shown by the element's own
+ * name for it ("Four quarter pages").
+ */
+export const LAYOUT_PAGES_MODES = ["Automatic", "One page", "Pages by batch"] as const;
+export type LayoutPagesMode = (typeof LAYOUT_PAGES_MODES)[number];
+
 export interface LayoutPlanOptions {
   /** Thick rules every this many rows / dominoes. */
   majorRows: number;
@@ -77,6 +86,13 @@ export interface LayoutPlanOptions {
    * gives them, and the choice is only offered for one.
    */
   markingUnits: MarkingUnits;
+  /**
+   * Whether each grid page numbers its rows down the left side and its columns
+   * across the top. On by default; turning it off gives the room back.
+   */
+  numberRowsAndColumns: boolean;
+  /** Read only for an element that can print a page per batch. */
+  layoutPages: LayoutPagesMode;
 }
 
 /**
@@ -105,6 +121,8 @@ const LAYOUT_DEFAULT_OPTIONS: LayoutPlanOptions = {
   orientation: "Landscape",
   paper: "Letter",
   markingUnits: "English",
+  numberRowsAndColumns: true,
+  layoutPages: "Automatic",
 };
 
 export const layoutPlanDefinition: BuildPlanDefinition<LayoutPlanOptions> = {

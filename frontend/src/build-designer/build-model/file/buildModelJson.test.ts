@@ -228,6 +228,31 @@ describe("readBuildModelJson", () => {
     expect(readBuildModelJson(json).ddObjects["DDO-2"].origin).toEqual(origin);
   });
 
+  it("keeps an element's rotation through a write and a read, and writes none for no turn", () => {
+    const design = makeDesign({});
+    design.ddObjects["DDO-2"] = { ...design.ddObjects["DDO-2"], rotation: 30 };
+    const json = writeAsJson(design);
+    expect(json.elements["DDO-2"].rotation).toBe(30);
+    expect(json.elements["DDO-1"]).not.toHaveProperty("rotation");
+    expect(readBuildModelJson(json).ddObjects["DDO-2"].rotation).toBe(30);
+  });
+
+  it("reads a rotation of more than a whole turn as what is left over, keeping its sign", () => {
+    const json = writeAsJson(makeDesign({}));
+    json.elements["DDO-2"].rotation = -45;
+    expect(readBuildModelJson(json).ddObjects["DDO-2"].rotation).toBe(-45);
+    json.elements["DDO-2"].rotation = -405;
+    expect(readBuildModelJson(json).ddObjects["DDO-2"].rotation).toBe(-45);
+    json.elements["DDO-2"].rotation = 360;
+    expect(readBuildModelJson(json).ddObjects["DDO-2"]).not.toHaveProperty("rotation");
+  });
+
+  it("reads a file from before rotations, its elements unturned", () => {
+    const json = writeAsJson(makeDesign({}));
+    json.schemaVersion = "0.2";
+    expect(readBuildModelJson(json).ddObjects["DDO-2"]).not.toHaveProperty("rotation");
+  });
+
   it("reads a single element's file, the element as its root", () => {
     const design = makeDesign({ 0: [1, 0, 3, 0] });
     const json = writeAsJson(buildModelForElement(design, "DDO-2"), "element");
@@ -305,6 +330,10 @@ describe("readBuildModelJson refuses malformed input", () => {
       json.elements["DDO-2"].origin = { designId: "DDabc", elementId: "DDO-3" };
       return json;
     }, /DDO-2's origin/],
+    ["a rotation that isn't a number", (json) => {
+      json.elements["DDO-2"].rotation = "30";
+      return json;
+    }, /DDO-2's rotation is not a number/],
     ["an unknown form factor", (json) => {
       json.elements["DDO-2"].formFactor = "dd:giant";
       return json;

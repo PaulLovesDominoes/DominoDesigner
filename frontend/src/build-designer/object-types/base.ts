@@ -31,6 +31,14 @@ export interface DDObjectBase {
    * has the rules).
    */
   origin?: ElementOrigin;
+  /**
+   * How far the element is turned on the build plane, in degrees clockwise
+   * seen from above (as on screen), about the middle of its bounds(), kept
+   * between -360 and 360; absent means not turned. Its bounds() and every other property stay in its own
+   * unturned frame, and the registry turns them into the world
+   * (object-types/turnOnPlane.ts). Common to every type, like `origin`.
+   */
+  rotation?: number;
 }
 
 /**
@@ -198,6 +206,17 @@ export interface DDObjectNonGridBuildPlan<T extends DDObjectBase = DDObjectBase>
    */
   batchStartColumns(ddObject: T, row: number): readonly number[];
   /**
+   * Declared when the Layout may print one page per batch, page k holding the
+   * k-th batch of every row (a circle field's four quarters). A row of only one
+   * batch goes on the first page.
+   */
+  batchPages?: {
+    /** What the Layout option for them is called ("Four quarter pages"). */
+    optionLabel: string;
+    /** Each page's name, in batch order ("Lower right quarter", …). */
+    names: readonly string[];
+  };
+  /**
    * Optional straight lines the Layout draws under the dominoes to help the
    * builder find their way round (a circle field's four axes, where its
    * batches start). In the same mm as `DominoData.positions`: from the lower
@@ -360,6 +379,13 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    */
   bounds?(ddObject: T): Bounds | undefined;
   /**
+   * Whether the element takes up a circle centered in its bounds() rather than
+   * the whole rectangle, as a circle field does. Turning such an element never
+   * changes the room it takes on the build plane, so it can turn while touching
+   * an edge. Defaults to false.
+   */
+  footprintIsRound?: boolean;
+  /**
    * Whether instances of this type can be selected and directly manipulated on
    * the canvas / in the hierarchy. Defaults to selectable; set false to opt out
    * (the root BuildPlane does — it is the world frame, not a movable object).
@@ -423,6 +449,17 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
    * which is every type whose dominoes all face the camera whole.
    */
   dominoColoringPlane?(ddObject: T): DominoSurface;
+  /**
+   * For a type standing up off the build plane: the plane a click on it lands
+   * on, above its footprint, when the plane it is colored on isn't what is
+   * seen. A fall wall is colored on its upright front, but its upper walls
+   * stand further back, so it is clicked on the slope from the front of its
+   * floor row up to the back of its top wall.
+   *
+   * A type that omits it is clicked on its coloring plane, which suits a heck
+   * wall: that is its board.
+   */
+  pickPlane?(ddObject: T): DominoSurface;
   /**
    * For domino-producing types only: set to true to make domino coloring's
    * arrow keys step only straight ahead, to the nearest domino whose center

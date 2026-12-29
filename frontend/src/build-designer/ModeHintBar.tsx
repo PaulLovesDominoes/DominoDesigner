@@ -7,6 +7,7 @@ import { hasUndoEditsSinceBarrier } from "./history/appStoreSlice";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { getDominoBrush } from "./domino-coloring/paint-brush/registry";
 import { placementToolFor } from "./toolbar/toolConfig";
+import { ROTATION_SNAP_DEGREES } from "./object-types/turnOnPlane";
 import styles from "./ModeHintBar.module.css";
 
 /**
@@ -81,6 +82,8 @@ export default function ModeHintBar() {
   // show it in. The size object is only replaced when it changes, so it is
   // safe to select directly.
   const buildPlaneDragSize = useStore((s) => s.buildPlaneDragSize);
+  // The selected element's angle while its rotate handle is dragged.
+  const rotateDragDegrees = useStore((s) => s.rotateDragDegrees);
   const buildPlaneUnit = useStore((s) => {
     const root = s.ddObjects[s.rootId];
     return "displayUnit" in root ? root.displayUnit : DEFAULT_DISPLAY_UNIT;
@@ -218,6 +221,14 @@ export default function ModeHintBar() {
           {describeBuildPlaneSize(buildPlaneDragSize, buildPlaneUnit)} · {keyLabel("esc")} to cancel
         </span>
       );
+    } else if (!editing && activeTool === "select" && rotateDragDegrees !== null) {
+      // The rotate handle is being dragged: say the angle, and how to snap it.
+      content = (
+        <span>
+          Rotation {rotateDragDegrees}° · hold {keyLabel("shift")} to snap to{" "}
+          {ROTATION_SNAP_DEGREES}° · {keyLabel("esc")} to cancel
+        </span>
+      );
     } else if (!editing && activeTool === "select") {
       // Three sentences from one store read: what can be done to the selected
       // element, how to select one, or — on an empty plane — where to start.
@@ -227,7 +238,7 @@ export default function ModeHintBar() {
         <span>
           {hasElements
             ? selectedDDObjectId
-              ? `Use handles to resize selected element, click-drag to move, ` +
+              ? `Use handles to resize or rotate selected element, click-drag to move, ` +
                 `double-click to edit colors, ${keyLabel("deleteElement")} to delete.`
               : `Click on an element to select it, double-click to edit colors, ` +
                 `${keyLabel("pan")} to pan, ${keyLabel("rotate")} to rotate.`

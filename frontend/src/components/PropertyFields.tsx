@@ -79,14 +79,16 @@ export function TextField({
  * which needs the same float-mode sanitizing/parsing over a converted display
  * value rather than a raw DDObject field.
  */
-export const sanitizeNumber = (raw: string, float: boolean) => {
-  if (!float) return raw.replace(/[^0-9]/g, "");
+export const sanitizeNumber = (raw: string, float: boolean, allowNegative = false) => {
+  // A minus sign is kept only at the very start, and only where asked for.
+  const sign = allowNegative && raw.startsWith("-") ? "-" : "";
+  if (!float) return sign + raw.replace(/[^0-9]/g, "");
 
   const cleaned = raw.replace(/[^0-9.]/g, "");
   const point = cleaned.indexOf(".");
-  if (point === -1) return cleaned;
+  if (point === -1) return sign + cleaned;
   return (
-    cleaned.slice(0, point + 1) + cleaned.slice(point + 1).replace(/\./g, "")
+    sign + cleaned.slice(0, point + 1) + cleaned.slice(point + 1).replace(/\./g, "")
   );
 };
 
@@ -108,6 +110,8 @@ export interface NumberInputProps {
    * setting falls back to whatever it works out for itself.
    */
   allowBlank: boolean;
+  /** Whether a minus sign may be typed. Off unless asked for. */
+  allowNegative?: boolean;
   onChange: (value: number | null) => void;
   className?: string;
   /** Greyed-out text shown while the box is empty, e.g. "auto". */
@@ -135,6 +139,7 @@ export function NumberInput({
   float,
   disabled,
   allowBlank,
+  allowNegative = false,
   onChange,
   className,
   placeholder,
@@ -155,7 +160,7 @@ export function NumberInput({
   }, [value, float]);
 
   const change = (e: ChangeEvent<HTMLInputElement>) => {
-    const text = sanitizeNumber(e.target.value, float);
+    const text = sanitizeNumber(e.target.value, float, allowNegative);
     setDraft(text);
 
     if (allowBlank && text === "") {
@@ -197,11 +202,14 @@ export function NumberField({
   float = false,
   narrow = false,
   disabled = false,
+  allowNegative = false,
   onChange,
 }: FieldProps & {
   value: number;
   /** Values below this are treated as mid-edit and not committed. */
   min?: number;
+  /** Whether a minus sign may be typed; give a `min` below 0 with it. */
+  allowNegative?: boolean;
   unit?: string;
   /** When set, show up/down steppers that commit value ± step (clamped to min). */
   step?: number;
@@ -230,6 +238,7 @@ export function NumberField({
       // Never blank, so the box can only ever hand back a number and this
       // control's own onChange stays the simpler one every call site already has.
       allowBlank={false}
+      allowNegative={allowNegative}
       onChange={(next) => onChange(next as number)}
       className={
         [step !== undefined && styles.stepInput, narrow && styles.narrowInput]

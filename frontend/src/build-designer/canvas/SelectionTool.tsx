@@ -16,19 +16,32 @@ import { useStore } from "@/store";
 import {
   applyDDObjectBounds,
   coloringPlaneStandsOffBuildPlane,
-  getColoringPlane,
+  ddObjectTurnTransform,
   getDDObjectBounds,
+  getDDObjectWorldBounds,
+  getPickPlane,
   getResizeHandles,
   isDDObjectSelectable,
   isDominoColorable,
+  keepTurnedElementInPlace,
 } from "@/build-designer/object-types/registry";
+import {
+  boundsMiddle,
+  ROTATION_SNAP_DEGREES,
+  rotationWithinHalfTurn,
+  storedRotation,
+  turnDegreesCounterclockwise,
+  turnPointAbout,
+  turnRadians,
+} from "@/build-designer/object-types/turnOnPlane";
+import RotateHandleMesh, { ROTATE_DRAG_CURSOR } from "./RotateHandleMesh";
 import { surfaceTransform } from "@/build-designer/dominoes/surfaceTransform";
 import type { DDObject } from "@/build-designer/object-types/registry";
 import type { DDObjectId } from "@/build-designer/object-types/base";
 import type { Bounds } from "@/types";
 import { allowedBuildPlaneRect } from "@/build-designer/build-model/buildPlaneResize";
-import { cursorFor, moveRect, rectLiesWithin, resizeRect, type ResizeHandleId } from "./resizeHandles";
-import ResizeHandleMeshes from "./ResizeHandleMeshes";
+import { moveRect, rectLiesWithin, resizeRect, type ResizeHandleId } from "./resizeHandles";
+import ResizeHandleMeshes, { handleCursor } from "./ResizeHandleMeshes";
 
 // Z layering, lowest first. Picking planes sit just above the build plane (a
 // domino in front of them is a no-handler mesh, so the ray still reaches the
@@ -82,10 +95,12 @@ type CursorOwner =
   | { kind: "pick"; id: DDObjectId }
   | { kind: "fill" }
   | { kind: "handle" }
+  | { kind: "rotateHandle" }
   | { kind: "planeHandle" };
 
 const FILL_CURSOR: CursorOwner = { kind: "fill" };
 const HANDLE_CURSOR: CursorOwner = { kind: "handle" };
+const ROTATE_HANDLE_OWNER: CursorOwner = { kind: "rotateHandle" };
 const PLANE_HANDLE_CURSOR: CursorOwner = { kind: "planeHandle" };
 
 // The horizontal plane at CATCH_Z, where the mid-drag catch plane meets the
@@ -121,7 +136,12 @@ interface DragState {
   pointerStart: { x: number; y: number };
   original: Bounds;
   originalObject: DDObject;
-  handle: ResizeHandleId | "move";
+  handle: ResizeHandleId | "move" | "rotate";
+  /**
+   * For a drag on the rotate handle: the point the element turns about, and
+   * the pointer's direction from it at the press, in radians counterclockwise.
+   */
+  turn?: { pivot: { x: number; y: number }; startAngle: number };
   /** DRAG_THRESHOLD_PIXELS in build-plane mm, at the zoom the drag began at. */
   thresholdMm: number;
   /** Whether the pointer has gone past the threshold yet; nothing moves until it has. */
@@ -259,6 +279,7 @@ export default function SelectionTool() {
     dragRef.current = null;
     setDragging(false);
     setCursor(null, "");
+    useStore.getState().setRotateDragDegrees(null);
     invalidate();
   };
 
@@ -360,25 +381,33 @@ export default function SelectionTool() {
    * has re-rendered with it as the selection.
    */
   const beginDrag = (
-    handle: ResizeHandleId | "move",
+    handle: ResizeHandleId | "move" | "rotate",
     ddObject: DDObject,
     bounds: Bounds,
     e: ThreeEvent<PointerEvent>,
   ) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    const pointerStart = pointAtCatchHeight(e);
+    // The element turns about its middle, which a turn doesn't move.
+    const pivot = boundsMiddle(bounds);
     dragRef.current = {
-      pointerStart: pointAtCatchHeight(e),
+      pointerStart,
       original: bounds,
       originalObject: ddObject,
       handle,
+      turn:
+        handle === "rotate"
+          ? { pivot, startAngle: Math.atan2(pointerStart.y - pivot.y, pointerStart.x - pivot.x) }
+          : undefined,
       // The camera's zoom is screen pixels per mm.
       thresholdMm: DRAG_THRESHOLD_PIXELS / camera.zoom,
       pastThreshold: false,
     };
     setDragging(true);
     if (handle === "move") setCursor(FILL_CURSOR, "move");
-    else setCursor(HANDLE_CURSOR, cursorFor(handle));
+    else if (handle === "rotate") setCursor(ROTATE_HANDLE_OWNER, ROTATE_DRAG_CURSOR);
+    else setCursor(HANDLE_CURSOR, handleCursor(handle, turnDegreesCounterclockwise(ddObject), camera));
   };
 
   const onCatchMove = (e: ThreeEvent<PointerEvent>) => {
@@ -392,23 +421,61 @@ export default function SelectionTool() {
       if (Math.hypot(dx, dy) < d.thresholdMm) return;
       d.pastThreshold = true;
     }
-    const target =
-      d.handle === "move"
-        ? moveRect(d.original, dx, dy, root)
-        : resizeRect(d.original, d.handle, dx, dy, root);
-
     const s = useStore.getState();
     const obj = s.ddObjects[d.originalObject.id];
     if (!obj) return;
-    // The handle goes along for a resize, so a type that keeps its proportions
-    // knows which edge is being dragged (setBounds in object-types/base.ts).
-    const patch = applyDDObjectBounds(obj, target, d.handle === "move" ? undefined : d.handle);
+    const original = d.originalObject;
+
+    let patch: Partial<DDObject> | undefined;
+    if (d.handle === "move") {
+      // Kept on the build plane by clamping the room the element takes in the
+      // world (turned, for a turned element), then applied to its own bounds.
+      const worldOriginal = getDDObjectWorldBounds(original) ?? d.original;
+      const clamped = moveRect(worldOriginal, dx, dy, root);
+      patch = applyDDObjectBounds(obj, {
+        ...d.original,
+        x: d.original.x + (clamped.x - worldOriginal.x),
+        y: d.original.y + (clamped.y - worldOriginal.y),
+      });
+    } else if (d.handle === "rotate" && d.turn) {
+      // How far the pointer has swung round the middle since the press, in
+      // radians counterclockwise, as the element's clockwise degrees.
+      const angle = Math.atan2(e.point.y - d.turn.pivot.y, e.point.x - d.turn.pivot.x);
+      const swungDegrees = (-(angle - d.turn.startAngle) * 180) / Math.PI;
+      const unsnapped = (original.rotation ?? 0) + swungDegrees;
+      // Whole degrees, or every ROTATION_SNAP_DEGREES while Shift is held.
+      const snapTo = e.nativeEvent.shiftKey ? ROTATION_SNAP_DEGREES : 1;
+      const degrees = rotationWithinHalfTurn(Math.round(unsnapped / snapTo) * snapTo);
+      patch = { rotation: storedRotation(degrees) };
+      s.setRotateDragDegrees(degrees);
+    } else if (d.handle !== "rotate") {
+      // The pointer's movement in the element's own unturned frame, which is
+      // the frame its bounds() are in.
+      const radians = turnRadians(original);
+      const movedInOwnFrame = turnPointAbout({ x: dx, y: dy }, { x: 0, y: 0 }, -radians);
+      // A turned element's edges don't run along the build plane's, so it can't
+      // be clamped to it; the check below refuses a frame that leaves it.
+      const target = resizeRect(
+        d.original,
+        d.handle,
+        movedInOwnFrame.x,
+        movedInOwnFrame.y,
+        radians === 0 ? root : undefined,
+      );
+      // Worked out from the element as the drag found it. The handle goes
+      // along, so a type that keeps its proportions knows which edge is being
+      // dragged (setBounds in object-types/base.ts).
+      const resized = applyDDObjectBounds(original, target, d.handle);
+      // Then moved so the far side stays still, when the element is turned.
+      patch = resized && keepTurnedElementInPlace(original, resized);
+    }
     // undefined = target too small/invalid; skip the frame, keep last valid.
     if (!patch) return;
     // Nor may the element leave the build plane. Clamping the target already
-    // sees to that for a rectangle; a circle grows all round from any handle,
-    // so its result is checked too.
-    const resultBounds = getDDObjectBounds({ ...obj, ...patch } as DDObject);
+    // sees to that for a rectangle that isn't turned; a circle grows all round
+    // from any handle, and a turned element can't be clamped, so the result is
+    // checked too.
+    const resultBounds = getDDObjectWorldBounds({ ...original, ...patch } as DDObject);
     if (resultBounds && !rectLiesWithin(resultBounds, root)) return;
     s.updateDDObject(obj.id, patch);
   };
@@ -425,7 +492,7 @@ export default function SelectionTool() {
       requested: null,
     };
     setPlaneDragging(true);
-    setCursor(PLANE_HANDLE_CURSOR, cursorFor(handle));
+    setCursor(PLANE_HANDLE_CURSOR, handleCursor(handle, 0, camera));
   };
 
   /**
@@ -526,7 +593,10 @@ export default function SelectionTool() {
       ))}
 
       {selected && selectedBounds && (
-        <>
+        // Turned with the element, so the fill, the outline and every handle
+        // stay on its turned corners and sides. Inside, everything is placed
+        // in the element's own unturned coordinates, as its bounds() are.
+        <group {...ddObjectTurnTransform(selected)}>
           {/* Light-gray fill = the selection highlight and the move hit area. */}
           <mesh
             position={[cx, cy, FILL_Z]}
@@ -576,6 +646,7 @@ export default function SelectionTool() {
             z={HANDLE_Z}
             renderOrder={HANDLE_ORDER}
             color="#4283fb"
+            turnDegrees={turnDegreesCounterclockwise(selected)}
             onBeginDrag={(handle, e) => beginDrag(handle, selected, selectedBounds, e)}
             onHoverCursor={(cursor) => {
               if (dragRef.current) return;
@@ -583,7 +654,22 @@ export default function SelectionTool() {
               else setCursor(HANDLE_CURSOR, cursor);
             }}
           />
-        </>
+
+          {/* The rotate handle, above the top edge; it turns the element
+              about its middle. */}
+          <RotateHandleMesh
+            bounds={selectedBounds}
+            z={HANDLE_Z}
+            renderOrder={HANDLE_ORDER}
+            color="#4283fb"
+            onBeginDrag={(e) => beginDrag("rotate", selected, selectedBounds, e)}
+            onHoverCursor={(cursor) => {
+              if (dragRef.current) return;
+              if (cursor === "") releaseCursor(ROTATE_HANDLE_OWNER);
+              else setCursor(ROTATE_HANDLE_OWNER, cursor);
+            }}
+          />
+        </group>
       )}
 
       {/* Mounted only mid-drag, huge, so move/up never fall through a gap.
@@ -644,12 +730,13 @@ function PickPlane({
   const b = getDDObjectBounds(ddObject);
   if (!b) return null;
 
-  // An element colored on a plane standing off the build plane (a heck wall's
-  // board, the front of a fall wall) is mostly seen above its footprint in a
-  // tilted view, so clicking only the footprint would miss it. That plane gets
-  // a pick plane too, which a click on most of its dominoes also reaches, since
-  // the dominoes have no handlers of their own.
-  const surface = coloringPlaneStandsOffBuildPlane(ddObject) ? getColoringPlane(ddObject) : undefined;
+  // An element standing up off the build plane (a heck wall's board, a fall
+  // wall's stairs) is mostly seen above its footprint in a tilted view, so
+  // clicking only the footprint would miss it. It gets a second pick plane,
+  // lying over what is seen of it (getPickPlane: a heck wall's board, the
+  // slope of a fall wall's stairs), which a click on its dominoes also
+  // reaches, since the dominoes have no handlers of their own.
+  const surface = coloringPlaneStandsOffBuildPlane(ddObject) ? getPickPlane(ddObject) : undefined;
   const surfacePlacement = surface ? surfaceTransform(surface) : undefined;
 
   // `raycast` is the method three.js calls to ask a mesh whether a ray hits
@@ -695,10 +782,13 @@ function PickPlane({
 
   return (
     <>
-      <mesh position={[b.x + b.width / 2, b.y + b.height / 2, PICK_Z]} {...pickHandlers}>
-        <planeGeometry args={[b.width, b.height]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
+      {/* The footprint, turned with the element (see ddObjectTurnTransform). */}
+      <group {...ddObjectTurnTransform(ddObject)}>
+        <mesh position={[b.x + b.width / 2, b.y + b.height / 2, PICK_Z]} {...pickHandlers}>
+          <planeGeometry args={[b.width, b.height]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
 
       {/* Rays pass through this plane while anything is being dragged. It
           stands up between the camera and the drag's catch plane, and R3F

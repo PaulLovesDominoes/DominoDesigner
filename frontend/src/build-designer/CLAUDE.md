@@ -70,9 +70,11 @@ generic** — it manipulates any DDObject the registry reports as selectable-wit
 names no concrete type. It arms only for the Select tool with no dialog open, so it and
 `CreateByRegionTool` are mutually exclusive.
 
-**An element is clicked on its footprint, and also on its coloring plane where that stands off
-the plane** (a heck wall's face, a fall wall's front, which in a tilted view are most of what is
-seen of them). So a
+**An element is clicked on its footprint, and also on a pick plane where it stands off the
+plane** (`getPickPlane`: a heck wall's board, the slope of a fall wall's stairs, which in a tilted
+view are most of what is seen of them). The pick plane is the coloring plane unless the type
+declares `pickPlane`, which a fall wall must: its upright front lies in front of its upper walls,
+so a click on them passed over it. So a
 drag can start well up off the floor, and every drag therefore measures from where the press's
 ray crosses the catch plane's height (`pointAtCatchHeight`), never from where the press landed.
 The face's pick plane lets rays through while a drag is under way, or it would block the catch

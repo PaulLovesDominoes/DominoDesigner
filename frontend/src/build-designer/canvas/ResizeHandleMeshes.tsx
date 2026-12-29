@@ -1,12 +1,32 @@
 import { useRef } from "react";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import type { Mesh } from "three";
+import { Vector3, type Camera, type Mesh } from "three";
 
 import type { Bounds } from "@/types";
 import { RESIZE_HANDLES, cursorFor, handlePos, type ResizeHandleId } from "./resizeHandles";
 
 /** How wide a resize handle is on screen, in pixels, whatever the zoom or the size of what it resizes. */
 export const HANDLE_SCREEN_PIXELS = 10;
+
+/**
+ * How far the view is turned on the build plane, in degrees counterclockwise:
+ * 0 while +Y is up on screen, as when the build is first shown. Read from which
+ * way is up on screen (the camera's own y), seen from above.
+ */
+function viewTurnDegrees(camera: Camera): number {
+  const screenUp = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  return (Math.atan2(screenUp.y, screenUp.x) * 180) / Math.PI - 90;
+}
+
+/**
+ * The cursor for a handle on a rectangle turned by `turnDegrees`
+ * counterclockwise, as it points on screen: the rectangle's turn less the
+ * view's. In domino coloring the view turns to line a turned element up with
+ * the screen, so its handles' cursors come out as an unturned one's.
+ */
+export function handleCursor(handle: ResizeHandleId, turnDegrees: number, camera: Camera): string {
+  return cursorFor(handle, turnDegrees - viewTurnDegrees(camera));
+}
 
 interface ResizeHandleMeshesProps {
   /** The rectangle whose corners and edges get a handle, in the coordinates of the enclosing scene node. */
@@ -22,6 +42,12 @@ interface ResizeHandleMeshesProps {
    */
   renderOrder: number;
   color: string;
+  /**
+   * How far the enclosing scene node turns the rectangle, in degrees
+   * counterclockwise, so each handle's cursor can point the way it really does.
+   * Left out for a rectangle that isn't turned.
+   */
+  turnDegrees?: number;
   /** A press on one handle. The caller decides what dragging it does. */
   onBeginDrag: (handle: ResizeHandleId, event: ThreeEvent<PointerEvent>) => void;
   /**
@@ -59,6 +85,7 @@ export default function ResizeHandleMeshes({
   z,
   renderOrder,
   color,
+  turnDegrees = 0,
   onBeginDrag,
   onHoverCursor,
 }: ResizeHandleMeshesProps) {
@@ -105,7 +132,7 @@ export default function ResizeHandleMeshes({
               // handle is — R3F sends them a pointerout, which is why callers
               // must only clear a cursor they set themselves.
               e.stopPropagation();
-              onHoverCursor(cursorFor(handleId));
+              onHoverCursor(handleCursor(handleId, turnDegrees, camera));
             }}
             onPointerOut={() => onHoverCursor("")}
           >

@@ -8,6 +8,7 @@ import { useDominoDataStore } from "../../dominoes/store";
 import { restoreDominoColors } from "../../dominoes/colorMemory";
 import { getFormFactorSize } from "../../../form-factors/registry";
 import type { DDObjectModellerProps } from "../base";
+import { ddObjectTurnTransform } from "../registry";
 import { fallWallLayout, type FallWallDDObject } from "./object-model";
 import {
   dominoCenterX,
@@ -145,17 +146,24 @@ export default function FallWallModeller({ ddObject }: DDObjectModellerProps<Fal
     }
   }
 
+  // The element's turn on the build plane. The dominoes need none of their
+  // own: their surface comes back from the registry turned already.
+  const turn = ddObjectTurnTransform(ddObject);
+
   return (
     <>
-      {/* A <group> is a three.js node that applies its position to everything
-          nested inside it: here, the walls' origin on the build plane. */}
-      <group position={[ddObject.position.x, ddObject.position.y, 0]}>
-        {walls.map((wall) => (
-          <group key={wall.key} position={wall.position}>
-            <mesh geometry={geometries.solid} material={WALL_MATERIAL} />
-            <lineSegments geometry={geometries.edges} material={WALL_EDGE_MATERIAL} />
-          </group>
-        ))}
+      {/* A <group> is a three.js node that applies its position and turn to
+          everything nested inside it: the outer one turns the walls with the
+          element, the inner one puts them at the walls' origin. */}
+      <group position={turn.position} rotation={turn.rotation}>
+        <group position={[ddObject.position.x, ddObject.position.y, 0]}>
+          {walls.map((wall) => (
+            <group key={wall.key} position={wall.position}>
+              <mesh geometry={geometries.solid} material={WALL_MATERIAL} />
+              <lineSegments geometry={geometries.edges} material={WALL_EDGE_MATERIAL} />
+            </group>
+          ))}
+        </group>
       </group>
       <DominoModeller ddObjectId={ddObject.id} />
     </>

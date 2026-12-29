@@ -242,6 +242,31 @@ function fallWallColoringPlane(wall: FallWallDDObject): DominoSurface {
   };
 }
 
+/**
+ * The plane a click on the walls lands on (`pickPlane` in base.ts): the slope
+ * from the front of the floor row, on the floor, up to the top of the top
+ * row's dominoes at the back of the top walls. It lies over everything seen
+ * from the front, which the upright coloring plane does not: the upper walls
+ * stand behind it.
+ */
+function fallWallPickPlane(wall: FallWallDDObject): DominoSurface {
+  const layout = fallWallLayout(wall);
+  const depth = layout.footprintMaxY - layout.footprintMinY;
+  const slopeLength = Math.hypot(depth, layout.dominoesTop);
+  return {
+    origin: {
+      x: wall.position.x + layout.dominoesLeft,
+      y: wall.position.y + layout.footprintMinY,
+      z: 0,
+    },
+    across: { x: 1, y: 0, z: 0 },
+    // Up the slope: back across the footprint and up to the top, as a unit vector.
+    up: { x: 0, y: depth / slopeLength, z: layout.dominoesTop / slopeLength },
+    width: layout.dominoesRight - layout.dominoesLeft,
+    height: slopeLength,
+  };
+}
+
 // ── Making one by dragging ──
 
 /**
@@ -350,6 +375,7 @@ export const fallWallDefinition: DDObjectTypeDefinition<FallWallDDObject> = {
   // Standing, the default orientation: laid out on the build plane, raised
   // onto the stairs through each domino's height off it.
   dominoColoringPlane: fallWallColoringPlane,
+  pickPlane: fallWallPickPlane,
   // The rows and places line up across the front of the walls.
   arrowKeysFollowAxes: true,
 

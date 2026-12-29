@@ -25,9 +25,10 @@ export const BUILD_MODEL_FORMAT = "domino-design";
  * the next save would silently drop whatever this app doesn't understand.
  *
  * 0.2 added elements' optional `origin`, so a release that reads only 0.1
- * refuses these files rather than losing their origins.
+ * refuses these files rather than losing their origins. 0.3 added elements'
+ * optional `rotation`, for the same reason.
  */
-export const SCHEMA_VERSION = "0.2";
+export const SCHEMA_VERSION = "0.3";
 
 /** The program named in `description.software`. */
 export const SOFTWARE_NAME = "Domino-Designer";
@@ -82,6 +83,12 @@ export interface BuildModelJsonElement {
    * (build-model/elementOrigin.ts). Common to every type, like `name`.
    */
   origin?: ElementOrigin;
+  /**
+   * How far the element is turned on the build plane, in degrees clockwise
+   * seen from above, about the middle of its footprint. Written only when it
+   * isn't 0. Common to every type, like `name`.
+   */
+  rotation?: number;
   [propertyField: string]: unknown;
 }
 

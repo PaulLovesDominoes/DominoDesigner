@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import {
+  CheckboxField,
   NumberField,
   NumberPairField,
   OptionalNumberField,
@@ -18,9 +19,11 @@ import {
 import styles from "../planOptions.module.css";
 import { paginateLayout, type PaginatedLayout } from "./paginate";
 import {
+  LAYOUT_PAGES_MODES,
   MARKING_UNITS,
   PAGE_BREAK_RULES,
   PAGINATION_MODES,
+  type LayoutPagesMode,
   type LayoutPlanOptions,
   type MarkingUnits,
   type PageBreakRule,
@@ -65,18 +68,28 @@ export default function LayoutPlanEditor({
 
       <Separator />
 
-      {/* An element that isn't a grid prints whole on one page, so there are no
-          rows and columns to divide and no pages to cut it into. */}
+      {/* An element that isn't a grid has no rows and columns to divide. It
+          prints whole on one page, or, if it declares batch pages, one page
+          per batch. */}
       {model.nonGrid ? (
         <>
-          <div className={styles.hint}>
-            This element prints whole on one page, scaled to fit the paper, with thin lines
-            marking where its batches start.
-          </div>
+          {model.nonGrid.batchPages ? (
+            <BatchPagesOptions
+              optionLabel={model.nonGrid.batchPages.optionLabel}
+              options={options}
+              update={update}
+            />
+          ) : (
+            <div className={styles.hint}>
+              This element prints whole on one page, scaled to fit the paper, with thin lines
+              marking where its batches start.
+            </div>
+          )}
           <Separator />
           <div className={styles.summary}>
             <div>
-              <strong>2</strong> pages — one legend page plus one of layout
+              <strong>{plan.pages.length + 1}</strong> pages — one legend page plus{" "}
+              {plan.pages.length} of layout
             </div>
             <div>
               Each domino prints <strong>{capacity.cellWidthMm.toFixed(1)}</strong> &times;{" "}
@@ -129,6 +142,44 @@ function MarkingsOption({
       </select>
       units
     </div>
+  );
+}
+
+/**
+ * Whether an element that declares batch pages (a circle field's quarters)
+ * prints on one page or one page per batch. "Pages by batch" is shown by the
+ * element's own name for it ("Four quarter pages").
+ */
+function BatchPagesOptions({
+  optionLabel,
+  options,
+  update,
+}: {
+  /** The element's name for its batch pages. */
+  optionLabel: string;
+  options: LayoutPlanOptions;
+  update: (patch: Partial<LayoutPlanOptions>) => void;
+}) {
+  return (
+    <>
+      <SelectField
+        label="Pages"
+        value={options.layoutPages}
+        options={LAYOUT_PAGES_MODES}
+        labelOf={(mode) => (mode === "Pages by batch" ? optionLabel : mode)}
+        onChange={(layoutPages) => update({ layoutPages: layoutPages as LayoutPagesMode })}
+      />
+      <div className={styles.hint}>
+        Automatic prints on one page while the numbers can still be read there. Thin lines
+        mark where batches start.
+      </div>
+      {/* Only the batch pages have straight edges to number along. */}
+      <CheckboxField
+        label="Row and column numbers"
+        value={options.numberRowsAndColumns}
+        onChange={(numberRowsAndColumns) => update({ numberRowsAndColumns })}
+      />
+    </>
   );
 }
 
@@ -201,6 +252,12 @@ function GridLayoutOptions({
           />
         </>
       )}
+
+      <CheckboxField
+        label="Row and column numbers"
+        value={options.numberRowsAndColumns}
+        onChange={(numberRowsAndColumns) => update({ numberRowsAndColumns })}
+      />
 
       <Separator />
 

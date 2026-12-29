@@ -12,7 +12,7 @@
  * the registry imports, and this one needs the registry.
  */
 
-import { getDDObjectBounds, type DDObject } from "../object-types/registry";
+import { getDDObjectBounds, getDDObjectWorldBounds, type DDObject } from "../object-types/registry";
 import type { DDObjectId } from "../object-types/base";
 import type { BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
 import { rectLiesWithin } from "../canvas/resizeHandles";
@@ -50,8 +50,9 @@ export function countElementsEditTookOffPlane(
     const elementNow = ddObjects[childId];
     if (!elementNow) continue;
     const elementBefore = childId === editedId ? editedBefore : elementNow;
-    const boundsNow = getDDObjectBounds(elementNow);
-    const boundsBefore = getDDObjectBounds(elementBefore);
+    // The room each takes in the world, which is larger for a turned element.
+    const boundsNow = getDDObjectWorldBounds(elementNow);
+    const boundsBefore = getDDObjectWorldBounds(elementBefore);
     // An element with no footprint can't leave the plane.
     if (!boundsNow || !boundsBefore) continue;
     if (rectLiesWithin(boundsBefore, planeBefore) && !rectLiesWithin(boundsNow, planeNow)) {

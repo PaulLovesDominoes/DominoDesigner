@@ -13,7 +13,12 @@
  * goes through the type registry, and that module is one the registry imports.
  */
 
-import { applyDDObjectBounds, getDDObjectBounds, type DDObject } from "../object-types/registry";
+import {
+  applyDDObjectBounds,
+  getDDObjectBounds,
+  getDDObjectWorldBounds,
+  type DDObject,
+} from "../object-types/registry";
 import { withDisplayUnit, type BuildPlaneDDObject } from "../object-types/buildPlane/object-model";
 import type { Bounds } from "../../types";
 
@@ -41,9 +46,9 @@ export function childrenExtent(children: readonly DDObject[]): Bounds | null {
   let bottom = Infinity;
   let right = -Infinity;
   let top = -Infinity;
-  // Widen the rectangle to take in each child's footprint.
+  // Widen the rectangle to take in each child's footprint, as turned.
   for (const child of children) {
-    const childBounds = getDDObjectBounds(child);
+    const childBounds = getDDObjectWorldBounds(child);
     if (!childBounds) continue;
     left = Math.min(left, childBounds.x);
     bottom = Math.min(bottom, childBounds.y);

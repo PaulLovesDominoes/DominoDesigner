@@ -1,4 +1,4 @@
-import type { PlanModel } from "../model";
+import type { PlanDomino, PlanModel, PlanNonGrid } from "../model";
 import { pageGeometry, type PageGeometry } from "../paper";
 import type { LayoutPlanOptions, PageBreakRule } from "./object-model";
 
@@ -62,6 +62,46 @@ export const EDGE_BLEED_MM = 0.6;
 
 /** Slack for the "how many fit" divisions — see `fitsAt` for why it is needed. */
 const FIT_EPS = 1e-6;
+
+/** The size of the row and column numbers printed round a grid page. */
+export const AXIS_NUMBER_FONT_MM = MIN_NUMBER_FONT_MM;
+
+/**
+ * Space on each side of those numbers, across their strip. More than half the
+ * heaviest edge rule, which reaches into the strip.
+ */
+export const AXIS_STRIP_PADDING_MM = 0.8;
+
+/** How much of the top edge a column number takes up. */
+export function axisNumberLengthMm(printedNumber: number): number {
+  return String(printedNumber).length * AXIS_NUMBER_FONT_MM * DIGIT_ASPECT;
+}
+
+/**
+ * The strips kept for numbers beside a page's drawing: one down its left or
+ * right side, and one along its top or bottom. A grid page has its row
+ * numbers on the left and its column numbers on top; a batch page (a circle
+ * field's quarter) puts its row numbers along its two straight sides,
+ * wherever those are. Both are nothing when there are no numbers to print.
+ */
+export interface AxisStrips {
+  /** The width of the strip down the left or right side. */
+  leftRightMm: number;
+  /** The height of the strip along the top or bottom. */
+  topBottomMm: number;
+}
+
+const NO_STRIPS: AxisStrips = { leftRightMm: 0, topBottomMm: 0 };
+
+/** The strips for numbers up to `highestNumber`, or none when the option is off. */
+function stripsFor(options: LayoutPlanOptions, highestNumber: number): AxisStrips {
+  if (!options.numberRowsAndColumns) return NO_STRIPS;
+  return {
+    // As wide as the highest number.
+    leftRightMm: axisNumberLengthMm(highestNumber) + 2 * AXIS_STRIP_PADDING_MM,
+    topBottomMm: AXIS_NUMBER_FONT_MM + 2 * AXIS_STRIP_PADDING_MM,
+  };
+}
 
 /**
  * Where each plan row and column sits, measured off the dominoes themselves
@@ -328,8 +368,122 @@ function numberFontFor(cellWidthMm: number, cellHeightMm: number, digits: number
 }
 
 /**
- * The capacity of an element that isn't a grid, which prints whole on one page:
- * scaled down to fit the page, and never up past MAX_CELL_SIZE_MM, as for a grid.
+ * How big the numbers inside the dominoes are: how many digits the highest
+ * takes, and so the narrowest a cell may be and still show it readably.
+ * Unassigned prints as 0 and the rest count from 1, so the highest number is
+ * one less than the colour count whenever Unassigned is present.
+ */
+function numberSizing(model: PlanModel): { digits: number; minCellWidthMm: number } {
+  const highestNumber = model.colors.reduce((n, color) => Math.max(n, color.number), 0);
+  const digits = String(Math.max(1, highestNumber)).length;
+  return { digits, minCellWidthMm: digits * MIN_NUMBER_FONT_MM * DIGIT_ASPECT + 2 * NUMBER_PADDING_MM };
+}
+
+/** A rectangle of the drawing, in plan millimetres before scaling. */
+export interface PlanWindow {
+  originXMm: number;
+  originYMm: number;
+  widthMm: number;
+  heightMm: number;
+}
+
+/**
+ * Which of its row's batches a domino is in: the last batch starting at or
+ * before its column.
+ */
+export function dominoBatch(nonGrid: PlanNonGrid, domino: PlanDomino): number {
+  const starts = nonGrid.batchStartsByRow[domino.row] ?? [0];
+  let batch = 0;
+  // Each later batch start, moving on while the domino is at or past it.
+  for (let index = 1; index < starts.length; index++) {
+    if (starts[index] <= domino.col) batch = index;
+  }
+  return batch;
+}
+
+/**
+ * The rectangle round a domino as it is drawn, turned about where it stands.
+ * Turning an offset (a, b) to face (dx, dy) gives (a·dx − b·dy, a·dy + b·dx).
+ */
+function drawnDominoWindow(domino: PlanDomino): PlanWindow {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  // Each of its four corners, turned.
+  for (const cornerX of [domino.x, domino.x + domino.w]) {
+    for (const cornerY of [domino.y, domino.y + domino.h]) {
+      const offsetX = cornerX - domino.pivotX;
+      const offsetY = cornerY - domino.pivotY;
+      const x = domino.pivotX + offsetX * domino.directionX - offsetY * domino.directionY;
+      const y = domino.pivotY + offsetX * domino.directionY + offsetY * domino.directionX;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  return { originXMm: minX, originYMm: minY, widthMm: maxX - minX, heightMm: maxY - minY };
+}
+
+/** One page of an element that isn't a grid: the whole of it, or one batch. */
+interface NonGridPage {
+  /** The batch it holds, or undefined for the whole element. */
+  batch?: number;
+  window: PlanWindow;
+  /** The plan rows it holds dominoes of, `start` inclusive and `end` exclusive. */
+  rowStart: number;
+  rowEnd: number;
+}
+
+/**
+ * The pages of an element that can print a page per batch, one per batch with
+ * any dominoes, each framed round its own dominoes as drawn.
+ */
+function batchPagesOf(model: PlanModel, nonGrid: PlanNonGrid, pageCount: number): NonGridPage[] {
+  const pages = Array.from({ length: pageCount }, () => ({
+    minX: Infinity,
+    maxX: -Infinity,
+    minY: Infinity,
+    maxY: -Infinity,
+    rowStart: Infinity,
+    rowEnd: -Infinity,
+  }));
+  // Every domino widens its batch's page to take it in.
+  for (const domino of model.dominoes) {
+    const page = pages[Math.min(dominoBatch(nonGrid, domino), pageCount - 1)];
+    const drawn = drawnDominoWindow(domino);
+    page.minX = Math.min(page.minX, drawn.originXMm);
+    page.maxX = Math.max(page.maxX, drawn.originXMm + drawn.widthMm);
+    page.minY = Math.min(page.minY, drawn.originYMm);
+    page.maxY = Math.max(page.maxY, drawn.originYMm + drawn.heightMm);
+    page.rowStart = Math.min(page.rowStart, domino.row);
+    page.rowEnd = Math.max(page.rowEnd, domino.row + 1);
+  }
+  return pages.flatMap((page, batch) =>
+    Number.isFinite(page.minX)
+      ? [
+          {
+            batch,
+            window: {
+              originXMm: page.minX,
+              originYMm: page.minY,
+              widthMm: page.maxX - page.minX,
+              heightMm: page.maxY - page.minY,
+            },
+            rowStart: page.rowStart,
+            rowEnd: page.rowEnd,
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * The capacity of an element that isn't a grid, whose pages show `windows` of
+ * it: scaled down until the largest fits its page, and never up past
+ * MAX_CELL_SIZE_MM, as for a grid. One scale for every page, so batch pages
+ * laid side by side tile.
  *
  * There are no tracks to measure a cell from (a circle field's "columns" are
  * places round each circle, and run all over the drawing), so the cell is one
@@ -337,20 +491,23 @@ function numberFontFor(cellWidthMm: number, cellHeightMm: number, digits: number
  * user's page settings can't make it any bigger, so the warning suggests a
  * bigger sheet instead.
  */
-function wholeElementCapacity(
+function nonGridCapacity(
   model: PlanModel,
+  windows: readonly PlanWindow[],
   gridWidthMm: number,
   gridHeightMm: number,
-  minCellWidthMm: number,
-  digits: number,
+  onWhat: string,
 ): LayoutCapacity {
+  const { digits, minCellWidthMm } = numberSizing(model);
   const dominoWidthMm = model.dominoes[0]?.w ?? 0;
   const dominoHeightMm = model.dominoes[0]?.h ?? 0;
-  // The largest scale at which the whole drawing fits the page both ways.
-  const fitScale =
-    model.widthMm > 0 && model.heightMm > 0
-      ? Math.min(gridWidthMm / model.widthMm, gridHeightMm / model.heightMm)
-      : 1;
+  // The largest scale at which every window fits the page both ways.
+  let fitScale = Infinity;
+  for (const window of windows) {
+    if (window.widthMm > 0) fitScale = Math.min(fitScale, gridWidthMm / window.widthMm);
+    if (window.heightMm > 0) fitScale = Math.min(fitScale, gridHeightMm / window.heightMm);
+  }
+  if (!Number.isFinite(fitScale)) fitScale = 1;
   const shorterSideMm = Math.min(dominoWidthMm, dominoHeightMm);
   const scale = shorterSideMm > 0 ? Math.min(fitScale, MAX_CELL_SIZE_MM / shorterSideMm) : fitScale;
 
@@ -358,7 +515,7 @@ function wholeElementCapacity(
   const cellHeightMm = dominoHeightMm * scale;
   const legibilityWarning =
     cellWidthMm < minCellWidthMm - 1e-6
-      ? `On one page, each domino prints ${cellWidthMm.toFixed(1)}mm wide and its number ` +
+      ? `${onWhat}, each domino prints ${cellWidthMm.toFixed(1)}mm wide and its number ` +
         `will be too small to read. A larger paper size will help.`
       : null;
 
@@ -371,6 +528,62 @@ function wholeElementCapacity(
     rowsPerPage: model.rows,
     minCellWidthMm,
     legibilityWarning,
+  };
+}
+
+/** What an element that isn't a grid prints as: its capacity, number strips and pages. */
+interface NonGridLayout {
+  capacity: LayoutCapacity;
+  strips: AxisStrips;
+  pages: NonGridPage[];
+}
+
+/**
+ * How an element that isn't a grid is printed: whole on one page, or on a page
+ * per batch where its type allows (a circle field's quarters). Automatic takes
+ * one page while its numbers are readable there, and the batch pages
+ * otherwise. Only batch pages get row numbers: a whole page has no straight
+ * edge to put them along.
+ */
+function resolveNonGridLayout(model: PlanModel, options: LayoutPlanOptions): NonGridLayout {
+  const geometry = pageGeometry(options.paper, options.orientation);
+  const nonGrid = model.nonGrid!;
+  // The room the drawing has on a page, less the strips it keeps.
+  const roomFor = (strips: AxisStrips) => ({
+    widthMm: geometry.printableWidthMm - 2 * EDGE_BLEED_MM - strips.leftRightMm,
+    heightMm: geometry.printableHeightMm - HEADER_HEIGHT_MM - 2 * EDGE_BLEED_MM - strips.topBottomMm,
+  });
+
+  const wholeWindow: PlanWindow = {
+    originXMm: 0,
+    originYMm: 0,
+    widthMm: model.widthMm,
+    heightMm: model.heightMm,
+  };
+  const wholeRoom = roomFor(NO_STRIPS);
+  const whole: NonGridLayout = {
+    capacity: nonGridCapacity(model, [wholeWindow], wholeRoom.widthMm, wholeRoom.heightMm, "On one page"),
+    strips: NO_STRIPS,
+    pages: [{ window: wholeWindow, rowStart: 0, rowEnd: model.rows }],
+  };
+
+  const pageNames = nonGrid.batchPages?.names;
+  if (!pageNames || pageNames.length < 2 || options.layoutPages === "One page") return whole;
+  if (options.layoutPages === "Automatic" && whole.capacity.legibilityWarning === null) return whole;
+
+  const pages = batchPagesOf(model, nonGrid, pageNames.length);
+  const strips = stripsFor(options, model.rows);
+  const room = roomFor(strips);
+  return {
+    capacity: nonGridCapacity(
+      model,
+      pages.map((page) => page.window),
+      room.widthMm,
+      room.heightMm,
+      "On these pages",
+    ),
+    strips,
+    pages,
   };
 }
 
@@ -396,6 +609,11 @@ export interface LayoutPage {
   rowEnd: number;
   colStart: number;
   colEnd: number;
+  /**
+   * For a page of one batch (a circle field's quarter), which batch: only its
+   * dominoes are drawn. Undefined on every other page.
+   */
+  batch?: number;
   label: string;
   /** The model-space window this page shows, in millimetres before scaling. */
   originXMm: number;
@@ -410,6 +628,8 @@ export interface PaginatedLayout {
   geometry: PageGeometry;
   capacity: LayoutCapacity;
   tracks: Tracks;
+  /** The room kept on every grid page for its row and column numbers. */
+  strips: AxisStrips;
   pages: LayoutPage[];
 }
 
@@ -426,25 +646,20 @@ export function resolveCapacity(
   const geometry = pageGeometry(options.paper, options.orientation);
   const tracks = measureTracks(model);
 
-  // The bleed comes off both axes: the edge rules are drawn outside the grid, so
-  // the grid itself has that much less room than the printable area.
-  const gridWidthMm = geometry.printableWidthMm - 2 * EDGE_BLEED_MM;
-  const gridHeightMm =
-    geometry.printableHeightMm - HEADER_HEIGHT_MM - 2 * EDGE_BLEED_MM;
-
-  // The widest number that will be printed decides the narrowest a cell may be.
-  // Unassigned prints as 0 and the rest count from 1, so the largest number is
-  // one less than the colour count whenever Unassigned is present.
-  const highestNumber = model.colors.reduce((n, color) => Math.max(n, color.number), 0);
-  const digits = String(Math.max(1, highestNumber)).length;
-  const minCellWidthMm =
-    digits * MIN_NUMBER_FONT_MM * DIGIT_ASPECT + 2 * NUMBER_PADDING_MM;
-
   // An element that isn't a grid (a circle field) can't be cut into pages by
-  // ranges of rows and columns, so it goes on one page whole.
-  if (model.nonGrid) {
-    return wholeElementCapacity(model, gridWidthMm, gridHeightMm, minCellWidthMm, digits);
-  }
+  // ranges of rows and columns: it goes on one page whole, or on a page per
+  // batch.
+  if (model.nonGrid) return resolveNonGridLayout(model, options).capacity;
+
+  // The bleed comes off both axes: the edge rules are drawn outside the grid, so
+  // the grid itself has that much less room than the printable area. So do the
+  // strips for the row and column numbers.
+  const strips = stripsFor(options, model.rows);
+  const gridWidthMm = geometry.printableWidthMm - 2 * EDGE_BLEED_MM - strips.leftRightMm;
+  const gridHeightMm =
+    geometry.printableHeightMm - HEADER_HEIGHT_MM - 2 * EDGE_BLEED_MM - strips.topBottomMm;
+
+  const { digits, minCellWidthMm } = numberSizing(model);
 
   const colPageBreaks = columnBreaks(model, options);
   const rowPageBreaks = rowBreaks(model, options);
@@ -615,25 +830,44 @@ export function paginateLayout(
 ): PaginatedLayout {
   const geometry = pageGeometry(options.paper, options.orientation);
   const tracks = measureTracks(model);
-  const capacity = resolveCapacity(model, options);
 
-  // An element that isn't a grid is one page, showing all of it.
+  // An element that isn't a grid is one page showing all of it, or a page per
+  // batch, each named by its type.
   if (model.nonGrid) {
-    const wholePage: LayoutPage = {
-      pageRow: 0,
-      pageCol: 0,
-      rowStart: 0,
-      rowEnd: model.rows,
-      colStart: 0,
-      colEnd: model.cols,
-      label: `${model.rowNamePlural} 1-${model.rows}`,
-      originXMm: 0,
-      originYMm: 0,
-      windowWidthMm: model.widthMm,
-      windowHeightMm: model.heightMm,
+    const nonGridLayout = resolveNonGridLayout(model, options);
+    const pageNames = model.nonGrid.batchPages?.names ?? [];
+    const pages = nonGridLayout.pages.map(
+      (page, pageIndex): LayoutPage => {
+        const rows = `${model.rowNamePlural} ${page.rowStart + 1}-${page.rowEnd}`;
+        return {
+          pageRow: 0,
+          pageCol: pageIndex,
+          rowStart: page.rowStart,
+          rowEnd: page.rowEnd,
+          colStart: 0,
+          colEnd: model.cols,
+          batch: page.batch,
+          label: page.batch === undefined ? rows : `${pageNames[page.batch]} — ${rows}`,
+          originXMm: page.window.originXMm,
+          originYMm: page.window.originYMm,
+          windowWidthMm: page.window.widthMm,
+          windowHeightMm: page.window.heightMm,
+        };
+      },
+    );
+    return {
+      model,
+      options,
+      geometry,
+      capacity: nonGridLayout.capacity,
+      tracks,
+      strips: nonGridLayout.strips,
+      pages,
     };
-    return { model, options, geometry, capacity, tracks, pages: [wholePage] };
   }
+
+  const capacity = resolveCapacity(model, options);
+  const strips = stripsFor(options, model.rows);
 
   const colRuns = pageCuts(model.cols, capacity.colsPerPage, columnBreaks(model, options));
   const rowRuns = pageCuts(model.rows, capacity.rowsPerPage, rowBreaks(model, options));
@@ -670,5 +904,5 @@ export function paginateLayout(
     });
   });
 
-  return { model, options, geometry, capacity, tracks, pages };
+  return { model, options, geometry, capacity, tracks, strips, pages };
 }

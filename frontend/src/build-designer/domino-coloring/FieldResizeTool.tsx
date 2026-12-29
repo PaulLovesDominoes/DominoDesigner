@@ -6,12 +6,21 @@ import { EdgesGeometry, PlaneGeometry } from "three";
 import { useStore } from "@/store";
 import {
   applyDDObjectBounds,
+  ddObjectTurnTransform,
   getDDObjectBounds,
+  getDDObjectWorldBounds,
+  keepTurnedElementInPlace,
   type DDObject,
 } from "@/build-designer/object-types/registry";
+import {
+  boundsMiddle,
+  turnDegreesCounterclockwise,
+  turnPointAbout,
+  turnRadians,
+} from "@/build-designer/object-types/turnOnPlane";
 import type { Bounds } from "@/types";
-import { cursorFor, rectLiesWithin, resizeRect, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
-import ResizeHandleMeshes from "@/build-designer/canvas/ResizeHandleMeshes";
+import { rectLiesWithin, resizeRect, type ResizeHandleId } from "@/build-designer/canvas/resizeHandles";
+import ResizeHandleMeshes, { handleCursor } from "@/build-designer/canvas/ResizeHandleMeshes";
 
 // Heights above the build plane, which only order these pieces among
 // themselves: R3F hands a press to the mesh nearest the camera first. What is
@@ -86,6 +95,8 @@ export default function FieldResizeTool() {
     }),
   );
   const rootBounds = useStore(useShallow((s) => getDDObjectBounds(s.ddObjects[s.rootId])));
+  // The element itself, for its turn: the store's own reference, so no useShallow.
+  const fieldDDObject = useStore((s) => (s.dominoColoringId ? s.ddObjects[s.dominoColoringId] : undefined));
 
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -100,7 +111,7 @@ export default function FieldResizeTool() {
   const unitEdges = useMemo(() => new EdgesGeometry(new PlaneGeometry(1, 1)), []);
   useEffect(() => () => unitEdges.dispose(), [unitEdges]);
 
-  const armed = resizing && !!dominoColoringId && !!fieldBounds && !!rootBounds;
+  const armed = resizing && !!dominoColoringId && !!fieldBounds && !!rootBounds && !!fieldDDObject;
 
   const setCursor = (cursor: string) => {
     gl.domElement.style.cursor = cursor;
@@ -155,6 +166,7 @@ export default function FieldResizeTool() {
   if (!armed) return null;
   const field = fieldBounds!;
   const plane = rootBounds!;
+  const turnDegrees = turnDegreesCounterclockwise(fieldDDObject!);
 
   const beginDrag = (handle: ResizeHandleId, e: ThreeEvent<PointerEvent>) => {
     // Left button only, so a right-drag still pans the view.
@@ -172,7 +184,7 @@ export default function FieldResizeTool() {
       pastThreshold: false,
     };
     setDragging(true);
-    setCursor(cursorFor(handle));
+    setCursor(handleCursor(handle, turnDegrees, camera));
   };
 
   const onCatchMove = (e: ThreeEvent<PointerEvent>) => {
@@ -185,20 +197,33 @@ export default function FieldResizeTool() {
       if (Math.hypot(dx, dy) < drag.thresholdMm) return;
       drag.pastThreshold = true;
     }
-    // Kept on the build plane, as SelectionTool keeps an element.
-    const target = resizeRect(drag.originalBounds, drag.handle, dx, dy, plane);
-
     const s = useStore.getState();
     const current = s.ddObjects[drag.originalDDObject.id];
     if (!current) return;
-    // The handle goes along so a circle knows which edge is being dragged.
-    const patch = applyDDObjectBounds(current, target, drag.handle);
+    const original = drag.originalDDObject;
+    // The same steps as a resize in SelectionTool's onCatchMove: the pointer's
+    // movement in the element's own unturned frame; clamped to the build plane
+    // only when not turned, since a turned element's edges don't run along it.
+    const radians = turnRadians(original);
+    const movedInOwnFrame = turnPointAbout({ x: dx, y: dy }, { x: 0, y: 0 }, -radians);
+    const target = resizeRect(
+      drag.originalBounds,
+      drag.handle,
+      movedInOwnFrame.x,
+      movedInOwnFrame.y,
+      radians === 0 ? plane : undefined,
+    );
+    // Worked out from the element as the drag found it. The handle goes along
+    // so a circle knows which edge is being dragged.
+    const resized = applyDDObjectBounds(original, target, drag.handle);
     // undefined: the type refuses that size (too small to hold a domino). Skip
     // this move and keep the last size it accepted.
-    if (!patch) return;
+    if (!resized) return;
+    // Moved so the far side stays still, when the element is turned.
+    const patch = keepTurnedElementInPlace(original, resized);
     // Nor may the element leave the build plane, which a circle growing all
-    // round could (see SelectionTool's onCatchMove).
-    const resultBounds = getDDObjectBounds({ ...current, ...patch } as DDObject);
+    // round, or a turned element, could.
+    const resultBounds = getDDObjectWorldBounds({ ...original, ...patch } as DDObject);
     if (resultBounds && !rectLiesWithin(resultBounds, plane)) return;
     s.updateDDObject(current.id, patch);
   };
@@ -213,11 +238,13 @@ export default function FieldResizeTool() {
     // A drag whose release was lost outside the canvas is still under way; the
     // catch plane above will finish it on the next release.
     if (dragRef.current) return;
+    // The press in the element's own unturned frame, the one its bounds are in.
+    const press = turnPointAbout(e.point, boundsMiddle(field), -turnRadians(fieldDDObject!));
     const pressInsideField =
-      e.point.x >= field.x &&
-      e.point.x <= field.x + field.width &&
-      e.point.y >= field.y &&
-      e.point.y <= field.y + field.height;
+      press.x >= field.x &&
+      press.x <= field.x + field.width &&
+      press.y >= field.y &&
+      press.y <= field.y + field.height;
     if (!pressInsideField) useStore.getState().finishFieldResize();
   };
 
@@ -234,30 +261,36 @@ export default function FieldResizeTool() {
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      {/* The element's boundary rectangle, which the handles sit on. It can lie
-          up to one domino spacing outside the dominoes themselves: that gap is
-          the room the next row will appear in. */}
-      <lineSegments
-        geometry={unitEdges}
-        position={[field.x + field.width / 2, field.y + field.height / 2, BORDER_Z]}
-        scale={[field.width, field.height, 1]}
-        renderOrder={BORDER_ORDER}
-      >
-        <lineBasicMaterial color={BORDER_COLOR} transparent depthTest={false} />
-      </lineSegments>
+      {/* Turned with the element, so the border and the handles stay on its
+          turned corners and sides; inside, they are placed in its own
+          unturned coordinates, as its bounds are. */}
+      <group {...ddObjectTurnTransform(fieldDDObject!)}>
+        {/* The element's boundary rectangle, which the handles sit on. It can
+            lie up to one domino spacing outside the dominoes themselves: that
+            gap is the room the next row will appear in. */}
+        <lineSegments
+          geometry={unitEdges}
+          position={[field.x + field.width / 2, field.y + field.height / 2, BORDER_Z]}
+          scale={[field.width, field.height, 1]}
+          renderOrder={BORDER_ORDER}
+        >
+          <lineBasicMaterial color={BORDER_COLOR} transparent depthTest={false} />
+        </lineSegments>
 
-      <ResizeHandleMeshes
-        bounds={field}
-        z={HANDLE_Z}
-        renderOrder={HANDLE_ORDER}
-        color={HANDLE_COLOR}
-        onBeginDrag={beginDrag}
-        onHoverCursor={(cursor) => {
-          // Mid-drag the cursor belongs to the drag, whichever handle the
-          // pointer happens to pass over.
-          if (!dragRef.current) setCursor(cursor);
-        }}
-      />
+        <ResizeHandleMeshes
+          bounds={field}
+          z={HANDLE_Z}
+          renderOrder={HANDLE_ORDER}
+          color={HANDLE_COLOR}
+          turnDegrees={turnDegrees}
+          onBeginDrag={beginDrag}
+          onHoverCursor={(cursor) => {
+            // Mid-drag the cursor belongs to the drag, whichever handle the
+            // pointer happens to pass over.
+            if (!dragRef.current) setCursor(cursor);
+          }}
+        />
+      </group>
 
       {/* Mounted only mid-drag, huge, so a move or the release never falls
           through a gap. */}

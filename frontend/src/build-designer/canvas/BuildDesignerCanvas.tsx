@@ -12,6 +12,7 @@ import DominoColoringTool from "@/build-designer/domino-coloring/DominoColoringT
 import ImageMapModeller from "../domino-coloring/image-map/modeller";
 import ImageTransformTool from "../domino-coloring/image-map/ImageTransformTool";
 import FieldResizeTool from "../domino-coloring/FieldResizeTool";
+import ColoringCutaway from "../domino-coloring/ColoringCutaway";
 import { useStore } from "../../store";
 
 /**
@@ -68,6 +69,9 @@ export default function BuildDesignerCanvas() {
       <color attach="background" args={["#14161a"]} />
 
       <Scene />
+      {/* While coloring, cuts away whatever stands between the camera and
+          the element being colored. Draws nothing itself. */}
+      <ColoringCutaway />
 
       <CreateByRegionTool />
       <SelectionTool />

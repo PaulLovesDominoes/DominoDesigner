@@ -260,6 +260,14 @@ export interface AppState
    */
   buildPlaneDragSize: { width: number; height: number } | null;
   setBuildPlaneDragSize: (size: { width: number; height: number } | null) => void;
+
+  /**
+   * The selected element's rotation in degrees while its rotate handle is
+   * being dragged, for ModeHintBar to show; null when no such drag is under
+   * way. Set by SelectionTool on every pointer move of the drag.
+   */
+  rotateDragDegrees: number | null;
+  setRotateDragDegrees: (degrees: number | null) => void;
 }
 
 export const useStore = create<AppState>()((set, get, api) => ({
@@ -618,6 +626,9 @@ export const useStore = create<AppState>()((set, get, api) => ({
 
   buildPlaneDragSize: null,
   setBuildPlaneDragSize: (buildPlaneDragSize) => set({ buildPlaneDragSize }),
+
+  rotateDragDegrees: null,
+  setRotateDragDegrees: (rotateDragDegrees) => set({ rotateDragDegrees }),
 
   // Slices are spread in alongside the members still declared inline above.
   // They receive the same (set, get, api) triple create() hands this

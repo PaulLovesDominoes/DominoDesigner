@@ -438,6 +438,12 @@ export const circleFieldDefinition: DDObjectTypeDefinition<CircleFieldDDObject> 
       if (!run || run.circleNumber === 0) return [0];
       return quarterStartPlaces(run.dominoCount);
     },
+    // A circle goes counterclockwise from its bottom domino, so its quarters
+    // come in this order.
+    batchPages: {
+      optionLabel: "Four quarter pages",
+      names: ["Lower right quarter", "Upper right quarter", "Upper left quarter", "Lower left quarter"],
+    },
     // The four lines out from the center, as two lines right across the field,
     // reaching as far as the outermost dominoes do.
     layoutGuideLines: (circleField) => {
@@ -473,6 +479,9 @@ export const circleFieldDefinition: DDObjectTypeDefinition<CircleFieldDDObject> 
   dominoLayoutAnchor: (circleField) => ({ x: circleField.center.x, y: circleField.center.y }),
 
   bounds: circleFieldBounds,
+  // Its bounds() are the square round its outer circle, so turning it never
+  // changes the room it takes.
+  footprintIsRound: true,
 
   // Drawn from the center outward: the press is the center and the pointer is
   // on the edge. As many circles as fit inside are made.

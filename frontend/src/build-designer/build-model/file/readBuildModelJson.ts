@@ -15,6 +15,7 @@ import {
   type DDObject,
 } from "../../object-types/registry";
 import type { DDObjectId } from "../../object-types/base";
+import { storedRotation } from "../../object-types/turnOnPlane";
 import type {
   DominoColorsByCell,
   ReadonlyDominoColorsByCell,
@@ -218,9 +219,10 @@ export function readElementJson(id: DDObjectId, element: unknown): DDObject {
 
   const storage = getElementStorage(type);
   // The fields every element has are taken out here; the rest are the type's own.
-  const { type: _type, typeVersion, name, origin: originJson, ...rest } = element;
+  const { type: _type, typeVersion, name, origin: originJson, rotation: rotationJson, ...rest } = element;
   let propertyFields: Record<string, unknown> = rest;
   const origin = originJson === undefined ? undefined : readOrigin(originJson, id);
+  const rotation = rotationJson === undefined ? undefined : readRotation(rotationJson, id);
 
   const found = parseMajorMinorVersion(typeVersion, `${id}: "typeVersion"`);
   const current = parseMajorMinorVersion(storage.typeVersion, `${type}'s typeVersion`);
@@ -250,7 +252,22 @@ export function readElementJson(id: DDObjectId, element: unknown): DDObject {
     id,
     name: readString({ name }, "name", id),
   });
-  return origin ? { ...ddObject, origin } : ddObject;
+  return {
+    ...ddObject,
+    ...(origin ? { origin } : {}),
+    ...(rotation !== undefined ? { rotation } : {}),
+  };
+}
+
+/**
+ * An element's rotation (spec §4.3): a number of degrees, kept as this app
+ * keeps it, less any whole turns, and left out for none.
+ */
+function readRotation(value: unknown, id: DDObjectId): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new BuildFileError(`${id}'s rotation is not a number.`);
+  }
+  return storedRotation(value);
 }
 
 /** An element's origin (spec §4.3): six pieces of text, every one required. */
