@@ -1,4 +1,4 @@
-[Home](home) > [Build Designer](designer) > Heck Walls
+[Home](home.md) > [Build Designer](designer.md) > Heck Walls
 
 # Heck walls
 
@@ -65,12 +65,12 @@ With **Fill the board** checked, whichever of the two fits the board more fully 
 
 ## Coloring a heck wall
 
-Double-click the wall (its board, or its outline on the floor) to color its dominoes (see [Coloring Dominoes](domino-coloring)). The view turns to face the wall straight
+Double-click the wall (its board, or its outline on the floor) to color its dominoes (see [Coloring Dominoes](domino-coloring.md)). The view turns to face the wall straight
 on, and turns back when you click Done or Cancel.
 
 ## Build plans for a heck wall
 
-See [Printing a Build Plan](build-plans). For a heck wall:
+See [Printing a Build Plan](build-plans.md). For a heck wall:
 
 -  **Row 1 is the bottom row**, standing on the trigger board
    -  Each row's dominoes are counted from its left end
@@ -82,4 +82,4 @@ See [Printing a Build Plan](build-plans). For a heck wall:
 
 ---
 
-[Home](home)
+[Home](home.md)

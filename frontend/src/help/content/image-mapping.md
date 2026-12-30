@@ -1,8 +1,8 @@
-[Home](home) > [Build Designer](designer) > [Coloring Dominoes](domino-coloring) > Mapping an Image
+[Home](home.md) > [Build Designer](designer.md) > [Coloring Dominoes](domino-coloring.md) > Mapping an Image
 
 # Mapping an image
 
-Image mapping will automatically choose dominoes from your [domino inventory](domino-inventory) based on an image you upload.
+Image mapping will automatically choose dominoes from your [domino inventory](domino-inventory.md) based on an image you upload.
 
 To use it:
 -  Click on the Image icon on the toolbar
@@ -76,7 +76,7 @@ This chooses how "closest color" is decided. Different answers suit different pi
 
 -  **Greyscale** uses only the black, white and grey dominoes in your inventory, matching each patch of the picture on lightness alone.
 
-Only the build's **active** colors (see [Coloring Dominoes](domino-coloring)) are ever used, and you can narrow that further by choosing colors for image mapping.
+Only the build's **active** colors (see [Coloring Dominoes](domino-coloring.md)) are ever used, and you can narrow that further by choosing colors for image mapping.
 
 ## Choosing Colors to Use for Image Mapping
 

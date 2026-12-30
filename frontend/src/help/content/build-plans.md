@@ -1,4 +1,4 @@
-[Home](home) > [Build Designer](designer) > Printing a Build Plan
+[Home](home.md) > [Build Designer](designer.md) > Printing a Build Plan
 
 # Printing a build plan
 
@@ -79,7 +79,7 @@ Batches for fall walls are automatically split by fall wall (e.g. if your fall w
 
 ## Circle fields
 
-A circle field's plans work a little differently (see [Circle Fields](circle-fields)):
+A circle field's plans work a little differently (see [Circle Fields](circle-fields.md)):
 
 -  Each row is a **circle**, numbered from 1 in the middle, and starting at its bottom domino
 -  **Pages** chooses how the Layout is printed:
@@ -95,7 +95,7 @@ A circle field's plans work a little differently (see [Circle Fields](circle-fie
 
 ## Heck walls
 
-A heck wall is built from the bottom up, so its plans count that way (see [Heck Walls](heck-walls)):
+A heck wall is built from the bottom up, so its plans count that way (see [Heck Walls](heck-walls.md)):
 
 -  **Row 1 is the bottom row**, standing on the trigger board, in the Layout, the Sort Plan and
    the CSV.
@@ -106,7 +106,7 @@ A heck wall is built from the bottom up, so its plans count that way (see [Heck 
 
 ## Fall walls
 
-A fall wall is built from the top down, so its plans count that way (see [Fall Walls](fall-walls)):
+A fall wall is built from the top down, so its plans count that way (see [Fall Walls](fall-walls.md)):
 
 -  **Row 1 is the top row**, on the topmost landing, and the rows count down to the floor row, in
    the Layout, the Sort Plan and the CSV

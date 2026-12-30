@@ -1,4 +1,4 @@
-[Home](home) > Domino Inventory
+[Home](home.md) > Domino Inventory
 
 # Domino Inventory
 
@@ -6,7 +6,7 @@ The inventory is the list of domino colors you build with. It has two tabs:
 - **My Dominoes**, the colors you own, and
 - **Other Dominoes**, colors you don't (see below). 
 
-Every color you can paint with in [Coloring Dominoes](domino-coloring), and every color an [image mapping](image-mapping) is allowed to choose from, comes from these lists.
+Every color you can paint with in [Coloring Dominoes](domino-coloring.md), and every color an [image mapping](image-mapping.md) is allowed to choose from, comes from these lists.
 
 A fresh inventory starts with eleven common colors so there is something to build with right away.
 Change them, delete them, or replace the whole list with your own.
@@ -41,7 +41,7 @@ rainbow order — which is usually a better way to find a color than its name.
 
 ## Active and inactive colors
 
-Every build maintains its own set of **active** colors, chosen in the color swatches while [coloring dominoes](domino-coloring). Use this if you want to only build with selected colors.
+Every build maintains its own set of **active** colors, chosen in the color swatches while [coloring dominoes](domino-coloring.md). Use this if you want to only build with selected colors.
 
 You can choose which colors are active or inactive while coloring dominoes. New colors added to an inventory automatically start out as "inactive" for existing builds.
 
@@ -188,4 +188,4 @@ are ignored, so "Color Name", "color_name" and "COLORNAME" all mean the same col
 
 ---
 
-[Home](home)
+[Home](home.md)

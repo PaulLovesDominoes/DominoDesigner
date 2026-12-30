@@ -1,4 +1,4 @@
-[Home](home) > [Build Designer](designer) > Circle Fields
+[Home](home.md) > [Build Designer](designer.md) > Circle Fields
 
 # Circle fields
 
@@ -51,7 +51,7 @@ To improve buildability, each circle will grow by 4 or 6 dominoes:
 ## Coloring a circle field
 
 Double-click it to color its dominoes, just as for a field (see
-[Coloring Dominoes](domino-coloring)). A few things work differently:
+[Coloring Dominoes](domino-coloring.md)). A few things work differently:
 
 -  **Expand** is not available, since the room around each domino changes from circle to circle
 -  The **arrow keys** step to the nearest domino in the direction of the arrow:
@@ -63,7 +63,7 @@ Double-click it to color its dominoes, just as for a field (see
 
 ## Build plans for a circle field
 
-See [Printing a Build Plan](build-plans). For a circle field:
+See [Printing a Build Plan](build-plans.md). For a circle field:
 
 -  Each row of the plans is one **circle**, numbered from 1 in the middle
     -  With the domino trigger, Circle 1 is the seven trigger dominoes
@@ -78,4 +78,4 @@ See [Printing a Build Plan](build-plans). For a circle field:
 
 ---
 
-[Home](home)
+[Home](home.md)

@@ -4,18 +4,18 @@
 
 The main pages available are:
 
-- [My Builds](my-builds)
-- [The Main Build Designer](designer)
-- [Coloring Dominoes](domino-coloring)
-    - [Mapping Image Colors](image-mapping)
-- [Printing a Build Plan](build-plans)
-- [Your Domino Inventory](domino-inventory)
+- [My Builds](my-builds.md)
+- [The Main Build Designer](designer.md)
+- [Coloring Dominoes](domino-coloring.md)
+    - [Mapping Image Colors](image-mapping.md)
+- [Printing a Build Plan](build-plans.md)
+- [Your Domino Inventory](domino-inventory.md)
 
 Pages for Special Elements:
 
-- [Circle Fields](circle-fields)
-- [Heck Walls](heck-walls)
-- [Fall Walls](fall-walls)
+- [Circle Fields](circle-fields.md)
+- [Heck Walls](heck-walls.md)
+- [Fall Walls](fall-walls.md)
 
 # Goals
 
@@ -30,7 +30,7 @@ This tool is still under construction.
 Completed:
 -  Basic User Interface structure and wiring
 -  Adding, sizing, deleting, rotating, and moving elements
--  Four elements currently available:  Fields, [circle fields](circle-fields), [heck walls](heck-walls) and [fall walls](fall-walls)
+-  Four elements currently available:  Fields, [circle fields](circle-fields.md), [heck walls](heck-walls.md) and [fall walls](fall-walls.md)
 -  Rotating the view to see the build in 3D
 -  Editing of domino colors, including
     -  Setting colors
@@ -40,9 +40,9 @@ Completed:
     -  Cut, copy & paste colors
         -  Including from one field to another in the build
     -  Many other options
--  [Mapping an image onto the dominoes](image-mapping) to set their colors automatically
+-  [Mapping an image onto the dominoes](image-mapping.md) to set their colors automatically
     -  Including moving, resizing and fading the image over the build
--  [Printing a build plan](build-plans)
+-  [Printing a build plan](build-plans.md)
 -  Upload / download a domino inventory and inventory maintenance
 -  Saving your builds and inventory in the browser, and exporting / importing builds
 

@@ -40,8 +40,9 @@ silently blanking.
 
 The topics themselves are otherwise ordinary prose, but two conventions have settled in and are
 worth keeping: a topic other than `home` opens with a breadcrumb line of links back up
-(`[Home](home) > Build Designer`), and links between topics are written as bare topic ids —
-though a `.md` suffix works too, since `HelpPanel` strips it before looking the topic up.
+(`[Home](home.md) > Build Designer`), and links between topics are written as the topic's file
+name, `.md` included. `HelpPanel` strips the suffix before looking the topic up, and with it the
+same links also work when the pages are read on GitHub.
 `HelpPanel.module.css` zeroes the margins on a `<p>` inside an `<li>`, because Markdown wraps
 every item of a list in a paragraph as soon as any two of its items are separated by a blank
 line, which would otherwise put a gap under every bullet in that list. That is a fix for how

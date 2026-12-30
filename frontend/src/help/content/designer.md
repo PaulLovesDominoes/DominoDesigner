@@ -1,15 +1,15 @@
-[Home](home) > Build Designer
+[Home](home.md) > Build Designer
 
 # The Build Designer
 
 This is the page where you can edit your overall domino build:
 
 - You can add domino elements
-    -  Domino fields, [circle fields](circle-fields), [heck walls](heck-walls) and
-       [fall walls](fall-walls)
+    -  Domino fields, [circle fields](circle-fields.md), [heck walls](heck-walls.md) and
+       [fall walls](fall-walls.md)
 - You can modify elements:  Move, resize, rotate, delete
 - You can color elements:  By double-clicking them
-    -  For more information go to [Coloring Dominoes](domino-coloring)
+    -  For more information go to [Coloring Dominoes](domino-coloring.md)
 
 Display controls available in the Build Designer:
 
@@ -28,11 +28,11 @@ Display controls available in the Build Designer:
 Use the "New" button in the toolbar to add a new element to the build plane.
 
 -  **Field** - a rectangle of dominoes in rows
--  **Circle Field** - rings of dominoes, one inside the other (see [Circle Fields](circle-fields))
+-  **Circle Field** - rings of dominoes, one inside the other (see [Circle Fields](circle-fields.md))
 -  **Heck Wall** - a tilted board with dominoes lying flat against it in a checkerboard (see
-   [Heck Walls](heck-walls))
+   [Heck Walls](heck-walls.md))
 -  **Fall Wall** - a narrow staircase with a row of dominoes on every step, which falls from the
-   top down (see [Fall Walls](fall-walls))
+   top down (see [Fall Walls](fall-walls.md))
 
 ## Edit elements in your build
 
@@ -77,9 +77,9 @@ The sidebar shows a list of all elements in your build.
   -  Once selected, click it again to rename it in place
 - Double-click an element to open its Properties
 - Hover over an element in the sidebar to see a three-dot menu
-    - To be able to color the dominoes (see [Coloring Dominoes](domino-coloring))
+    - To be able to color the dominoes (see [Coloring Dominoes](domino-coloring.md))
     - To delete the element or edit its properties
-    - To print out [build plans](build-plans) for the element
+    - To print out [build plans](build-plans.md) for the element
         - the layout and the sort plan
     - To export the element to a CSV
     - To export the element to a JSON so it can be imported into other builds
@@ -109,6 +109,6 @@ Note:  Imported elements are placed where they were originally placed when first
 
 ---
 
-[Home](home)
+[Home](home.md)
 
 

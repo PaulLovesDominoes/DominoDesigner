@@ -1,4 +1,4 @@
-[Home](home) > Structure Designer
+[Home](home.md) > Structure Designer
 
 # The Structure Designer
 
@@ -14,7 +14,7 @@ This is the page where you design three-dimensional domino structures — towers
 anything else built upward rather than flat on the floor.
 
 A structure is designed here on its own, separately from any particular build. Once it has been
-designed, it becomes a pattern you can place into a build on the [Build Designer](designer) page,
+designed, it becomes a pattern you can place into a build on the [Build Designer](designer.md) page,
 size to fit, and then colour like any other element.
 
 This page is still under construction. You can lay out the layers, set the grid your dominoes stand
@@ -247,4 +247,4 @@ row labelled Repeat sitting next to the spacings would have been asking which re
 
 ---
 
-[Home](home)
+[Home](home.md)

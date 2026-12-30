@@ -1,4 +1,4 @@
-[Home](home) > [Build Designer](designer) > Fall Walls
+[Home](home.md) > [Build Designer](designer.md) > Fall Walls
 
 # Fall walls
 
@@ -55,13 +55,13 @@ Double-click the fall wall in the sidebar (or use its three-dot menu) to open it
 
 ## Coloring a fall wall
 
-Double-click the fall wall to color its dominoes (see [Coloring Dominoes](domino-coloring)). 
+Double-click the fall wall to color its dominoes (see [Coloring Dominoes](domino-coloring.md)). 
 The view turns to look straight at the front of the walls, the way the audience will see them, and turns back when you click Done or
 Cancel.
 
 ## Build plans for a fall wall
 
-See [Printing a Build Plan](build-plans). For a fall wall:
+See [Printing a Build Plan](build-plans.md). For a fall wall:
 
 -  **Row 1 is the top row**, on the topmost landing, and the rows count down to the floor row,
    because fall walls are built from the top down.
@@ -77,4 +77,4 @@ See [Printing a Build Plan](build-plans). For a fall wall:
 
 ---
 
-[Home](home)
+[Home](home.md)

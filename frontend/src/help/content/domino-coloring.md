@@ -1,4 +1,4 @@
-[Home](home) > [Build Designer](designer) > Coloring Dominoes
+[Home](home.md) > [Build Designer](designer.md) > Coloring Dominoes
 
 # Coloring dominoes
 
@@ -12,7 +12,7 @@ In this mode you can color dominoes and hide them from the build. This includes:
 -  Undo / redo to return to previous domino colors
 -  The ability to "hide" or "unhide" dominoes from the build
     -  Hidden dominoes will not be included in the build output
--  [Mapping an image](image-mapping) onto the dominoes to set their colors automatically
+-  [Mapping an image](image-mapping.md) onto the dominoes to set their colors automatically
 -  Resizing the field
 
 Dominoes are always colored on a flat, 2-dimensional, non-rotated "picture" view, regardless of the
@@ -50,7 +50,7 @@ an exported file.
 
 ### Other Dominoes
 
-A color swatch with a yellow **OD** is one of your [inventory](domino-inventory)'s "Other Dominoes":
+A color swatch with a yellow **OD** is one of your [inventory](domino-inventory.md)'s "Other Dominoes":
 -  a color you don't own,
 -  one you deleted,
 -  or one an imported build brought in. 
@@ -129,9 +129,9 @@ Once a domino is selected, you can use the arrow keys:
 
 -  **{{shift}}-arrow** extends or shrinks the selection in the specified direction
     -  Note:  This only works reliably for single dominoes or a simple rectangular selection
-    -  On a [circle field](circle-fields) it selects the box between the two corner dominoes
+    -  On a [circle field](circle-fields.md) it selects the box between the two corner dominoes
 
-On a field, a [heck wall](heck-walls) or a [fall wall](fall-walls), the arrow keys follow the
+On a field, a [heck wall](heck-walls.md) or a [fall wall](fall-walls.md), the arrow keys follow the
 rows: left and right stay in the row, and up and down move straight up or down.
 
 ### Selecting dominoes by region or shape
@@ -325,7 +325,7 @@ toolbar. Handles appear around the field; drag one to add or remove rows or domi
 
 ---
 
-[Home](home)
+[Home](home.md)
 
 
 

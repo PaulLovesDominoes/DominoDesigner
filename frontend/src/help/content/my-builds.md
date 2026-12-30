@@ -1,4 +1,4 @@
-[Home](home) > My Builds
+[Home](home.md) > My Builds
 
 # My Builds
 
@@ -7,7 +7,7 @@ recently changed first.
 
 ## Your builds
 
-- **Click a build's name** to open it in the [Build Designer](designer). Go back home with the
+- **Click a build's name** to open it in the [Build Designer](designer.md). Go back home with the
   house button in the title bar.
 - The buttons at the end of each row will **rename**, **duplicate**, **export** or **delete** that
   build. Deleting cannot be undone, so export a build first if you might want it back.
@@ -18,7 +18,7 @@ recently changed first.
 - **Import…** reads a build file, or a single element's file, and adds it to the list as a new
   build. You can also drop the file anywhere on the home page. Importing never replaces a build you
   already have; if you import a build that is already in the list, you get a second copy.
-- **Domino Inventory** opens [your inventory](domino-inventory), the colors every build is
+- **Domino Inventory** opens [your inventory](domino-inventory.md), the colors every build is
   painted from.
 
 ## Your Name
