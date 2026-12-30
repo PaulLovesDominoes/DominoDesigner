@@ -8,11 +8,14 @@ import {
   getDominoRowCol,
   getGridBuildPlan,
   getLayoutMarkings,
+  getLayoutPlan,
   getNonGridBuildPlan,
 } from "../object-types/registry";
 import { footprintBounds } from "../../utils/orientedRect";
 import type { DDObject } from "../object-types/registry";
 import type { LayoutMarkings } from "../object-types/base";
+import type { AnyElementLayout, PlanCoordinates } from "./layout/elementLayout";
+import { gridLayout } from "./layout/grid/gridLayout";
 
 /**
  * Turning a DDObject's dominoes into the one shape both printed build plans are
@@ -105,7 +108,7 @@ export interface PlanDomino {
 /**
  * What a plan knows about an element whose dominoes don't stand in a grid on
  * the page (a circle field). Its type's `nonGridBuildPlan`, turned into plan
- * rows, columns and millimetres.
+ * rows and columns.
  */
 export interface PlanNonGrid {
   /** How a row is cut into batches, in a few lowercase words. */
@@ -115,13 +118,6 @@ export interface PlanNonGrid {
    * starts, in increasing order.
    */
   batchStartsByRow: number[][];
-  /**
-   * Present when the Layout may print one page per batch (a circle field's
-   * quarters): what that option is called, and each page's name in batch order.
-   */
-  batchPages?: { optionLabel: string; names: readonly string[] };
-  /** Lines the Layout draws under the dominoes, in the same y-down mm as `PlanDomino.x`/`y`. */
-  guideLines: Array<{ x1: number; y1: number; x2: number; y2: number }>;
 }
 
 /**
@@ -159,12 +155,6 @@ export interface PlanModel {
    */
   rowsCountUp: boolean;
   /**
-   * Whether a column is a place along its row rather than a straight line
-   * across the rows (a heck wall's bricklike rows), so the Layout draws no
-   * column rules and may cut a page between any two columns.
-   */
-  staggeredColumns: boolean;
-  /**
    * How the rows and columns are numbered, in a sentence or two, for an element
    * whose numbering isn't simply from the upper left. Absent for a field.
    */
@@ -177,6 +167,11 @@ export interface PlanModel {
   sections?: PlanSections;
   /** Distances for the builder to mark out, when the element gives any. */
   markings?: LayoutMarkings;
+  /**
+   * How the element's Layout is cut into pages and drawn: its type's own
+   * (`layoutPlan`), or the grid a field is printed with.
+   */
+  layout: AnyElementLayout;
   /** The whole element's printed size, in millimetres at 1:1. */
   widthMm: number;
   heightMm: number;
@@ -405,17 +400,7 @@ export function buildPlanModel(
       const elementRow = maxRow - planRow;
       batchStartsByRow.push(nonGridSource.batchStartColumns(elementRow).map((col) => col - minCol));
     }
-    nonGrid = {
-      batchRule: nonGridSource.batchRule,
-      batchStartsByRow,
-      batchPages: nonGridSource.batchPages,
-      guideLines: nonGridSource.layoutGuideLines().map((line) => ({
-        x1: line.from.x - minX,
-        y1: maxY - line.from.y,
-        x2: line.to.x - minX,
-        y2: maxY - line.to.y,
-      })),
-    };
+    nonGrid = { batchRule: nonGridSource.batchRule, batchStartsByRow };
   }
 
   const colCount = maxCol - minCol + 1;
@@ -440,6 +425,14 @@ export function buildPlanModel(
     };
   }
 
+  // The element's own Layout, given the same flips as the dominoes for any
+  // positions or rows of its own it reads.
+  const coordinates: PlanCoordinates = {
+    toPlanPoint: (point) => ({ x: point.x - minX, y: maxY - point.y }),
+    toPlanRow: (elementRow) => (rowsCountUp ? elementRow - minRow : maxRow - elementRow),
+  };
+  const layout = getLayoutPlan(ddObject, coordinates) ?? gridLayout("settings");
+
   return {
     ddObjectName: ddObject.name,
     dominoes,
@@ -449,10 +442,10 @@ export function buildPlanModel(
     rowNamePlural: nonGridSource?.rowNamePlural ?? "Rows",
     nonGrid,
     rowsCountUp,
-    staggeredColumns: gridSource?.staggeredColumns ?? false,
     numberingExplanation: nonGridSource?.numberingExplanation ?? gridSource?.numberingExplanation,
     sections,
     markings: getLayoutMarkings(ddObject),
+    layout,
     widthMm: maxX - minX,
     heightMm: maxY - minY,
     colors,

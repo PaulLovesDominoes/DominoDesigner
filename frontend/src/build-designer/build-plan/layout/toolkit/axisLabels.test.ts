@@ -50,6 +50,18 @@ describe("placing row and column numbers", () => {
     expect(printed(labels)).toEqual([...Array(30).keys()].map((index) => index + 1));
   });
 
+  it("numbers a major division before a minor one right beside it", () => {
+    // Like a fall wall's: a thin rule at column 10, and a join at column 11
+    // right beside it. 2mm columns are too narrow for both numbers.
+    const labels = placeAxisLabels(gridPlaces(20, 2), {
+      ...settings(20, 2),
+      isDivision: (index) => index === 10 || index === 11,
+      isMajorDivision: (index) => index === 11,
+    });
+    expect(printed(labels)).toContain(12);
+    expect(printed(labels)).not.toContain(11);
+  });
+
   it("prints a level whole or not at all, so the numbering stays regular", () => {
     // 2.9mm columns: every 5th fits, every column does not.
     const labels = placeAxisLabels(gridPlaces(77, 2.9), settings(77, 2.9));

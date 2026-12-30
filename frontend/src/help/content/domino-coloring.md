@@ -4,7 +4,7 @@
 
 In this mode you can color dominoes and hide them from the build. This includes:
 
--  Methods and shapes for selecting and de-selecting dominoes
+-  Selecting and de-selecting dominoes (many different methods and shapes)
 -  Browsing and selecting domino colors from your inventory
 -  Applying colors to selected dominoes
 -  Cut, Copy & paste of domino colors
@@ -15,13 +15,8 @@ In this mode you can color dominoes and hide them from the build. This includes:
 -  [Mapping an image](image-mapping) onto the dominoes to set their colors automatically
 -  Resizing the field
 
-While coloring, you always look straight at the dominoes. If you had rotated the view, it turns
-flat on entering; a [heck wall](heck-walls) is turned to face you, with its bottom row at the
-bottom, and a [fall wall](fall-walls) is seen from the front, the way the audience will see it.
-Leaving turns the view back to where it was.
-
-You color what will be seen. On a fall wall, each row hides the bottom of the row behind it, so
-each domino is shown, and colored, as just the part that can be seen from the front.
+Dominoes are always colored on a flat, 2-dimensional, non-rotated "picture" view, regardless of the
+rotation or tilting of the element.
 
 To leave domino coloring mode:
 
@@ -78,11 +73,11 @@ First, select some dominoes and then use one of the methods below to set the col
 2.  Type the "shortcut" key combination shown on the color swatch
     -  For example, if the blue color swatch shows a "B", then typing "B" will change the color of the selected dominoes to blue
     -  This picks the swatch exactly as clicking it does, including making it your selected color
-    -  See "Details on shortcut keys" below for more information
+    -  See "Shortcut keys" below for more information
 
 3.  Cut & paste colors from someplace else
 
-### Details on shortcut keys
+### Shortcut keys
 
 Shortcut keys allow you to quickly set a domino color by typing the key combination associated with the color.
 
@@ -326,9 +321,7 @@ Two notes:
 
 To make the field bigger or smaller while coloring it, click the **Resize field** button in the
 toolbar. Handles appear around the field; drag one to add or remove rows or dominoes.
--  Changed your mind? Undo takes back one resize at a time.
--  A heck wall can't be resized here; change its board's size in its properties instead.
--  Nor can a fall wall; change its walls in its properties instead.
+-  Note:  Not allowed for heck walls and fall walls.
 
 ---
 

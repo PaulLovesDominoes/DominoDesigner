@@ -17,6 +17,7 @@ import {
 import type { CreationDrag, DDObjectBase, DDObjectTypeDefinition, DominoSurface } from "../base";
 import FallWallEditor from "./editor";
 import FallWallModeller from "./modeller";
+import { gridLayout } from "../../build-plan/layout/grid/gridLayout";
 import FallWallCreationPreview from "./creationPreview";
 import {
   layoutFallWall,
@@ -466,10 +467,9 @@ export const fallWallDefinition: DDObjectTypeDefinition<FallWallDDObject> = {
 
   // A fall wall is built from the top row down, so the top row is row 1 in its
   // plans, as on a field. Each wall of the assembly is a section, so the plans
-  // divide at the joins between walls.
+  // divide at the joins between walls: its Layout is the grid, divided there.
   gridBuildPlan: {
     rowsCountUp: false,
-    staggeredColumns: false,
     numberingExplanation:
       "Rows are counted from the top, row 1 standing on the topmost landing, because a fall wall " +
       "is built from the top down; the last row of the grid is the one on the floor. Each row's " +
@@ -484,6 +484,7 @@ export const fallWallDefinition: DDObjectTypeDefinition<FallWallDDObject> = {
       };
     },
   },
+  layoutPlan: () => gridLayout("joins"),
 
   bounds: fallWallBounds,
 

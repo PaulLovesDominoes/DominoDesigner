@@ -19,6 +19,7 @@ import { ORIENTATION } from "../../dominoes/object-model";
 import type { CreationDrag, DDObjectBase, DDObjectTypeDefinition, DominoSurface } from "../base";
 import HeckWallEditor from "./editor";
 import HeckWallModeller from "./modeller";
+import { heckWallPrintLayout } from "./printLayout";
 import HeckWallCreationPreview from "./creationPreview";
 import {
   dominoesInRow,
@@ -468,17 +469,17 @@ export const heckWallDefinition: DDObjectTypeDefinition<HeckWallDDObject> = {
   },
 
   // A heck wall is built from the bottom row up, so that is row 1 in its
-  // plans, and its rows are staggered like bricks, so its Layout divides rows
-  // only.
+  // plans.
   gridBuildPlan: {
     rowsCountUp: true,
-    staggeredColumns: true,
     numberingExplanation:
       "Rows are counted from the bottom, row 1 standing on the trigger board, so the last line of " +
       "the grid is row 1. Each row's dominoes are counted from its left end; the rows are " +
       "staggered like bricks, so a column number is a place along its row rather than a straight " +
       "line up the wall.",
   },
+  // Its rows are staggered like bricks, so its Layout is its own (printLayout.tsx).
+  layoutPlan: () => heckWallPrintLayout(),
 
   // No layoutMarkings: each row stands on the one below it, so builders have
   // no use for lines measured across the board.

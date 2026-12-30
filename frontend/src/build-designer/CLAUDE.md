@@ -59,7 +59,11 @@ at any tilt. **Domino coloring is always looked at straight on**: the view can't
 mode, entering it calls `frameColoringPlane` (straight down for a field, face-on for a heck wall,
 level at the front for a fall wall),
 and leaving it calls `restoreViewIfTurned`, which puts back the view from before only if entering
-had to turn it. The scene is unlit by design, so in a tilted view a box's faces are one flat color
+had to turn it. The framing follows the coloring plane, so a turned element is shown square to
+the screen. **While coloring, `domino-coloring/ColoringCutaway.tsx` cuts a hole through whatever
+stands between the camera and the element**, using clipping planes on every material in the
+scene; its comment explains how the box-shaped hole is built. Only drawing is cut, not clicks.
+The scene is unlit by design, so in a tilted view a box's faces are one flat color
 and only the outlines give it shape.
 
 ## Selection and direct manipulation
@@ -83,10 +87,19 @@ than React state and never by unmounting it, so that a double-click on the face 
 domino coloring; `PickPlane` says why each alternative failed.
 
 **Every element lies wholly on the build plane.** Creating (`CreateByRegionTool`), moving and
-resizing (`SelectionTool`, and domino coloring's `FieldResizeTool`) each check the `bounds()` the
-element would have, through `resizeHandles.ts`'s `rectLiesWithin`, and refuse anything off the
-plane. Clamping the dragged edge is enough for a rectangle but not for a circle, which grows all
-round from whichever handle is dragged (the tools pass the handle to `setBounds` for that). The
+resizing (`SelectionTool`, and domino coloring's `FieldResizeTool`) each check the rectangle the
+element would take up in the world (`getDDObjectWorldBounds`, which is `bounds()` turned with
+the element), through `resizeHandles.ts`'s `rectLiesWithin`, and refuse anything off the
+plane. Clamping the dragged edge is enough for an unturned rectangle but not for a circle, which
+grows all round from whichever handle is dragged (the tools pass the handle to `setBounds` for
+that), nor for a turned element, whose edges don't run along the plane's.
+
+**A selected element also carries a rotate handle** (`RotateHandleMesh`), above its top edge. The
+selection overlay is drawn inside `ddObjectTurnTransform`'s `<group>`, so the handles sit on the
+turned element while everything inside is placed in its own unturned frame. A resize drag turns
+the pointer's movement into that frame before applying it, then adds `keepTurnedElementInPlace`'s
+move so the edge opposite the handle stays put. The angle shows in the mode hint bar while
+dragging (`rotateDragDegrees`). The
 Properties dialog can't refuse a keystroke the same way, since it previews every edit live, so it
 turns Save off instead while an edit has pushed an element off the plane
 (`build-model/elementsOnPlane.ts`) — editing the plane's own size included.

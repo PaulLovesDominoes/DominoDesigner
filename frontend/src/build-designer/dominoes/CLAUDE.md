@@ -197,7 +197,9 @@ Load-bearing conventions:
 - **Positions are on the element's domino surface** (the registry's `getDominoSurface`): the
   build plane at the corner of `bounds()` by default, a heck wall's tilted face for that type.
   The modeller puts them under a `<group>` carrying the surface's place and turn
-  (`surfaceTransform.ts`), so moving a whole element is a transform, not a buffer rewrite.
+  (`surfaceTransform.ts`), so moving or turning a whole element (its `rotation`, which turns the
+  surface) is a transform, not a buffer rewrite. A domino's own `directions` are measured on the
+  surface, so they need no change when the element turns.
   Faces, by contrast, are on the coloring plane (above), which only a fall wall makes different.
 - **Orientation is measured against the surface, not the world**, and is drawn per domino
   (standing, sideways or flat), while the footprint (`footprint.ts`) reads the element's one

@@ -74,75 +74,112 @@ and rings", which would otherwise read as a reason to want PDF. SVG has the same
 (`path`, arcs, rotated `rect`, text on a path), the browser rasterises it at *printer* resolution,
 and it survives Save-as-PDF as vectors. It also makes the thick division rules plain `<line>`
 elements: drawn as cell *borders* they would shrink the cells they landed on and make the grid
-uneven. What genuinely does not carry over to a non-grid type is page **cutting**, which assumes a
-column range maps to a rectangle.
+uneven.
 
-**So a type whose dominoes aren't a grid on the page declares `nonGridBuildPlan`**
-(`object-types/base.ts`), and `model.ts` turns it into `PlanModel.nonGrid`. A circle field is the
-one today. Three things change:
+## The Layout: each element owns its layout
 
-- **The Layout prints the element whole on one page**, scaled to fit and capped like any other
-  (`paginate.ts`'s `wholeElementCapacity`). Its options hide the dividers and pagination, which
-  mean nothing without a grid.
-- **Its guide lines are drawn instead of division rules.** For a circle field these are its four
-  axes. They go *under* the dominoes, so they show in the spaces without crossing a number.
-- **Its batches are its own**, as plan columns per row (`batchStartsByRow`), replacing the Sort
-  Plan's batch size. A circle field gives one batch per quarter. The batch size cannot be
-  overridden, so the options show the type's `batchRule` instead.
+**How an element is cut into pages, and what each page draws, is the element's own.** Elements
+differ too much for one shared paginator: a field is a grid, a heck wall's rows are staggered like
+bricks, a circle field is rings. So a type declares `layoutPlan` (`object-types/base.ts`),
+returning an `ElementLayout` (`layout/elementLayout.ts`): an `id`, its `defaultSettings`, a
+`Settings` component for its part of the options dialog, and `layOut`, which turns the plan model
+into finished sheets. `model.ts` asks the registry (`getLayoutPlan`) and stores the answer on
+`PlanModel.layout`; a type declaring nothing gets the field's `gridLayout("settings")`.
 
-Its rows are called by the type's word (`rowName`, "Circle") everywhere a plan says "Row". Splitting
-a non-grid element across several sheets is not done.
+**The shared code is a toolkit and one drawer, and neither names an element.**
 
-**A grid type whose rows aren't a plain field's declares `gridBuildPlan`** (`object-types/base.ts`),
-copied onto `PlanModel` as `rowsCountUp`, `staggeredColumns` and `numberingExplanation`. A heck
-wall is the one today, and both flags are true for it:
+- **`layout/sheet.ts` is the whole vocabulary between a layout and the drawer**: per sheet, its
+  label and printed size, the cells (rectangles, any turn, with a color index), line groups drawn
+  under or over the cells, and the numbers in strips beside the drawing. Everything is in printed
+  mm, y down, already scaled.
+- **`layout/emitHtml.ts` draws whatever sheets it is handed**, then frames each page and adds the
+  legend page. It branches on nothing. A layout that needs a new kind of mark adds it to
+  `sheet.ts` and the drawer, which changes no other layout.
+- **`layout/toolkit/` is the helpers any layout may call**: `tracks.ts` (rows and columns
+  measured as an advance plus an overhang), `capacity.ts` (the pagination modes and legibility
+  floor, for grids and for windows that fit their own dominoes), `pageBreaks.ts` (break rules and
+  page cutting), `gridPages.ts` (cells for a grid page), `rules.ts` (rule weights, edge lines,
+  clipping a line to a page), `axisLabels.ts` and `edgeNumbers.ts` (which row and column numbers
+  are printed, and where), `printSizes.ts` (the sizes everything is measured against) and
+  `PagingFields.tsx` (the pagination fields and summary for a settings panel).
 
-- **`rowsCountUp`: plan row 1 is the bottom row**, because a wall is built upward from its trigger
-  board. Only the row *numbers* change. The bottom row still prints at the bottom of the page, so
-  the Layout's pages run bottom to top, a row rule sits along the bottom of the row it comes
-  before, and the CSV writes the top row first, so row 1 is its last grid line.
-- **`staggeredColumns`: the rows are offset like bricks**, so a column number is a place along its
-  row rather than a straight line, and a column rule would cut through every other row. The Layout
-  draws row rules only, pages may end after any column (`columnBreaks`), and the options panel
-  hides the column settings and says why. A domino belongs to the page its column falls on, so page
-  edges show the stagger.
+**The options are split in two.** `CommonLayoutOptions` is what every layout shares: paper,
+orientation, marking units and the row-and-column-numbers switch. Everything else belongs to one
+layout and is remembered under its `id` in `LayoutPlanOptions.layoutSettings`;
+`layoutSettingsFor` lays the remembered settings over the layout's defaults. So two elements share
+settings exactly when they share a layout id, and a new layout adds settings without touching
+`LayoutPlanOptions`.
 
-**An element built in sections also says where they start** (`gridBuildPlan.sections`): a fall
-wall, whose sections are its walls. `model.ts` turns each wall's first row and column into
-`PlanModel.sections`, a list per axis of the plan row or column where each section starts, from 0
-to the total. Three things read it in place of the division settings:
+**Two rules keep a layout safe to load:**
 
-- **The Layout's thick rules fall at the joins**, with no thin ones, and the options hide the
-  division counts.
-- **A page ends only at a join** unless the break rule is Any (`paginate.ts`'s `PageBreaks`). The
-  joins are uneven (side-by-side walls need not hold the same number of dominoes), so pages are cut
-  at the farthest join
-  that fits rather than every so many columns, and `perPageUp` searches for the shortest page
-  length that keeps the page count.
-- **The Sort Plan batches each row at the column joins**, one batch per wall, in place of the
-  batch size.
+- **A layout object is the same object every time it is asked for**, made on first use and kept
+  (`gridLayout`, `heckWallPrintLayout`). A new `Settings` component on each call would make React
+  rebuild the options panel on every keystroke. Only `layOut` may close over the element's own
+  data, as a circle field's does over its axes. Never make one at module scope.
+- **The toolkit, `grid/` and every element's layout files import only types from `model.ts`, and
+  nothing from the registry.** The element's folder imports the toolkit, the model imports the
+  registry, and the registry imports the element: the loop is harmless only while nothing reads
+  across it as modules load. The field's geometry follows the same rule.
 
-A fall wall counts its rows down (`rowsCountUp` false): it is built from the top down, so its top
-row is row 1, as on a field.
+**`PlanCoordinates`** hands a layout `model.ts`'s two flips (below), for a layout that reads the
+element's own geometry (a circle field's axes), so the flips still happen in one place.
 
-**Pagination measures tracks as an advance plus an overhang** (`paginate.ts`'s `Tracks`), not as
-one cell size: n columns span `n * advance + overhang`. For a field the advance is the pitch and
-the overhang is zero. For a staggered wall the advance is one place along a row and the overhang is
-how far the offset rows stick out past it. A cell is still the domino's own footprint at the
-page's scale, which is what makes a wall's cells face-on length by width.
+### The layouts there are
 
-**Any type, grid or not, may give distances to mark out** (`layoutMarkings`: a circle field's
-distance from its center to each circle, a field's from its top row to each row). The Layout always
-lists them under its legend, in English or Metric units at the user's choice, and a field's are
-split by `||` wherever a row rule is printed, so they follow the row divisions. They are for a
-builder measuring with a ruler on the floor, so they are rounded to what a ruler shows rather than
-to the model's precision.
+- **The grid (`layout/grid/`) prints a field and a fall wall.** A field's thick and thin rules fall
+  every so many rows and columns from its settings (`gridLayout("settings")`, remembered as
+  "grid"). A fall wall's thick rules fall at its joins and its thin ones every so many rows and
+  columns counted afresh from each join (`gridLayout("joins")`, remembered as "gridAtJoins"). The
+  joins are uneven, since side-by-side walls need not hold the same number of dominoes, so pages
+  are cut at the farthest boundary that fits (`PageBreaks`'s `boundaries`) rather than every so
+  many columns, and `perPageUp` finds the shortest page length that keeps the page count. A
+  join's number wins over a thin rule's right beside it (`isMajorDivision`).
+- **A heck wall's (`object-types/heckWall/printLayout.tsx`)** draws row rules only, since a
+  column rule would cut through every other staggered row, and lets pages end after any column. A
+  column number is a place along its row. Its rows count up the page.
+- **A circle field's (`object-types/circleField/printLayout.tsx`)** prints whole or in four
+  quarter pages, each quarter's window fitted to its dominoes. Its axes are drawn under the
+  dominoes as guide lines, cut off at each window's edge, and thin lines mark where batches start.
+  Its numbers run along each quarter's straight sides.
 
-**Each document is split into `paginate`/`encode` (pure geometry or data, no markup) and
-`emitHtml`.** The split is inside each folder rather than on `BuildPlanDefinition`, because that is
-where a second backend would go — a PDF writer would consume the same paginated geometry and sit
-beside `emitHtml`, with the model, the pagination and the options untouched. Putting it on the
-contract would add a second type parameter to every definition for no gain today.
+The layout's pages and drawing live beside it in `printLayoutPages.ts` (the grid's in
+`paginateGrid.ts`), each with a paginate function the settings panel calls for its live summary.
+
+### Adding a new layout
+
+Write one file in the element's folder (two, if the pages grow long) returning an `ElementLayout`,
+and declare `layoutPlan` on the type. Build it from the toolkit; add to `sheet.ts` only if the
+drawing needs something new. Nothing else changes: no other layout, no registry code, not the
+drawer and not the options dialog.
+
+## What the other plans read from the element
+
+The Sort Plan and the CSV have no layouts; they read the plan model's rows. A type tells them how
+its rows are numbered and batched through two declarations on its definition:
+
+- **`nonGridBuildPlan`**, for a type whose dominoes aren't a grid on the page (a circle field).
+  Its batches are its own, as plan columns per row (`batchStartsByRow`), replacing the Sort Plan's
+  batch size, which then can't be overridden, so the options show the type's `batchRule` instead.
+  Its rows are called by the type's word (`rowName`, "Circle") everywhere a plan says "Row".
+- **`gridBuildPlan`**, for a grid whose rows aren't a plain field's:
+  - **`rowsCountUp`: plan row 1 is the bottom row** (a heck wall, built upward from its trigger
+    board). Only the row *numbers* change: the bottom row still prints at the bottom of the
+    page, and the CSV writes the top row first, so row 1 is its last line.
+  - **`sections`**: where an element built in sections starts each one (a fall wall's walls),
+    turned by `model.ts` into `PlanModel.sections`, a list per axis from 0 to the total. The grid
+    layout divides at them, and the Sort Plan batches each row at the column joins, one batch per
+    wall. A fall wall counts its rows down, as a field does.
+  - **`numberingExplanation`**, shown in the options when the numbering needs saying.
+
+**Any type may give distances to mark out** (`layoutMarkings`: a circle field's distance from its
+center to each circle, a field's from its top row to each row). The legend page always lists them,
+in English or Metric units at the user's choice, and a field's are split by `||` wherever the
+layout prints a row rule (`LaidOutLayout.rowRuleBefore`). They are for a builder measuring with a
+ruler on the floor, so they are rounded to what a ruler shows rather than to the model's precision.
+
+**Each document keeps its geometry or data apart from its markup**: the Layout's layouts and the
+Sort Plan's and CSV's `encode.ts` produce no HTML, and `emitHtml` writes it. That is where a
+second backend would go: a PDF writer would read the same sheets and sit beside `emitHtml`.
 
 ## `model.ts` — where a DDObject becomes a plan
 
@@ -204,20 +241,21 @@ that drags a large part of the app in behind it. Laying an *already built* model
 column needs none of that, and both `sort/encode.ts` and `csv/encode.ts` want it — so it sits in a
 module whose only import is a type, which TypeScript erases entirely. Same reasoning as
 `image-map/visibility.ts`. `PLAN_GAP` lives there with it, so the two encoders cannot disagree
-about which value means "nothing here". (`layout/emitHtml.ts`'s `indexByRowCol` stays separate: it
-holds whole `PlanDomino`s, which is a different payload, not a fourth copy of this.)
+about which value means "nothing here". (`layout/toolkit/gridPages.ts`'s `dominoesByRowCol` stays
+separate: it holds whole `PlanDomino`s, which is a different payload, not a fourth copy of this.)
 
 ## Legibility drives capacity, not the other way round
 
 The number in each cell is how a builder tells two near-identical colours apart while sorting and
 checking, so it is **never dropped and never shrunk past reading size**. That inverts the obvious
 design: the smallest readable cell is the *input* to how many dominoes fit on a page.
-`resolveCapacity` starts from `MIN_NUMBER_FONT_MM` and works outward. Manual and Fit to Pages let
-the user's numbers win and **warn** rather than silently overriding — the same tell-them-why tone as
-`imageMapEntryWarning`. `resolveCapacity` is split out from `paginateLayout` because the options
-dialog shows the cell size and page count live as the user types, and has no use for the page list.
+`toolkit/capacity.ts` starts from `MIN_NUMBER_FONT_MM` and works outward, for a grid
+(`resolveGridCapacity`) and for pages that each fit a window of their own (`fitWindowsCapacity`).
+Manual and Fit to Pages let the user's numbers win and **warn** rather than silently overriding —
+the same tell-them-why tone as `imageMapEntryWarning`. The rest of this section describes the grid
+engine, which the grid and heck wall layouts share.
 
-**Automatic and Fit to Pages are one branch of `resolveCapacity`, not two, and merging them is
+**Automatic and Fit to Pages are one branch of `resolveGridCapacity`, not two, and merging them is
 what let a page count be left blank.** They were always the same calculation; the only thing that
 differs is where the two page counts come from. Automatic works both out — the fewest pages an
 axis needs at the smallest legible cell — and Fit to Pages uses whichever the user typed and works
@@ -264,7 +302,7 @@ and each without the other was wrong:
 leaves a gap, because closing it would need a second page and the cell aspect ratio is fixed by the
 element's real geometry. Portrait, or Fit to Pages, is the answer there — not a change to this rule.
 
-Four more decisions in `layout/`:
+Four more decisions in the toolkit:
 
 - **Cell size is global, not per page.** Sizing each page to its own content would draw larger
   dominoes on the last, narrower column of pages, and taped-together sheets would not tile.
@@ -275,7 +313,7 @@ Four more decisions in `layout/`:
   through a template means carrying a half-loaded template across a page turn, which is the friction
   batching exists to remove; a row is not a template, so the looser rule there just wastes less
   paper.
-- **`EDGE_BLEED_MM` is subtracted from the page in `resolveCapacity` and added back in
+- **`EDGE_BLEED_MM` is subtracted from the page in `drawingRoom` and added back in
   `emitHtml`.** An SVG stroke straddles the line it sits on, so the page-edge rules would lose their
   outer half off the side of the drawing; the bleed is room for that half. Both halves are needed —
   widening the drawing without shrinking the grid would push it past the margin.

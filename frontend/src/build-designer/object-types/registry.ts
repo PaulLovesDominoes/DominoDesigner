@@ -14,8 +14,8 @@ import type {
   DominoRowCol,
   DominoSurface,
   LayoutMarkings,
-  LineSegment,
 } from "./base";
+import type { AnyElementLayout, PlanCoordinates } from "../build-plan/layout/elementLayout";
 import { ORIENTATION, type DominoOrientation } from "../dominoes/object-model";
 import type {
   DominoColorsByCell,
@@ -440,8 +440,6 @@ export const getNonGridBuildPlan = (
       numberingExplanation: string;
       batchRule: string;
       batchStartColumns(row: number): readonly number[];
-      batchPages?: { optionLabel: string; names: readonly string[] };
-      layoutGuideLines(): readonly LineSegment[];
     }
   | undefined => {
   const nonGrid = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).nonGridBuildPlan as
@@ -454,25 +452,21 @@ export const getNonGridBuildPlan = (
     numberingExplanation: nonGrid.numberingExplanation,
     batchRule: nonGrid.batchRule,
     batchStartColumns: (row) => nonGrid.batchStartColumns(ddObject, row),
-    batchPages: nonGrid.batchPages,
-    // A type with no guide lines simply has none to draw.
-    layoutGuideLines: () => nonGrid.layoutGuideLines?.(ddObject) ?? [],
   };
 };
 
 /**
  * What the build plans need to know about this DDObject's grid when its rows
- * count from the bottom, its columns are staggered or it is built in sections,
- * or undefined for a type printed as a field is (see `gridBuildPlan` in
- * base.ts). `sections` is bound to the instance and asked for at once, being
- * undefined for a type built in one piece. Cast as per getDDObjectBounds.
+ * count from the bottom or it is built in sections, or undefined for a type
+ * numbered as a field is (see `gridBuildPlan` in base.ts). `sections` is bound
+ * to the instance and asked for at once, being undefined for a type built in
+ * one piece. Cast as per getDDObjectBounds.
  */
 export const getGridBuildPlan = (
   ddObject: DDObject,
 ):
   | {
       rowsCountUp: boolean;
-      staggeredColumns: boolean;
       numberingExplanation: string;
       sections: DDObjectGridSections | undefined;
     }
@@ -483,10 +477,23 @@ export const getGridBuildPlan = (
   if (!grid) return undefined;
   return {
     rowsCountUp: grid.rowsCountUp,
-    staggeredColumns: grid.staggeredColumns,
     numberingExplanation: grid.numberingExplanation,
     sections: grid.sections?.(ddObject),
   };
+};
+
+/**
+ * This DDObject's own Layout, or undefined for a type that declares none (see
+ * `layoutPlan` in base.ts). Cast as per getDDObjectBounds.
+ */
+export const getLayoutPlan = (
+  ddObject: DDObject,
+  coordinates: PlanCoordinates,
+): AnyElementLayout | undefined => {
+  const fn = (DD_OBJECT_TYPES[ddObject.type] as AnyDDObjectTypeDefinition).layoutPlan as
+    | ((ddObject: DDObject, coordinates: PlanCoordinates) => AnyElementLayout)
+    | undefined;
+  return fn?.(ddObject, coordinates);
 };
 
 /**

@@ -147,6 +147,13 @@ These are load-bearing for correctness and are easy to get backwards:
 - A domino can be **turned on the plane** (a circle field's are), so its footprint is not
   necessarily square to the axes. Its turn is a direction, not an angle; see
   `build-designer/dominoes/CLAUDE.md`, and measure footprints through `utils/orientedRect.ts`.
+- **A whole element can be turned on the build plane** (`rotation`, `object-types/base.ts`),
+  about the middle of its `bounds()`. Its `bounds()` and every other property stay in its own
+  unturned frame, and only the registry turns things into the world (its domino surface,
+  `getDDObjectWorldBounds`, `ddObjectTurnTransform`; the maths is `object-types/turnOnPlane.ts`).
+  So no type handles its own turn, and build plans, which work in the element's own frame, print
+  it unturned. An edit that moves the middle goes through `keepTurnedElementInPlace`, or the
+  turned element slides sideways.
 - A domino's measurements come from its **form factor** (`src/form-factors/`), and every
   domino-producing element has exactly one. In the Build Designer, ask the element through the
   registry's `getDominoSize(ddObject)` rather than assuming any one size; never hard-code one.

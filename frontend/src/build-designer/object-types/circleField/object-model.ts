@@ -17,6 +17,7 @@ import {
 import type { CreationDrag, DDObjectBase, DDObjectTypeDefinition } from "../base";
 import CircleFieldEditor from "./editor";
 import CircleFieldModeller from "./modeller";
+import { circleFieldPrintLayout } from "./printLayout";
 import CircleFieldCreationPreview from "./creationPreview";
 import {
   CIRCLE_GROWTH_CHOICES,
@@ -421,10 +422,9 @@ export const circleFieldDefinition: DDObjectTypeDefinition<CircleFieldDDObject> 
     return run.firstIndex + place;
   },
 
-  // A circle isn't a grid on the page: its Layout prints whole on one page,
-  // and its circles are batched by quarter, the way a builder sets one up —
-  // first the dominoes along the four lines out from the center, then the
-  // quarters between them.
+  // A circle isn't a grid on the page: its circles are batched by quarter, the
+  // way a builder sets one up — first the dominoes along the four lines out
+  // from the center, then the quarters between them.
   nonGridBuildPlan: {
     rowName: "Circle",
     rowNamePlural: "Circles",
@@ -438,24 +438,21 @@ export const circleFieldDefinition: DDObjectTypeDefinition<CircleFieldDDObject> 
       if (!run || run.circleNumber === 0) return [0];
       return quarterStartPlaces(run.dominoCount);
     },
-    // A circle goes counterclockwise from its bottom domino, so its quarters
-    // come in this order.
-    batchPages: {
-      optionLabel: "Four quarter pages",
-      names: ["Lower right quarter", "Upper right quarter", "Upper left quarter", "Lower left quarter"],
-    },
-    // The four lines out from the center, as two lines right across the field,
-    // reaching as far as the outermost dominoes do.
-    layoutGuideLines: (circleField) => {
-      const reach = layoutCircleField(circleLayoutSettings(circleField)).outerReach;
-      // The center, in the same terms as the domino positions: measured from
-      // the lower left of the square round outerRadius.
-      const middle = circleField.outerRadius;
-      return [
-        { from: { x: middle - reach, y: middle }, to: { x: middle + reach, y: middle } },
-        { from: { x: middle, y: middle - reach }, to: { x: middle, y: middle + reach } },
-      ];
-    },
+  },
+
+  // Its Layout is its own (printLayout.tsx): one page, or a page per quarter,
+  // with its four axes drawn as guide lines. They are passed as two lines
+  // right across the field, reaching as far as the outermost dominoes do.
+  layoutPlan: (circleField, coordinates) => {
+    const reach = layoutCircleField(circleLayoutSettings(circleField)).outerReach;
+    // The center, in the same terms as the domino positions: measured from
+    // the lower left of the square round outerRadius.
+    const middle = circleField.outerRadius;
+    const axes = [
+      { from: { x: middle - reach, y: middle }, to: { x: middle + reach, y: middle } },
+      { from: { x: middle, y: middle - reach }, to: { x: middle, y: middle + reach } },
+    ];
+    return circleFieldPrintLayout(axes, coordinates);
   },
 
   // How far each circle is from the center, for marking out with a ruler

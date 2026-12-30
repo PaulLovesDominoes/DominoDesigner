@@ -10,7 +10,9 @@
  * which is what keeps the numbering regular:
  *
  *   - Level 0 is every division, plus the page's first row or column. Always
- *     printed, except one that would crowd a number already placed.
+ *     printed, except one that would crowd a number already placed. Major
+ *     divisions go on before the rest, so where a thin rule sits right beside
+ *     a thick one, the thin one's number gives way.
  *   - Each further level is a step (numberingSteps), counted from the latest
  *     division: with divisions every 10, the 5s, then every one.
  *   - A level whose numbers would crowd each other is left out, and so is every
@@ -72,6 +74,8 @@ export interface AxisLabelSettings {
   pageStart: number;
   /** Whether a division starts at this index. The plan's start always counts as one. */
   isDivision: (index: number) => boolean;
+  /** Whether a major division starts at this index; these are numbered first. None, if left out. */
+  isMajorDivision?: (index: number) => boolean;
   /** The finer levels' steps, ending with 1 (numberingSteps). */
   steps: readonly number[];
   /** How much of the edge a number takes up. */
@@ -226,10 +230,12 @@ export function placeAxisLabels(
       if (crowded) break;
     }
 
-    // Place them, the page's first and earlier rows first.
+    // Place them: the page's first, then major divisions, then earlier rows.
+    const isMajor = (candidate: Candidate) => settings.isMajorDivision?.(candidate.index) ?? false;
     const inOrder = [...leading].sort(
       (a, b) =>
         Number(b.index === settings.pageStart) - Number(a.index === settings.pageStart) ||
+        Number(isMajor(b)) - Number(isMajor(a)) ||
         a.order - b.order ||
         a.centerMm - b.centerMm,
     );

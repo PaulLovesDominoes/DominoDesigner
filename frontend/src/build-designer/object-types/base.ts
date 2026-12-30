@@ -12,6 +12,7 @@ import type { Bounds, Position } from "../../types";
 import type { FormFactorId } from "../../form-factors/registry";
 import type { ElementOrigin } from "../build-model/elementOrigin";
 import type { ResizeHandleId } from "../canvas/resizeHandles";
+import type { AnyElementLayout, PlanCoordinates } from "../build-plan/layout/elementLayout";
 
 /** System-generated unique id for a DDObject in the hierarchy, e.g. "DDO-1". */
 export type DDObjectId = string;
@@ -205,32 +206,13 @@ export interface DDObjectNonGridBuildPlan<T extends DDObjectBase = DDObjectBase>
    * that is one batch gives just that first column.
    */
   batchStartColumns(ddObject: T, row: number): readonly number[];
-  /**
-   * Declared when the Layout may print one page per batch, page k holding the
-   * k-th batch of every row (a circle field's four quarters). A row of only one
-   * batch goes on the first page.
-   */
-  batchPages?: {
-    /** What the Layout option for them is called ("Four quarter pages"). */
-    optionLabel: string;
-    /** Each page's name, in batch order ("Lower right quarter", …). */
-    names: readonly string[];
-  };
-  /**
-   * Optional straight lines the Layout draws under the dominoes to help the
-   * builder find their way round (a circle field's four axes, where its
-   * batches start). In the same mm as `DominoData.positions`: from the lower
-   * left of the element's `bounds()`, y up.
-   */
-  layoutGuideLines?(ddObject: T): readonly LineSegment[];
 }
 
 /**
  * What the build plans need from a type whose dominoes do stand in rows on the
- * page, but not as squarely as a field's: a heck wall's, which count up from
- * the bottom and are staggered like bricks, or a fall wall's, which are built
- * as several walls joined together. See `gridBuildPlan` on
- * DDObjectTypeDefinition.
+ * page, but are numbered unlike a field's: a heck wall's, which count up from
+ * the bottom, or a fall wall's, which are built as several walls joined
+ * together. See `gridBuildPlan` on DDObjectTypeDefinition.
  */
 export interface DDObjectGridBuildPlan<T extends DDObjectBase = DDObjectBase> {
   /**
@@ -240,13 +222,6 @@ export interface DDObjectGridBuildPlan<T extends DDObjectBase = DDObjectBase> {
    * of the page. Otherwise row 1 is the top row, as on a field.
    */
   rowsCountUp: boolean;
-  /**
-   * True when each row's dominoes sit between those of the rows beside it, as
-   * bricks do, so a column number is a place along its row rather than a
-   * straight line across the rows. The Layout then draws no column rules and
-   * hides its column options, and may cut a page between any two columns.
-   */
-  staggeredColumns: boolean;
   /**
    * One or two sentences saying how its rows and columns are numbered, for the
    * CSV export, whose grid has nothing else to say which cell is which domino.
@@ -628,20 +603,25 @@ export interface DDObjectTypeDefinition<T extends DDObjectBase = DDObjectBase> {
   dominoIndexAt?(ddObject: T, row: number, col: number): number | undefined;
   /**
    * Optional, for a type whose dominoes don't stand in rows and columns on the
-   * page (see DDObjectNonGridBuildPlan). Declaring it changes the build plans
-   * in two ways: the Layout prints the whole element on one page, scaled to
-   * fit, since cutting it into pages by column ranges needs a grid; and each
-   * row is cut into batches by the type's own rule instead of by the Sort
-   * Plan's template size. A type without it is printed as a grid.
+   * page (see DDObjectNonGridBuildPlan): what its rows are called, and how
+   * each is cut into batches by the type's own rule instead of by the Sort
+   * Plan's template size.
    */
   nonGridBuildPlan?: DDObjectNonGridBuildPlan<T>;
   /**
-   * Optional, for a type printed as a grid whose rows count from the bottom,
-   * whose columns are staggered, or which is built in sections (see
-   * DDObjectGridBuildPlan). A type with neither this nor `nonGridBuildPlan` is
-   * printed as a field is.
+   * Optional, for a type whose rows count from the bottom or which is built in
+   * sections (see DDObjectGridBuildPlan). A type with neither this nor
+   * `nonGridBuildPlan` is numbered as a field is.
    */
   gridBuildPlan?: DDObjectGridBuildPlan<T>;
+  /**
+   * Optional: the type's own Layout, how it is cut into pages and what each
+   * page draws (build-plan/layout/elementLayout.ts). A type without one is
+   * printed as a field is, as a grid divided every so many rows and columns.
+   * `coordinates` turns the element's own positions and rows into the plan's,
+   * for a layout that reads the element itself.
+   */
+  layoutPlan?(ddObject: T, coordinates: PlanCoordinates): AnyElementLayout;
   /**
    * Optional distances a builder measures out on the floor with a ruler before
    * setting up, so the element doesn't drift as it is built (a circle field's
